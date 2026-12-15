@@ -88,14 +88,15 @@ function fmtClock(h) {
   return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 }
 function periodInfo(h) {
-  if (h < 6.5) return { label: '清晨首班', cls: '' };
+  if (h < 5.4 || h >= 23.6) return { label: '夜间天窗', cls: 'night' };
+  if (h < 6.8) return { label: '清晨首班', cls: '' };
   if (h < 9) return { label: '早高峰', cls: 'peak' };
   if (h < 11.5) return { label: '上午平峰', cls: '' };
   if (h < 13.5) return { label: '午间时段', cls: '' };
   if (h < 16.5) return { label: '午后平峰', cls: '' };
   if (h < 19.5) return { label: '晚高峰', cls: 'peak' };
   if (h < 22.5) return { label: '夜间休闲', cls: 'night' };
-  return { label: '收班维护', cls: 'night' };
+  return { label: '末班收车', cls: 'night' };
 }
 
 /* ============================ 左侧栏 ============================ */
@@ -113,8 +114,8 @@ function lineListHTML() {
     return `<button type="button" class="line-card ${G.selectedLine === l.id ? 'active' : ''} ${l.active ? '' : 'paused'}" data-line="${l.id}">
       <span class="line-badge" style="background:${l.color}">${l.no}</span>
       <span class="line-info">
-        <span class="line-name">${l.no} 号线 ${l.active ? '' : '<span class="line-state off">停运</span>'}${tight ? '<span class="line-state">运力偏紧</span>' : ''}</span>
-        <span class="line-meta">${l.stationIds.length} 站 · ${l.trains.length} 列车 · ${lineLengthKm(l).toFixed(1)} km</span>
+        <span class="line-name">${l.no} 号线 ${l.loop ? '<span class="line-state ring">环线</span>' : ''}${l.active ? '' : '<span class="line-state off">停运</span>'}${tight ? '<span class="line-state">运力偏紧</span>' : ''}</span>
+        <span class="line-meta">${l.stationIds.length} 站${l.loop ? ' ↺' : ''} · ${l.trains.length} 列车 · ${lineLengthKm(l).toFixed(1)} km</span>
       </span>
       <span class="line-load">
         <span class="load-track"><i class="load-fill" data-load-fill="${l.id}" style="width:${load}%;background:${loadColor(load / 100)}"></i></span>
@@ -165,7 +166,7 @@ function renderSidebar(force) {
     $('.btn-new-text', nb).textContent = G.ext.ids.length ? '完成延伸' : '正在延伸…';
     $('.btn-new-hint', nb).textContent = G.ext.ids.length ? 'Enter' : '选新站';
   } else if (isDraft) {
-    $('.btn-new-text', nb).textContent = G.draft.ids.length >= 2 ? '完成并通车' : '正在选站…';
+    $('.btn-new-text', nb).textContent = G.draft.loop ? '完成环线通车' : (G.draft.ids.length >= 2 ? '完成并通车' : '正在选站…');
     $('.btn-new-hint', nb).textContent = G.draft.ids.length >= 2 ? 'Enter' : G.draft.ids.length + ' 站';
   } else {
     $('.btn-new-text', nb).textContent = '新建线路';
@@ -173,7 +174,7 @@ function renderSidebar(force) {
   }
 
   // 线路列表（结构性重绘 + 动态更新满载率）
-  const lSig = G.lines.map(l => `${l.id}:${l.stationIds.length}:${l.trains.length}:${l.active ? 1 : 0}:${l.trains.length < recommendedTrains(l) ? 1 : 0}`).join('|') + '|' + (G.selectedLine || '') + '|' + (isDraft ? 'd' : '') + '|' + G.lines.length;
+  const lSig = G.lines.map(l => `${l.id}:${l.stationIds.length}:${l.trains.length}:${l.active ? 1 : 0}:${l.loop ? 1 : 0}:${l.trains.length < recommendedTrains(l) ? 1 : 0}:${Math.round(lineLengthKm(l) * 10)}`).join('|') + '|' + (G.selectedLine || '') + '|' + (isDraft ? 'd' : '') + '|' + G.lines.length;
   if ((force || lSig !== lineStructSig) && !sidebarPointerDown) {
     $('#line-list').innerHTML = lineListHTML();
     lineStructSig = lSig;
@@ -260,6 +261,11 @@ function linePanelHTML(line) {
   const confirm = G.confirmDemolishLine === line.id;
   const refund = Math.round(((line.costPaid || 0) + (line.extraSpent || 0)) * 0.35);
   const tut = currentTutStep() === 2 && !maxed;
+  const cInfo = closingInfoForLine(line);
+  const canClose = !!cInfo && G.cash >= cInfo.cost;
+  const firstName = G.city.stationMap[seq[0]].name, lastName = G.city.stationMap[seq[seq.length - 1]].name;
+  const cars = line.cars === 8 ? 8 : 6, is8 = cars === 8, canExpand = !is8 && G.cash >= EXPAND_COST;
+  const capNow = trainCapForLine(line), cap8 = Math.round(TRAIN_CAP * 1.25);
   let buySmall;
   if (maxed) buySmall = '已配满 8 列列车';
   else if (!line.active) buySmall = '恢复运营后可增购列车';
@@ -273,6 +279,8 @@ function linePanelHTML(line) {
     <div class="tag-row">
       <span class="type-chip" style="--c:${line.color};--c-soft:${line.color}1f">${seq.length} 座车站</span>
       <span class="level-chip">${len.toFixed(1)} km</span>
+      <span class="level-chip">${cars} 节编组</span>
+      ${line.loop ? '<span class="inter-chip loop-chip">环线</span>' : ''}
       <span class="inter-chip">${line.active ? '正常运营' : '已停运'}</span>
     </div>
     <div class="metric-grid">
@@ -282,17 +290,21 @@ function linePanelHTML(line) {
       <div><span>建议运力</span><strong>${rec} 列 <small>高峰前补足</small></strong></div>
     </div>
     <div class="panel-subhead"><span>停靠站序</span><em>${line.trains.length >= rec ? '运力配置合理' : '高峰可能拥挤'}</em></div>
-    <div class="station-seq">${seq.map((id, i) => `<span class="seq-station">${G.city.stationMap[id].name}</span>${i < seq.length - 1 ? '<span class="seq-arrow">→</span>' : ''}`).join('')}</div>
+    <div class="station-seq">${seq.map((id, i) => `<span class="seq-station">${G.city.stationMap[id].name}</span>${i < seq.length - 1 ? '<span class="seq-arrow">→</span>' : ''}`).join('')}${line.loop ? '<span class="seq-arrow loop-arrow">↺</span>' : ''}</div>
     <div class="panel-actions">
       <button type="button" class="btn-panel gold ${tut ? 'tut-pulse' : ''}" data-action="buy-train" ${canBuy ? '' : 'disabled'}>${maxed ? '已配满 8 列列车' : '增购列车 · ' + fmtMoney(TRAIN_COST)}<small>${buySmall}</small></button>
-      <div class="extend-row">
-        <button type="button" class="btn-panel outline ext-btn" data-action="extend-line" data-end="head">从起点延伸<small>「${G.city.stationMap[seq[0]].name}」外侧</small></button>
-        <button type="button" class="btn-panel outline ext-btn" data-action="extend-line" data-end="tail">从终点延伸<small>「${G.city.stationMap[seq[seq.length - 1]].name}」外侧</small></button>
-      </div>
+      <button type="button" class="btn-panel outline expand-btn" data-action="expand-line" ${(is8 || !canExpand) ? 'disabled' : ''}>${is8 ? '已扩编 · 8 节编组' : '列车扩编 · 6 节 → 8 节 · ' + fmtMoney(EXPAND_COST)}<small>${is8 ? `全线定员 ${capNow} 人/列 · 新购列车同为 8 节` : (canExpand ? `全线定员 ${capNow} → ${cap8} 人/列（+25%）· 现有与后续列车同步生效` : `资金不足，还差 ${fmtMoney(EXPAND_COST - G.cash)} · 扩编后定员 ${capNow} → ${cap8} 人/列`)}</small></button>
+      ${line.loop
+        ? `<div class="loop-seal">环形运营<small>${line.trains.length >= 2 ? '双向已启用 · 顺 / 逆时针绕环 · 无端点可延伸' : '当前仅顺时针发车 · 再购 1 列开启双向'}</small></div>`
+        : `<div class="extend-row">
+            <button type="button" class="btn-panel outline ext-btn" data-action="extend-line" data-end="head">从起点延伸<small>「${firstName}」外侧</small></button>
+            <button type="button" class="btn-panel outline ext-btn" data-action="extend-line" data-end="tail">从终点延伸<small>「${lastName}」外侧</small></button>
+          </div>
+          <button type="button" class="btn-panel outline close-loop-btn" data-action="close-loop" ${canClose ? '' : 'disabled'}>${cInfo ? `闭合成环 · ${fmtMoney(cInfo.cost)}` : '闭合成环'}<small>${cInfo ? `把「${lastName}」接回「${firstName}」· 只计闭合区间 ${cInfo.km.toFixed(1)} km${canClose ? '' : ' · 资金不足'}` : '至少需要 3 座车站才能成环，可先延伸一站'}</small></button>`}
       <button type="button" class="btn-panel outline" data-action="toggle-line">${line.active ? '临时停运' : '恢复运营'}<small>${line.active ? '停运后乘客将重新规划路径，列车保留' : '恢复后立即重新接入线网'}</small></button>
       <button type="button" class="btn-panel danger ${confirm ? 'confirm' : ''}" data-action="demolish-line">${confirm ? '再次点击，确认拆除线路' : '拆除线路 · 返还 ' + fmtMoney(refund)}<small>${confirm ? '拆除后不可恢复，请确认' : '保留约 35% 已投入资产，可重新规划'}</small></button>
     </div>
-    <div class="panel-note"><b>运营提示：</b>已通车的线路可在上方选择「从起点延伸」或「从终点延伸」继续加站，原有列车与站点保留；线路变长后请留意「建议运力」。满载率超过 85% 时站台会开始漏客，候车积压会拉低满意度。</div>`;
+    <div class="panel-note"><b>运营提示：</b>${line.loop ? '环线没有起终点，列车不会折返，会按顺时针 / 逆时针绕环运行；第 1 列顺时针上线，增购列车会交替加入逆时针方向，至少 2 列即可双向发车。' : '已通车的线路可「从起点/终点延伸」继续加站，3 站以上还可「闭合成环」；原有站点与列车保留，线路变长后请留意「建议运力」。'}满载率超过 85% 时站台会开始漏客，候车积压会拉低满意度。</div>`;
 }
 function updatePanelLive() {
   const panel = $('#detail-panel');
@@ -352,7 +364,10 @@ function renderDetail(force) {
     mode = 'line';
     html = linePanelHTML(line);
     const canBuy = line.active && line.trains.length < MAX_TRAINS && G.cash >= TRAIN_COST;
-    sig = ['ln', line.id, line.active ? 1 : 0, line.trains.length, canBuy ? 1 : 0, G.confirmDemolishLine === line.id ? 1 : 0, currentTutStep()].join('|');
+    const ciSig = closingInfoForLine(line);
+    const canClose = !line.loop && !!ciSig && G.cash >= ciSig.cost;
+    const canExpand = line.cars !== 8 && G.cash >= EXPAND_COST;
+    sig = ['ln', line.id, line.active ? 1 : 0, line.loop ? 1 : 0, line.cars === 8 ? 8 : 6, canExpand ? 1 : 0, line.trains.length, line.stationIds.length, Math.round(lineLengthKm(line) * 10), canBuy ? 1 : 0, canClose ? 1 : 0, G.confirmDemolishLine === line.id ? 1 : 0, currentTutStep()].join('|');
   }
   if (force || sig !== panelSig || mode !== panelMode) {
     panel.innerHTML = html;
@@ -413,42 +428,51 @@ function updateDock() {
     undo.disabled = ids.length === 0;
     cancelBtn.textContent = '取消延伸';
     finish.disabled = ids.length < 1 || over;
-    $('#dock-finish-label').textContent = ids.length ? `确认延伸 · ${fmtMoney(info.total)}` : '确认延伸';
+    $('#dock-finish-label').textContent = '确认延伸';
     return;
   }
 
-  // 新建线路草稿
+  // 新建线路草稿（3 站起可再次点击起点闭合成环线）
   cancelBtn.textContent = '取消';
-  const ids = G.draft.ids;
+  const ids = G.draft.ids, isLoop = !!G.draft.loop;
   const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
   $('#dock-dot').style.background = color;
-  $('#dock-title').textContent = `规划 ${G.nextLineNo} 号线 · ${ids.length ? ids.length + ' 站待通车' : '选择起点'}`;
-  $('#dock-hint').textContent = '依次点击车站铺设线路 · 跨江穿山造价更高';
-  const info = lineCostFor(ids, G.cityId);
+  $('#dock-title').textContent = isLoop ? `规划 ${G.nextLineNo} 号线 · 环线 ${ids.length} 站` : `规划 ${G.nextLineNo} 号线 · ${ids.length ? ids.length + ' 站待通车' : '选择起点'}`;
+  $('#dock-hint').textContent = isLoop ? '环线已闭合 · 按 Enter 通车' : '依次点击车站铺设线路 · 回到起点可闭合成环';
+  const info = lineCostFor(ids, G.cityId, isLoop);
   const over = ids.length > 0 && info.total > G.cash + 1e-6;
   costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
   noteEl.classList.toggle('over', over);
   if (!ids.length) noteEl.textContent = '点击车站后计算造价';
   else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
-  else noteEl.textContent = `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
+  else noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 闭合段只计区间造价，不再收站费` : `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
   if (!ids.length) {
-    segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55</span>';
+    segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55 · 3 站起可点回起点成环</span>';
   } else {
     const names = ids.map(id => city.stationMap[id].name);
-    const shown = names.length > 4 ? names.slice(0, 4).join(' → ') + ` → … 共 ${names.length} 站` : names.join(' → ');
-    let nextLine = '继续点击车站延伸线路<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55</span>';
-    if (G.draft.hover) {
+    const base = names.length > 4 ? names.slice(0, 4).join(' → ') + ` → … 共 ${names.length} 站` : names.join(' → ');
+    const shown = isLoop ? `${base} → ${names[0]}（闭合）` : base;
+    let nextLine;
+    if (isLoop) {
+      nextLine = '环线已闭合：按 Enter 或点「通车（环线）」完成<span class="seg-next">第 1 列顺时针绕环 · 再购 1 列即开启逆时针双向发车</span>';
+    } else if (G.draft.hover) {
+      const isClose = ids.length >= 3 && G.draft.hover === ids[0];
       const last = ids[ids.length - 1];
       const si = segmentInfo(last, G.draft.hover, G.cityId);
+      const addCost = isClose ? closingSegmentCost(si) : si.cost;
       const tags = si.tags.length ? si.tags.map(t => `<span class="seg-tag">${t} ×${si.mult.toFixed(2)}</span>`).join('') : '<span class="seg-tag">平地 ×1.00</span>';
-      nextLine = `点击「${city.stationMap[G.draft.hover].name}」接入 · ${si.km.toFixed(1)} km · +${fmtMoney(si.cost)} ${tags}`;
+      nextLine = isClose
+        ? `点击起点「${city.stationMap[G.draft.hover].name}」闭合成环 · ${si.km.toFixed(1)} km · +${fmtMoney(addCost)} ${tags}<span class="seg-next">闭合段只计区间造价，不再重复收站费</span>`
+        : `点击「${city.stationMap[G.draft.hover].name}」接入 · ${si.km.toFixed(1)} km · +${fmtMoney(addCost)} ${tags}`;
+    } else {
+      nextLine = '继续点击车站延伸，或回到起点闭合成环<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55 · 3 站起可成环</span>';
     }
     segEl.innerHTML = `<b>${shown}</b><span class="seg-next">${nextLine}</span>`;
   }
   undo.disabled = ids.length === 0;
-  const disabled = ids.length < 2 || over;
-  finish.disabled = disabled;
-  $('#dock-finish-label').textContent = ids.length >= 2 ? `通车 · ${fmtMoney(info.total)}` : '通车';
+  finish.disabled = ids.length < 2 || over;
+  $('#dock-finish-label').textContent = ids.length >= 2 ? `通车${isLoop ? '（环线）' : ''}` : '通车';
+
 }
 
 /* ============================ 上手引导 ============================ */
@@ -790,6 +814,8 @@ function bindEvents() {
       case 'new-line-here': if (G.selectedStation) startDraft(G.selectedStation); break;
       case 'buy-train': buyTrain(); break;
       case 'extend-line': if (G.selectedLine) startExtend(G.selectedLine, btn.dataset.end); break;
+      case 'close-loop': closeLoop(G.selectedLine); break;
+      case 'expand-line': expandLine(G.selectedLine); break;
       case 'toggle-line': toggleSelectedLine(); break;
       case 'demolish-line': requestDemolish(G.selectedLine); break;
     }

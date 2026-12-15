@@ -575,6 +575,30 @@ body.panel-open .toasts .toast { animation-name: toastInLeft; }
 .extend-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .extend-row .btn-panel { min-height: 46px; padding: 7px 5px; font-size: 12px; }
 .extend-row .btn-panel small { font-size: 8.8px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.loop-chip { background: #f7e8c9; color: #8a5f1f; font-weight: 600; }
+.line-state.ring { background: rgba(233, 174, 69, .2); color: #f0cc7e; }
+.seq-arrow.loop-arrow { color: #d99b34; font-size: 13px; font-weight: 700; padding: 0 3px; }
+.loop-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(210, 155, 58, .36);
+  background: linear-gradient(180deg, rgba(233, 174, 69, .20), rgba(233, 174, 69, .08));
+  color: #78541f;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .4px;
+}
+.loop-seal small { font-size: 8.8px; font-weight: 500; opacity: .82; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.close-loop-btn { min-height: 46px; padding: 7px 8px; }
+.close-loop-btn small { white-space: normal; line-height: 1.35; max-width: 100%; }
+.expand-btn { min-height: 46px; padding: 7px 10px; }
+.expand-btn small { white-space: normal; line-height: 1.35; max-width: 100%; }
 .btn-panel {
   width: 100%;
   min-height: 40px;
@@ -675,7 +699,7 @@ body.panel-open .map-controls { right: 350px; }
   bottom: 16px;
   transform: translateX(-50%);
   z-index: 35;
-  width: min(690px, calc(100% - 350px));
+  width: min(760px, calc(100% - 350px));
   padding: 11px 15px 13px;
   border-radius: 18px;
   color: #efe8db;
@@ -959,7 +983,7 @@ body.panel-open .map-controls { right: 350px; }
   .city-switch { padding: 0 9px 0 8px; font-size: 11.5px; }
   .sidebar { padding-left: 13px; padding-right: 13px; }
   .tut-text { font-size: 11.5px; }
-  .build-dock { width: min(660px, calc(100% - 340px)); }
+  .build-dock { width: min(720px, calc(100% - 340px)); }
   .dock-hint { display: none; }
 }
 @media (max-width: 1240px) {

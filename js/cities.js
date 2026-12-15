@@ -44,7 +44,7 @@ const CITY_DEFS = {
     startDay: 1,
     startHour: 6,
     seed: 20260618,
-    features: ['一环至绕城 · 四重环线', '府河南河 · 锦江汇流', '熊猫基地 · 双流机场', '39 座地标车站 · 12 个片区'],
+    features: ['一环至绕城 · 四重环线', '府河南河 · 锦江汇流', '熊猫基地 · 双流机场', '52 座地标车站 · 12 个片区'],
     completionBonus: 1200,
     milestones: [
       { id: 'm1', riders: 80000, cash: 450, title: '首航补贴到账', note: '日均客流突破 8 万，市财政拨付首批运营补贴。' },
@@ -53,7 +53,7 @@ const CITY_DEFS = {
     ],
     goals: [
       { id: 'lines', type: 'lines', label: '开通 4 条地铁线路', target: 4, unit: '条' },
-      { id: 'coverage', type: 'coverage', label: '覆盖 22 座车站', target: 22, unit: '座' },
+      { id: 'coverage', type: 'coverage', label: '覆盖 26 座车站', target: 26, unit: '座' },
       { id: 'riders', type: 'riders', label: '近 3 日日均客流 45 万', target: 450000, unit: '人次' },
       { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 78', target: 78, unit: '' }
     ],
@@ -101,7 +101,20 @@ const CITY_DEFS = {
       { id: 'kexue',     name: '科学城',       x: 1060, y: 952,  district: '天府·未来', type: 'office',      demand: 11, desc: '大科学装置与研发机构集聚的未来之城。' },
       { id: 'shuangliu', name: '双流机场',     x: 410,  y: 724,  district: '双流·空港', type: 'airport',     demand: 15, desc: '西南航空门户，商旅与接送机客流全天不断。' },
       { id: 'yixin',     name: '怡心湖',       x: 536,  y: 786,  district: '双流·空港', type: 'residential', demand: 10, desc: '公园城市示范居住区，南向通勤需求旺盛。' },
-      { id: 'sansheng',  name: '三圣乡',       x: 1090, y: 505,  district: '锦江·春熙', type: 'leisure',     demand: 9,  desc: '花卉与农家乐闻名的城市后花园。' }
+      { id: 'sansheng',  name: '三圣乡',       x: 1090, y: 505,  district: '锦江·春熙', type: 'leisure',     demand: 9,  desc: '花卉与农家乐闻名的城市后花园。' },
+      { id: 'jiuyanqiao', name: '九眼桥',       x: 852,  y: 606,  district: '锦江·春熙', type: 'commercial',  demand: 13, desc: '合江亭畔的廊桥与酒吧街，入夜后仍是城南最热闹的江岸。' },
+      { id: 'niuwangmiao', name: '牛王庙',       x: 900,  y: 480,  district: '锦江·春熙', type: 'commercial',  demand: 12, desc: '东大街与一环路交汇的老码头，写字楼与市井馆子各占一半。' },
+      { id: 'jinchenghu', name: '锦城湖',       x: 912,  y: 748,  district: '高新·引擎', type: 'residential', demand: 13, desc: '环湖绿道与高端住区相邻，晨跑和加班晚归的人一样多。' },
+      { id: 'liulichang', name: '琉璃场',       x: 878,  y: 690,  district: '锦江·春熙', type: 'residential',  demand: 11, desc: '老窑址上长出的新社区，被锦江与高新写字楼夹在中间。' },
+      { id: 'longtansi',  name: '龙潭寺',       x: 1000, y: 330,  district: '成华·烟火', type: 'residential',  demand: 9,  desc: '城东北的千年古寺与工业园，通勤客流在早晚聚散。' },
+      { id: 'yongquan',   name: '涌泉',         x: 245,  y: 618,  district: '温江',     type: 'residential',  demand: 9,  desc: '温江老城与新城之间的居住片区，生活节奏舒缓。' },
+      { id: 'shuangliuguangchang', name: '双流广场', x: 356, y: 680, district: '双流·空港', type: 'commercial', demand: 11, desc: '双流老城中心，棠湖公园与机场通勤客在此交汇。' },
+      { id: 'hongguang',  name: '红光',         x: 396,  y: 278,  district: '郫都',     type: 'university',  demand: 10, desc: '高校与电子产业园连成一片，年轻人的客流全天在线。' },
+      { id: 'chengdumc',  name: '成都医学院',   x: 808,  y: 188,  district: '新都',     type: 'university',  demand: 10, desc: '医学院校与城北居住区相邻，早课与实习通勤潮汐分明。' },
+      { id: 'donganhu',   name: '东安湖',       x: 1196, y: 634,  district: '龙泉驿',   type: 'leisure',     demand: 10, desc: '东安湖体育公园与环湖绿道，赛事和周末露营带旺人气。' },
+      { id: 'luhu',       name: '麓湖',         x: 1128, y: 894,  district: '天府·未来', type: 'residential', demand: 10, desc: '水面与艺展空间交错的新型社区，周末访客络绎不绝。' },
+      { id: 'jiulidi',    name: '九里堤',       x: 604,  y: 294,  district: '金牛·门户', type: 'university',  demand: 10, desc: '西南交大老校区与府河绿道，学生与铁路职工客流稳定。' },
+      { id: 'dufu',       name: '杜甫草堂',     x: 532,  y: 560,  district: '青羊·文博', type: 'tourism',     demand: 12, desc: '浣花溪畔的茅屋与竹林，诗意成都最安静的一处坐标。' }
     ]
   },
 

@@ -12,6 +12,7 @@ const MAX_LINES = 10;
 const TRAIN_CAP = 180;       // 模拟口径：每列车定员
 const HOUR_SECONDS = 1.0;    // 1× 速度下，1 游戏小时 = 1 秒
 const UPGRADE_COSTS = [80, 140];
+const EXPAND_COST = 200;    // 万元 / 线：6 节扩编为 8 节，定员 +25%
 const STATION_LEVELS = ['标准站', '悦行站', '城市客厅'];
 const RIDERS_PER_TRIP = 100; // 每位模拟乘客代表 100 人次客流
 const SAVE_ARCHIVE = 'chuanliu_metro_v2';
@@ -69,7 +70,10 @@ function terrainFor(cityId) {
       ],
       lakes: [
         { cx: 1020, cy: 910, rx: 54, ry: 30 },
-        { cx: 556, cy: 806, rx: 26, ry: 17 }
+        { cx: 556, cy: 806, rx: 26, ry: 17 },
+        { cx: 950, cy: 752, rx: 23, ry: 14 },
+        { cx: 1238, cy: 660, rx: 25, ry: 14 },
+        { cx: 1172, cy: 900, rx: 24, ry: 14 }
       ],
       mountains: false
     };
@@ -128,9 +132,17 @@ function segmentInfo(aId, bId, cityId) {
   cache.set(bId + '>' + aId, info);
   return info;
 }
-function lineCostFor(ids, cityId) {
+function trainCapForLine(line) {
+  return Math.round(TRAIN_CAP * (line && line.cars === 8 ? 1.25 : 1));
+}
+function closingSegmentCost(info) {
+  // 闭合区间不再重复收起点站接入费，只计区间造价
+  return Math.round(info.km * COST_PER_KM * info.mult);
+}
+function lineCostFor(ids, cityId, isLoop) {
   const n = ids.length;
-  if (!n) return { total: 0, km: 0, segs: [], trainCost: 0 };
+  if (!n) return { total: 0, km: 0, segs: [], trainCost: 0, loop: false };
+  const loop = !!isLoop && n >= 3;
   let total = STATION_FEE + TRAIN_COST, km = 0;
   const segs = [];
   for (let i = 0; i < n - 1; i++) {
@@ -139,18 +151,32 @@ function lineCostFor(ids, cityId) {
     total += info.cost;
     km += info.km;
   }
-  return { total, km, segs, trainCost: TRAIN_COST };
+  if (loop) {
+    const closeInfo = segmentInfo(ids[n - 1], ids[0], cityId);
+    total += closingSegmentCost(closeInfo);
+    km += closeInfo.km;
+  }
+  return { total, km, segs, trainCost: TRAIN_COST, loop };
 }
 function lineLengthKm(line) {
+  const seq = line.stationIds;
   let km = 0;
-  for (let i = 0; i < line.stationIds.length - 1; i++) km += segmentInfo(line.stationIds[i], line.stationIds[i + 1], G.cityId).km;
+  for (let i = 0; i < seq.length - 1; i++) km += segmentInfo(seq[i], seq[i + 1], G.cityId).km;
+  if (line.loop && seq.length >= 3) km += segmentInfo(seq[seq.length - 1], seq[0], G.cityId).km;
   return km;
 }
 function recommendedTrains(line) {
-  const n = line.stationIds.length;
+  const seq = line.stationIds, n = seq.length;
   if (n < 2) return 1;
+  if (line.loop && n >= 3) {
+    // 环线顺、逆时针交替发车：每个方向都要有足够列车，建议至少 2 列
+    let loopTime = 0;
+    for (let i = 0; i < n; i++) loopTime += 0.6 + 0.036 * segmentInfo(seq[i], seq[(i + 1) % n], G.cityId).km;
+    loopTime += n * 0.5;
+    return clamp(Math.ceil(loopTime / 4.5) * 2, 2, MAX_TRAINS);
+  }
   let rt = 0;
-  for (let i = 0; i < n - 1; i++) rt += 2 * (0.6 + 0.036 * segmentInfo(line.stationIds[i], line.stationIds[i + 1], G.cityId).km);
+  for (let i = 0; i < n - 1; i++) rt += 2 * (0.6 + 0.036 * segmentInfo(seq[i], seq[i + 1], G.cityId).km);
   rt += n * 2 * 0.5;
   return clamp(Math.ceil(rt / 4.5), 2, MAX_TRAINS);
 }
@@ -161,10 +187,11 @@ function isWeekend(day) {
   return w === 6 || w === 0;
 }
 function serviceEnvelope(h) {
-  if (h < 5.2) return 0.03;
-  if (h < 7) return lerp(0.3, 0.95, (h - 5.2) / 1.8);
-  if (h < 22) return 1;
-  return Math.max(0.18, 1 - ((h - 22) / 2) * 0.82);
+  // 运营时段约 05:30–23:40；夜间为维护天窗，不再产生新的出行需求
+  if (h < 5.4 || h >= 23.6) return 0;
+  if (h < 7) return lerp(0.32, 0.95, (h - 5.4) / 1.6);
+  if (h < 22.5) return 1;
+  return Math.max(0.14, 1 - ((h - 22.5) / 1.1) * 0.86);
 }
 function demandFactors(type, h, weekend) {
   const am = bell(h, 8.2, 1.05), pm = bell(h, 18.1, 1.35), mid = bell(h, 12.8, 2.9), eve = bell(h, 20.4, 1.9);
@@ -293,7 +320,7 @@ function serializeGame() {
     tutorialSped: G.tutorialSped,
     stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
     lines: G.lines.map(l => ({
-      no: l.no, stationIds: [...l.stationIds], active: !!l.active, costPaid: l.costPaid || 0,
+      no: l.no, stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
       extraSpent: l.extraSpent || 0, extraTrains: Math.max(0, l.trains.length - 1), openedDay: l.openedDay || 1
     }))
   };
@@ -343,8 +370,8 @@ function applySavedGame(saved) {
       const no = sl.no || G.nextLineNo;
       const line = {
         id: 'L' + no, no, color: LINE_COLORS[(no - 1) % LINE_COLORS.length],
-        stationIds: [...sl.stationIds], trains: [], active: sl.active !== false,
-        costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId).total,
+        stationIds: [...sl.stationIds], trains: [], active: sl.active !== false, loop: !!sl.loop && sl.stationIds.length >= 3, cars: sl.cars === 8 ? 8 : 6,
+        costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId, !!sl.loop).total,
         extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: 0
       };
       G.lines.push(line);
@@ -369,12 +396,26 @@ function rebuildRoutes(quiet) {
   for (const line of G.lines) {
     if (!line.active) continue;
     const seq = line.stationIds;
-    for (let i = 0; i < seq.length - 1; i++) {
-      const a = seq[i], b = seq[i + 1];
-      const km = segmentInfo(a, b, G.cityId).km;
-      adj[a].push({ to: b, lineId: line.id, km });
-      adj[b].push({ to: a, lineId: line.id, km });
-      servedSet.add(a); servedSet.add(b);
+    if (line.loop && seq.length >= 3) {
+      // 环线按实际开行方向建图：1 列为顺时针，增购后交替加入逆时针列车
+      const dirs = new Set();
+      line.trains.forEach(t => dirs.add(t.dir > 0 ? 1 : -1));
+      if (!dirs.size) { dirs.add(1); dirs.add(-1); }
+      for (let i = 0; i < seq.length; i++) {
+        const a = seq[i], b = seq[(i + 1) % seq.length];
+        const km = segmentInfo(a, b, G.cityId).km;
+        if (dirs.has(1)) adj[a].push({ to: b, lineId: line.id, km });
+        if (dirs.has(-1)) adj[b].push({ to: a, lineId: line.id, km });
+        servedSet.add(a); servedSet.add(b);
+      }
+    } else {
+      for (let i = 0; i < seq.length - 1; i++) {
+        const a = seq[i], b = seq[i + 1];
+        const km = segmentInfo(a, b, G.cityId).km;
+        adj[a].push({ to: b, lineId: line.id, km });
+        adj[b].push({ to: a, lineId: line.id, km });
+        servedSet.add(a); servedSet.add(b);
+      }
     }
   }
   G.adj = adj;
@@ -501,19 +542,30 @@ function spawnPassenger(origin, ss, weekend, env) {
 
 function extraTrainStart(line) {
   const n = line.stationIds.length, k = line.trains.length;
+  if (line.loop && n >= 3) {
+    // 沿环线隔半圈错开投放，尽量不与其他列车挤在同一站
+    const step = Math.floor(n / 2) + 1;
+    let idx = (k * step) % n;
+    if (idx === 0 && k > 0) idx = 1;
+    return idx;
+  }
   if (n <= 2) return k % 2 ? n - 1 : 0;
   if (k === 1) return n - 1;
   return 1 + ((k * 2) % (n - 2));
 }
 function addTrainToLine(line, startIdx, silent) {
-  const n = line.stationIds.length;
-  const idx = clamp(startIdx || 0, 0, n - 1);
+  const n = line.stationIds.length, k = line.trains.length;
+  let idx = clamp(startIdx || 0, 0, n - 1);
   let dir = 1;
-  if (idx === n - 1) dir = -1;
+  if (line.loop && n >= 3) {
+    // 环线列车永不折返：第 1、3、5…列顺时针，第 2、4、6…列逆时针
+    dir = (k % 2 === 0) ? 1 : -1;
+    if (k === 0) idx = 0;
+  } else if (idx === n - 1) dir = -1;
   else if (idx > 0) dir = idx < n / 2 ? 1 : -1;
   const tr = {
     id: G.nextTrainId++, lineId: line.id, atIdx: idx, toIdx: idx, dir,
-    state: 'dwell', dwell: 0.58, progress: 0, riders: [], capacity: TRAIN_CAP
+    state: 'dwell', dwell: 0.58, progress: 0, riders: [], capacity: trainCapForLine(line)
   };
   line.trains.push(tr);
   boardTrain(tr, line, idx, false);
@@ -521,8 +573,13 @@ function addTrainToLine(line, startIdx, silent) {
 }
 function boardTrain(train, line, idx, count) {
   const seq = line.stationIds, n = seq.length;
-  const nextIdx = idx + train.dir;
-  if (nextIdx < 0 || nextIdx >= n) return;
+  const loop = line.loop && n >= 3;
+  let nextIdx;
+  if (loop) nextIdx = (idx + train.dir + n) % n;
+  else {
+    nextIdx = idx + train.dir;
+    if (nextIdx < 0 || nextIdx >= n) return;
+  }
   const sid = seq[idx], nextSid = seq[nextIdx];
   const ss = G.stationState[sid];
   if (!ss || !ss.waiting.length) return;
@@ -562,7 +619,10 @@ function deliverRider(r, line, ss) {
 function handleArrival(train, line, idx) {
   const seq = line.stationIds;
   const sid = seq[idx];
-  if (idx === 0) train.dir = 1; else if (idx === seq.length - 1) train.dir = -1;
+  const loop = line.loop && seq.length >= 3;
+  if (!loop) {
+    if (idx === 0) train.dir = 1; else if (idx === seq.length - 1) train.dir = -1;
+  }
   const ss = G.stationState[sid];
   if (train.riders.length) {
     const remain = [];
@@ -584,11 +644,14 @@ function handleArrival(train, line, idx) {
 function updateTrain(tr, line, dt) {
   const seq = line.stationIds, n = seq.length;
   if (n < 2) return;
+  const loop = line.loop && n >= 3;
   if (tr.state === 'dwell') {
     tr.dwell -= dt;
     if (tr.dwell <= 0) {
-      if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1;
-      tr.toIdx = tr.atIdx + tr.dir;
+      if (!loop) { if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1; }
+      let next = tr.atIdx + tr.dir;
+      if (loop) next = (next + n) % n;
+      tr.toIdx = next;
       tr.progress = 0;
       tr.state = 'moving';
     }
@@ -601,7 +664,7 @@ function updateTrain(tr, line, dt) {
       tr.progress = 0;
       tr.state = 'dwell';
       tr.dwell = 0.5;
-      if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1;
+      if (!loop) { if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1; }
       handleArrival(tr, line, tr.atIdx);
     }
   }
@@ -799,22 +862,40 @@ function startDraft(startId) {
     toast('线路已达上限', `最多可同时运营 ${MAX_LINES} 条线路，可以先拆除低效线路再规划新线。`, 'warn', 3600);
     return;
   }
-  G.draft = { ids: startId ? [startId] : [], hover: null };
+  G.draft = { ids: startId ? [startId] : [], hover: null, loop: false };
   G.selectedLine = null;
   G.selectedStation = null;
   G.confirmDemolishLine = null;
   G.highlightPair = null;
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
-  if (!startId) toast('开始规划', '依次点击至少两座车站，按 Enter 或底部「通车」完成线路。', 'info', 3200);
+  if (!startId) toast('开始规划', '依次点击至少两座车站，按 Enter 或底部「通车」完成线路；规划中再次点击起点，可把 3 站以上的线路闭合成环线。', 'info', 4200);
 }
 function draftAddStation(id) {
   if (!G || !G.draft) return;
   if (!G.city.stationMap[id]) return;
   const ids = G.draft.ids;
+  const name = G.city.stationMap[id].name;
+  if (G.draft.loop) {
+    toast('环线已闭合', '按 Enter 或点「通车」完成环线；如需继续加站，请先「撤销一步」重新打开环线。', 'info', 3000);
+    return;
+  }
   if (ids.length && ids[ids.length - 1] === id) return;
+  // 规划中再次点击起点：把 3 站以上的线路闭合成环线（终点可以与起点相同）
+  if (ids.length >= 2 && id === ids[0]) {
+    if (ids.length < 3) {
+      toast('环线至少需要 3 站', '再增加一座车站后，再次点击起点即可闭合成环。', 'warn', 2800);
+      return;
+    }
+    G.draft.loop = true;
+    G.draft.hover = null;
+    if (typeof updateDock === 'function') updateDock();
+    if (typeof renderSidebar === 'function') renderSidebar();
+    toast('环线已闭合', `已把「${name}」接回线路末端：按 Enter 或底部「通车」完成环线。`, 'info', 3200);
+    return;
+  }
   if (ids.includes(id)) {
-    toast('不能重复经过', `同一条线路不能两次经过「${G.city.stationMap[id].name}」，请换一座车站。`, 'warn', 2600);
+    toast('不能重复经过', `「${name}」已经在这条线路上；只有起点可以在最后再次点击，用来闭合成环线。`, 'warn', 3200);
     return;
   }
   ids.push(id);
@@ -824,8 +905,15 @@ function draftAddStation(id) {
 }
 function draftUndo() {
   if (!G || !G.draft) return;
-  if (G.draft.ids.length) G.draft.ids.pop();
   G.draft.hover = null;
+  if (G.draft.loop) {
+    // 第一步撤销先打开环线，第二步再撤掉最后一站
+    G.draft.loop = false;
+    if (typeof updateDock === 'function') updateDock();
+    if (typeof renderSidebar === 'function') renderSidebar();
+    return;
+  }
+  if (G.draft.ids.length) G.draft.ids.pop();
   if (typeof updateDock === 'function') updateDock();
   if (typeof renderSidebar === 'function') renderSidebar();
 }
@@ -851,6 +939,10 @@ function startExtend(lineId, end) {
   if (!G) return;
   const line = lineById(lineId || G.selectedLine);
   if (!line) return;
+  if (line.loop) {
+    toast('环线没有端点', `${line.no} 号线已经闭合成环，不能按起点或终点向外延伸。如需增加车站，可以拆除后重新规划。`, 'info', 4000);
+    return;
+  }
   if (G.draft) {
     toast('正在规划新线路', '请先按 Enter 通车，或点击底部「取消」，再延伸既有线路。', 'info', 3000);
     return;
@@ -958,16 +1050,17 @@ function completeDraft() {
     toast('还差一座车站', '一条线路至少需要连接两座车站。', 'warn', 2600);
     return;
   }
-  const info = lineCostFor(ids, G.cityId);
+  const isLoop = !!G.draft.loop;
+  const info = lineCostFor(ids, G.cityId, isLoop);
   if (info.total > G.cash + 1e-6) {
-    toast('资金不足', `本次线路需要 ${fmtMoney(info.total)}，还差 ${fmtMoney(info.total - G.cash)}。可以减少车站，或改走更平缓的路线。`, 'warn', 4600);
+    toast('资金不足', `本次${isLoop ? '环线' : '线路'}需要 ${fmtMoney(info.total)}，还差 ${fmtMoney(info.total - G.cash)}。可以减少车站，或改走更平缓的路线。`, 'warn', 4600);
     return;
   }
   G.cash -= info.total;
   const no = G.nextLineNo++;
   const line = {
     id: 'L' + no, no, color: LINE_COLORS[(no - 1) % LINE_COLORS.length],
-    stationIds: [...ids], trains: [], active: true, costPaid: info.total, extraSpent: 0,
+    stationIds: [...ids], trains: [], active: true, loop: isLoop, cars: 6, costPaid: info.total, extraSpent: 0,
     openedDay: G.day, todayRiders: 0
   };
   G.lines.push(line);
@@ -978,7 +1071,50 @@ function completeDraft() {
   G.highlightPair = null;
   rebuildRoutes(false);
   saveGame();
-  toast(`${no} 号线通车`, `${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车已上线。点击线路可查看详情并增购列车。`, 'success', 4600);
+  if (isLoop) toast(`${no} 号线环线通车`, `环线闭合 · ${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车按顺时针上线；增购列车会交替加入逆时针方向，实现双向绕环发车。`, 'success', 5200);
+  else toast(`${no} 号线通车`, `${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车已上线。点击线路可查看详情并增购列车。`, 'success', 4600);
+  checkTutorial();
+  if (typeof syncUI === 'function') syncUI(true);
+}
+
+/* ------------------------- 既有线路闭合成环 ------------------------- */
+function closingInfoForLine(line) {
+  if (!line || line.loop) return null;
+  const seq = line.stationIds;
+  if (seq.length < 3) return null;
+  const info = segmentInfo(seq[seq.length - 1], seq[0], G.cityId);
+  return { info, cost: closingSegmentCost(info), km: info.km };
+}
+function closeLoop(lineId) {
+  if (!G) return;
+  const line = lineById(lineId || G.selectedLine);
+  if (!line) return;
+  if (line.loop) { toast('已经是环线', `${line.no} 号线已闭合成环。`, 'info', 2400); return; }
+  const cInfo = closingInfoForLine(line);
+  if (!cInfo) {
+    toast('至少需要 3 站', '线路目前不足 3 座车站，先用「从起点/终点延伸」补足后再闭合成环。', 'warn', 3400);
+    return;
+  }
+  if (G.cash < cInfo.cost) {
+    toast('资金不足', `闭合成环需要 ${fmtMoney(cInfo.cost)}，还差 ${fmtMoney(cInfo.cost - G.cash)}。`, 'warn', 3000);
+    return;
+  }
+  const firstName = G.city.stationMap[line.stationIds[0]].name;
+  const lastName = G.city.stationMap[line.stationIds[line.stationIds.length - 1]].name;
+  G.cash -= cInfo.cost;
+  line.costPaid = (line.costPaid || 0) + cInfo.cost;
+  line.loop = true;
+  // 列车改为绕环运行：按顺、逆时针交替重新部署，原有站点与列车数量不变
+  const count = line.trains.length;
+  line.trains = [];
+  for (let k = 0; k < count; k++) addTrainToLine(line, k === 0 ? 0 : extraTrainStart(line), true);
+  G.confirmDemolishLine = null;
+  G.selectedLine = line.id;
+  G.selectedStation = null;
+  rebuildRoutes(false);
+  saveGame();
+  const both = count >= 2;
+  toast(`${line.no} 号线已闭合成环`, `新增「${lastName} ↔ ${firstName}」闭合区间（${cInfo.km.toFixed(1)} km），现为 ${line.stationIds.length} 站环线。列车已切换为绕环运行${both ? '，顺时针 / 逆时针双向发车' : '（再增购 1 列即可双向发车）'}，乘客正在重新规划路径。`, 'success', 5200);
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
 }
@@ -997,15 +1133,45 @@ function buyTrain() {
     toast('资金不足', `增购列车需要 ${fmtMoney(TRAIN_COST)}，还差 ${fmtMoney(TRAIN_COST - G.cash)}。`, 'warn', 3000);
     return;
   }
+  const hadBothDirs = line.loop && line.trains.some(t => t.dir > 0) && line.trains.some(t => t.dir < 0);
   G.cash -= TRAIN_COST;
   line.extraSpent = (line.extraSpent || 0) + TRAIN_COST;
   addTrainToLine(line, extraTrainStart(line), false);
+  const hasBothDirs = line.loop && line.trains.some(t => t.dir > 0) && line.trains.some(t => t.dir < 0);
+  if (line.loop && !hadBothDirs && hasBothDirs) rebuildRoutes(false);
   saveGame();
   checkTutorial();
   const recN = recommendedTrains(line);
-  toast('增购列车', `${line.no} 号线新增 1 列列车，现共 ${line.trains.length} 列${line.trains.length < recN ? `，建议配置 ${recN} 列以应对高峰。` : '，已达建议运力。'}`, 'success', 3200);
+  if (line.loop && !hadBothDirs && hasBothDirs) {
+    toast('增购列车 · 双向发车启用', `${line.no} 号线（环线）现共 ${line.trains.length} 列：顺时针与逆时针双向绕环发车已启用，乘客正在重新规划路径。建议配置 ${recN} 列。`, 'success', 4200);
+  } else {
+    toast('增购列车', `${line.no} 号线${line.loop ? '（环线）' : ''}新增 1 列列车，现共 ${line.trains.length} 列${line.trains.length < recN ? `，建议配置 ${recN} 列以应对高峰。` : '，已达建议运力。'}`, 'success', 3200);
+  }
   if (typeof syncUI === 'function') syncUI(true);
 }
+function expandLine(lineId) {
+  if (!G) return;
+  const line = lineById(lineId || G.selectedLine);
+  if (!line) return;
+  if (line.cars === 8) { toast('已是 8 节编组', `${line.no} 号线已完成扩编，全线定员 ${trainCapForLine(line)} 人/列。`, 'info', 2600); return; }
+  if (G.cash < EXPAND_COST) {
+    toast('资金不足', `列车扩编需要 ${fmtMoney(EXPAND_COST)}，还差 ${fmtMoney(EXPAND_COST - G.cash)}。`, 'warn', 3000);
+    return;
+  }
+  const oldCap = trainCapForLine(line);
+  G.cash -= EXPAND_COST;
+  line.costPaid = (line.costPaid || 0) + EXPAND_COST;
+  line.cars = 8;
+  const newCap = trainCapForLine(line);
+  line.trains.forEach(tr => { tr.capacity = newCap; });
+  G.selectedLine = line.id;
+  G.confirmDemolishLine = null;
+  saveGame();
+  checkTutorial();
+  toast(`${line.no} 号线完成扩编`, `6 节 → 8 节编组：全线定员 ${oldCap} → ${newCap} 人/列（+25%）。现有 ${line.trains.length} 列已同步扩编，后续增购列车也按 8 节编组上线。`, 'success', 4800);
+  if (typeof syncUI === 'function') syncUI(true);
+}
+
 function toggleSelectedLine() {
   if (!G) return;
   const line = lineById(G.selectedLine);
@@ -1191,6 +1357,7 @@ function lineAt(sx, sy) {
   for (let li = G.lines.length - 1; li >= 0; li--) {
     const line = G.lines[li];
     const pts = line.stationIds.map(id => { const s = G.city.stationMap[id]; return worldToScreen(s.x, s.y); });
+    if (line.loop && pts.length >= 3) pts.push(pts[0]);
     for (let i = 0; i < pts.length - 1; i++) {
       if (distToSegment(sx, sy, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) < 7.5) return line.id;
     }
@@ -1204,13 +1371,22 @@ function updateHover(sx, sy) {
   if (G.draft || G.ext) {
     const sid = stationAt(sx, sy);
     const plan = G.draft || G.ext;
-    let blocked = null;
-    if (G.ext) {
-      const line = lineById(G.ext.lineId);
-      blocked = line ? line.stationIds : [];
-    }
     const ids = plan.ids;
-    plan.hover = (sid && !ids.includes(sid) && !(blocked && blocked.includes(sid))) ? sid : null;
+    let cand = null;
+    if (sid) {
+      if (G.draft) {
+        if (!G.draft.loop) {
+          // 新站可接入；3 站以上时再次指向起点，可作为闭合成环的目标
+          if (!ids.includes(sid)) cand = sid;
+          else if (sid === ids[0] && ids.length >= 3) cand = sid;
+        }
+      } else {
+        const line = lineById(G.ext.lineId);
+        const blocked = line ? line.stationIds : [];
+        if (!ids.includes(sid) && !blocked.includes(sid)) cand = sid;
+      }
+    }
+    plan.hover = cand;
     hover.type = null; hover.id = null;
     cvs.classList.add('crosshair'); cvs.classList.remove('pointer');
     if (typeof updateDock === 'function') updateDock();
@@ -1296,6 +1472,7 @@ function drawLines(ctx, now, nf) {
   const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
   G.lines.forEach(line => {
     const pts = line.stationIds.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
+    if (line.loop && pts.length >= 3) pts.push(pts[0]);
     if (pts.length < 2) return;
     const selected = G.selectedLine === line.id;
     const hovered = hover.type === 'line' && hover.id === line.id;
@@ -1374,8 +1551,10 @@ function drawTrains(ctx, now, nf) {
       } else {
         const A = city.stationMap[seq[tr.atIdx]];
         const a = worldToScreen(A.x, A.y);
-        let ni = tr.atIdx + tr.dir;
-        if (ni < 0 || ni >= seq.length) ni = tr.atIdx - tr.dir;
+        const loop = line.loop && seq.length >= 3;
+        let ni;
+        if (loop) ni = (tr.atIdx + tr.dir + seq.length) % seq.length;
+        else { ni = tr.atIdx + tr.dir; if (ni < 0 || ni >= seq.length) ni = tr.atIdx - tr.dir; }
         const B = city.stationMap[seq[ni]];
         const b = worldToScreen(B.x, B.y);
         ang = Math.atan2(b.y - a.y, b.x - a.x);
@@ -1436,23 +1615,41 @@ function drawCorridorHighlight(ctx, now) {
 
 function drawDraft(ctx, now, nf) {
   if (!G.draft) return;
-  const city = G.city, ids = G.draft.ids;
+  const city = G.city, draft = G.draft, ids = draft.ids, isLoop = !!draft.loop;
   const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
   const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
   const pts = ids.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  if (pts.length >= 2) {
+  const drawPts = (isLoop && pts.length >= 3) ? [...pts, pts[0]] : pts;
+  if (drawPts.length >= 2) {
     ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 3.4;
-    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.beginPath(); drawPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
     ctx.strokeStyle = color; ctx.lineWidth = w; ctx.globalAlpha = 0.92;
-    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.beginPath(); drawPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
     ctx.globalAlpha = 1;
+  }
+  if (isLoop && pts.length >= 3) {
+    // 闭合段柔和光晕 + 环线标签
+    const a = pts[pts.length - 1], b = pts[0];
+    ctx.strokeStyle = 'rgba(233,174,69,0.30)'; ctx.lineWidth = w + 9;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const txt = '环线已闭合 · 末端接回起点';
+    ctx.font = '600 10.5px "PingFang SC","Hiragino Sans GB",sans-serif';
+    const tw = ctx.measureText(txt).width + 18;
+    let lx = clamp(mx - tw / 2, 326, view.w - tw - 24), ly = clamp(my - 28, 12, view.h - 30);
+    ctx.fillStyle = 'rgba(17,40,38,0.93)'; ctx.beginPath(); ctx.roundRect(lx, ly, tw, 22, 11); ctx.fill();
+    ctx.strokeStyle = 'rgba(233,174,69,0.85)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#f7edd3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, lx + tw / 2, ly + 11.3);
+    ctx.restore();
+    return;
   }
   const last = ids.length ? city.stationMap[ids[ids.length - 1]] : null;
   if (last) {
     const a = worldToScreen(last.x, last.y);
-    const hovId = G.draft.hover;
+    const hovId = draft.hover;
     let target = null, targetScreen = null;
     if (hovId && city.stationMap[hovId]) {
       target = city.stationMap[hovId];
@@ -1461,11 +1658,12 @@ function drawDraft(ctx, now, nf) {
       targetScreen = worldToScreen(pointerWorld.x, pointerWorld.y);
     }
     if (targetScreen) {
-      const costInfo = hovId ? segmentInfo(last.id, hovId, G.cityId) : null;
+      const isClose = !!(target && ids.length >= 3 && hovId === ids[0]);
+      const costInfo = target ? segmentInfo(last.id, target.id, G.cityId) : null;
       // 虚线预览
       ctx.strokeStyle = 'rgba(255,253,247,0.82)'; ctx.lineWidth = w + 2.2; ctx.globalAlpha = 0.7;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(targetScreen.x, targetScreen.y); ctx.stroke();
-      ctx.strokeStyle = color; ctx.lineWidth = Math.max(2.2, w * 0.62); ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = isClose ? '#d99b34' : color; ctx.lineWidth = Math.max(2.2, w * 0.62); ctx.globalAlpha = 0.88;
       ctx.setLineDash([1, 8]); ctx.lineDashOffset = -(now / 55) % 9;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(targetScreen.x, targetScreen.y); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -1474,12 +1672,13 @@ function drawDraft(ctx, now, nf) {
         const r = 13 + 1.2 * Math.sin(now / 180);
         ctx.strokeStyle = 'rgba(255,253,247,0.9)'; ctx.lineWidth = 4.5;
         ctx.beginPath(); ctx.arc(targetScreen.x, targetScreen.y, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = color; ctx.lineWidth = 2.2;
+        ctx.strokeStyle = isClose ? '#d99b34' : color; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(targetScreen.x, targetScreen.y, r, 0, Math.PI * 2); ctx.stroke();
         if (costInfo) {
-          const curCost = lineCostFor(ids, G.cityId).total;
-          const over = curCost + costInfo.cost > G.cash + 1e-6;
-          const txt = `+${fmtMoney(costInfo.cost)} · ${costInfo.km.toFixed(1)} km` + (costInfo.tags.length ? ' · ' + costInfo.tags.join(' / ') : ' · 平地');
+          const curCost = lineCostFor(ids, G.cityId, false).total;
+          const addCost = isClose ? closingSegmentCost(costInfo) : costInfo.cost;
+          const over = curCost + addCost > G.cash + 1e-6;
+          const txt = (isClose ? '点击起点闭合成环 · +' : '+') + `${fmtMoney(addCost)} · ${costInfo.km.toFixed(1)} km` + (costInfo.tags.length ? ' · ' + costInfo.tags.join(' / ') : ' · 平地');
           ctx.font = '600 10.5px "PingFang SC","Hiragino Sans GB",sans-serif';
           const tw = ctx.measureText(txt).width + 16;
           let lx = (a.x + targetScreen.x) / 2 - tw / 2, ly = (a.y + targetScreen.y) / 2 - 28;
@@ -1493,7 +1692,6 @@ function drawDraft(ctx, now, nf) {
       }
     }
   }
-  // 右下角快捷键提示不画在 canvas 上，交给 dock
   ctx.restore();
 }
 
@@ -1695,14 +1893,15 @@ function drawLineBadges(ctx, now, occ) {
   for (const line of G.lines) {
     const seq = line.stationIds;
     if (seq.length < 2) continue;
-    // 选择最长的一段放线路号牌
+    // 选择最长的一段放线路号牌（环线包含首尾闭合段）
+    const edgeCount = (line.loop && seq.length >= 3) ? seq.length : seq.length - 1;
     let best = 0, bl = -1;
-    for (let i = 0; i < seq.length - 1; i++) {
-      const A = city.stationMap[seq[i]], B = city.stationMap[seq[i + 1]];
+    for (let i = 0; i < edgeCount; i++) {
+      const A = city.stationMap[seq[i]], B = city.stationMap[seq[(i + 1) % seq.length]];
       const l = Math.hypot(A.x - B.x, A.y - B.y);
       if (l > bl) { bl = l; best = i; }
     }
-    const A = city.stationMap[seq[best]], B = city.stationMap[seq[best + 1]];
+    const A = city.stationMap[seq[best]], B = city.stationMap[seq[(best + 1) % seq.length]];
     const a = worldToScreen(A.x, A.y), b = worldToScreen(B.x, B.y);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
@@ -1735,7 +1934,7 @@ function drawLabels(ctx, now, occ) {
   const hl = (G.highlightPair && now < G.highlightUntil) ? [G.highlightPair.a, G.highlightPair.b] : [];
   const zoom = cam.zoom;
   const fontSize = zoom > 1.2 ? 11.8 : 11;
-  const showAll = zoom >= 0.57;
+  const showAll = zoom >= 0.54;
   const items = [];
   for (const s of city.stations) {
     if (G.selectedStation === s.id) continue;
