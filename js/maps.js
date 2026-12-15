@@ -137,6 +137,63 @@ function previewSmoothPath(c, pts) {
   }
 }
 
+/* Douglas–Peucker：去掉走向上的细小抖动，让线路只保留几个大转角 */
+function previewSimplify(pts, tol) {
+  if (pts.length <= 2) return pts.slice();
+  const a = pts[0], b = pts[pts.length - 1];
+  let idx = -1, dmax = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = distToSegment(pts[i][0], pts[i][1], a[0], a[1], b[0], b[1]);
+    if (d > dmax) { dmax = d; idx = i; }
+  }
+  if (dmax <= tol || idx < 0) return [a, b];
+  const left = previewSimplify(pts.slice(0, idx + 1), tol);
+  const right = previewSimplify(pts.slice(idx), tol);
+  return left.slice(0, -1).concat(right);
+}
+/* 把每段拆成「水平/垂直 + 45°」的八角折线 */
+function previewOcto(pts) {
+  if (pts.length < 2) return pts.slice();
+  const out = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax < 1 || ay < 1) { out.push(b); continue; }
+    if (ax > ay) out.push([a[0] + Math.sign(dx) * (ax - ay), a[1]]);
+    else out.push([a[0], a[1] + Math.sign(dy) * (ay - ax)]);
+    out.push(b);
+  }
+  return out;
+}
+/* 沿折线等距取 n 个点（含首尾），用近似位置表示站点 */
+function previewAlong(poly, n) {
+  if (poly.length < 2 || n < 2) return poly.slice(0, n);
+  const seg = [];
+  let total = 0;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const d = dist(poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1]);
+    seg.push(d); total += d;
+  }
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    let t = total * k / (n - 1), i = 0;
+    while (i < seg.length - 1 && t > seg[i]) { t -= seg[i]; i++; }
+    const kk = seg[i] ? Math.min(1, t / seg[i]) : 0;
+    out.push([lerp(poly[i][0], poly[i + 1][0], kk), lerp(poly[i][1], poly[i + 1][1], kk)]);
+  }
+  return out;
+}
+function previewSegInter(p1, p2, p3, p4) {
+  const d1x = p2[0] - p1[0], d1y = p2[1] - p1[1], d2x = p4[0] - p3[0], d2y = p4[1] - p3[1];
+  const den = d1x * d2y - d1y * d2x;
+  if (Math.abs(den) < 1e-6) return null;
+  const t = ((p3[0] - p1[0]) * d2y - (p3[1] - p1[1]) * d2x) / den;
+  const u = ((p3[0] - p1[0]) * d1y - (p3[1] - p1[1]) * d1x) / den;
+  if (t < 0.02 || t > 0.98 || u < 0.02 || u > 0.98) return null;
+  return [p1[0] + d1x * t, p1[1] + d1y * t];
+}
+
 /* 取景框的固定宽高比：与 styles.css 里 .city-preview 的 aspect-ratio 保持一致。
    任何尺寸、任何卡片比例下，示意线路都按同一个取景框等比缩放，形状与相对位置完全一致。 */
 const PREVIEW_ASPECT = 2.12;
@@ -218,49 +275,61 @@ function renderCityPreview(canvas, cityId) {
         if (!plannerPresetsFor(cityId).includes(p.name)) return;
         const q = P(p.x, p.y);
         if (q[0] < 6 || q[0] > cw - 6 || q[1] < 6 || q[1] > ch - 6) return;
-        const rr = 2.5 * Math.max(0.85, Math.min(1.6, u));
+        const rr = 1.5 * Math.max(0.85, Math.min(1.4, u));
         c.beginPath(); c.arc(q[0], q[1], rr, 0, Math.PI * 2);
-        c.fillStyle = 'rgba(252,248,239,0.94)'; c.fill();
-        c.lineWidth = 1.5 * Math.max(0.85, Math.min(1.6, u)); c.strokeStyle = 'rgba(30,48,44,0.62)'; c.stroke();
+        c.fillStyle = 'rgba(252,248,239,0.9)'; c.fill();
+        c.lineWidth = 1; c.strokeStyle = 'rgba(30,48,44,0.5)'; c.stroke();
       });
     }
   }
 
-  // 6) 示意线路：纸色描边 + 平滑色带
-  const lw = Math.max(2.2, Math.min(5.6, cfg.routeWidth * u * 0.92));
+  // 6) 示意线路：先按取景尺度简化走向，再转成八角折线；站点沿线路等距排布（近似位置，线条干净不打折）
+  const tol = Math.max(bw, bh) * 0.045;
+  const schem = cfg.routes.map(r => {
+    const raw = r.pts.slice();
+    const poly = raw.length >= 2 ? previewOcto(previewSimplify(raw, tol)) : raw;
+    const color = (cityId !== 'yunqi' && REAL_LINE_COLORS[+r.no]) ? REAL_LINE_COLORS[+r.no] : r.color;
+    return { no: r.no, color, poly, n: raw.length, pts: raw };
+  });
+  const lw = Math.max(1.8, Math.min(4.2, cfg.routeWidth * 0.8 * u));
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';
-  cfg.routes.forEach(r => {
-    const pts = r.pts.map(p => P(p[0], p[1]));
-    previewSmoothPath(c, pts);
-    c.strokeStyle = 'rgba(250,246,238,0.94)'; c.lineWidth = lw + 2.4 * Math.max(0.9, u); c.stroke();
-    previewSmoothPath(c, pts);
+  const pathOf = pts => { c.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); };
+  schem.forEach(r => {
+    pathOf(r.poly);
+    c.strokeStyle = 'rgba(250,246,238,0.92)'; c.lineWidth = lw + 2 * Math.max(0.9, u); c.stroke();
+    pathOf(r.poly);
     c.strokeStyle = r.color; c.lineWidth = lw; c.stroke();
   });
   c.restore();
 
-  // 7) 站点：普通站为纸色圆点 + 线路色描边；多线交汇处为墨色换乘环
-  const stationHits = {};
-  cfg.routes.forEach(r => r.pts.forEach(p => {
-    const k = Math.round(p[0] / 6) + ',' + Math.round(p[1] / 6);
-    if (!stationHits[k]) stationHits[k] = { p, colors: [] };
-    stationHits[k].colors.push(r.color);
-  }));
-  const dr = Math.max(2.1, Math.min(5.2, cfg.dot * u * 0.96));
-  Object.values(stationHits).forEach(h => {
-    const q = P(h.p[0], h.p[1]);
-    const uni = [...new Set(h.colors)];
-    if (uni.length >= 2) {
-      c.beginPath(); c.arc(q[0], q[1], dr + 1.6, 0, Math.PI * 2);
-      c.fillStyle = '#fbf6eb'; c.fill();
-      c.lineWidth = 2.2 * Math.max(1, u * 0.9); c.strokeStyle = '#1c302d'; c.stroke();
-      c.beginPath(); c.arc(q[0], q[1], 1.6, 0, Math.PI * 2);
-      c.fillStyle = '#1c302d'; c.fill();
-    } else {
+  // 7) 站点与换乘：站点用小圆点沿线路等距排布；两条线路相交处画一枚小换乘环
+  const dr = Math.max(1.5, Math.min(2.8, cfg.dot * 0.62 * u));
+  schem.forEach(r => {
+    previewAlong(r.poly, r.n).forEach(p => {
+      const q = P(p[0], p[1]);
       c.beginPath(); c.arc(q[0], q[1], dr, 0, Math.PI * 2);
       c.fillStyle = '#fcf8ef'; c.fill();
-      c.lineWidth = Math.max(1.7, lw * 0.44); c.strokeStyle = uni[0]; c.stroke();
+      c.lineWidth = Math.max(1.1, lw * 0.42); c.strokeStyle = r.color; c.stroke();
+    });
+  });
+  const hits = [];
+  for (let i = 0; i < schem.length; i++) {
+    for (let j = i + 1; j < schem.length; j++) {
+      const A = schem[i].poly, B = schem[j].poly;
+      for (let m = 0; m < A.length - 1; m++) {
+        for (let k = 0; k < B.length - 1; k++) {
+          const pt = previewSegInter(A[m], A[m + 1], B[k], B[k + 1]);
+          if (pt && !hits.some(h => dist(h[0], h[1], pt[0], pt[1]) < tol * 0.5)) hits.push(pt);
+        }
+      }
     }
+  }
+  hits.forEach(h => {
+    const q = P(h[0], h[1]);
+    c.beginPath(); c.arc(q[0], q[1], dr + 1.5, 0, Math.PI * 2);
+    c.fillStyle = '#fbf6eb'; c.fill();
+    c.lineWidth = 1.3 * Math.max(1, u * 0.9); c.strokeStyle = '#1c302d'; c.stroke();
   });
 
   // 8a) 重点站名：只标几座地标站，避免小卡片变成字海

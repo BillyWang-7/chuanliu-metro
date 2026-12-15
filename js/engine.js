@@ -288,6 +288,7 @@ function freshGame(cityId) {
     speed: 1,
     lines: [],
     nextLineNo: 1,
+    nextLineSeq: 1,
     nextStationNo: 1,
     nextTrainId: 1,
     nextRiderId: 1,
@@ -374,6 +375,7 @@ function serializeGame() {
     hour: G.hour,
     clock: G.clock,
     nextLineNo: G.nextLineNo,
+    nextLineSeq: G.nextLineSeq || 1,
     satisfaction: Math.round(G.satisfaction * 10) / 10,
     totalDelivered: G.totalDelivered,
     avgRiders: G.avgRiders,
@@ -386,7 +388,8 @@ function serializeGame() {
     tutorialSped: G.tutorialSped,
     stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
     lines: G.lines.map(l => ({
-      no: l.no, stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
+      id: l.id, no: l.no, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
+      stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
       extraSpent: l.extraSpent || 0, extraTrains: Math.max(0, l.trains.length - 1), openedDay: l.openedDay || 1
     })),
     stations: G.city.selfBuild ? G.city.stations.map(s => ({
@@ -439,6 +442,7 @@ function applySavedGame(saved) {
   G.hour = clamp(saved.hour != null ? saved.hour : 6, 0, 23.999);
   G.clock = saved.clock || 0;
   G.nextLineNo = saved.nextLineNo || 1;
+  G.nextLineSeq = saved.nextLineSeq || 1;
   G.satisfaction = saved.satisfaction != null ? saved.satisfaction : 68;
   G.totalDelivered = saved.totalDelivered || 0;
   G.avgRiders = saved.avgRiders || 0;
@@ -461,14 +465,19 @@ function applySavedGame(saved) {
       if (!Array.isArray(sl.stationIds) || sl.stationIds.length < 2) return;
       if (sl.stationIds.some(id => !G.city.stationMap[id])) return;
       const no = sl.no || G.nextLineNo;
+      const id = sl.id || ('L' + no);
+      const seqNum = /^L(\d+)$/.exec(id);
+      if (seqNum) G.nextLineSeq = Math.max(G.nextLineSeq, +seqNum[1] + 1);
       const line = {
-        id: 'L' + no, no, color: LINE_COLORS[(no - 1) % LINE_COLORS.length],
+        id, no, color: sl.color || lineColorForNo(no, G.cityId),
         stationIds: [...sl.stationIds], trains: [], active: sl.active !== false, loop: !!sl.loop && sl.stationIds.length >= 3, cars: sl.cars === 8 ? 8 : 6,
+        building: !!sl.building, buildLeft: sl.buildLeft || 0,
         costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId, !!sl.loop).total,
         extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: 0
       };
       G.lines.push(line);
       G.nextLineNo = Math.max(G.nextLineNo, no + 1);
+      if (line.building) return;      // 建设中：通车后再上线列车
       const count = clamp(1 + (sl.extraTrains || 0), 1, MAX_TRAINS);
       for (let k = 0; k < count; k++) addTrainToLine(line, k === 0 ? 0 : extraTrainStart(line), true);
     });
@@ -795,7 +804,7 @@ function getGoalProgress() {
   return G.city.goals.map(g => {
     let cur;
     switch (g.type) {
-      case 'lines': cur = G.lines.length; break;
+      case 'lines': cur = G.lines.filter(l => l.active).length; break;
       case 'coverage': cur = servedCount; break;
       case 'riders': cur = G.avgRiders; break;
       case 'satisfaction': cur = sat; break;
@@ -850,6 +859,11 @@ function finishDay() {
     day: G.day, riders, revenue, commercial, fares, expense, net, satisfaction: sat, cash: G.cash,
     boarded: G.today.boarded, lines: G.lines.length, served: served.length, lineCount: G.lines.length
   };
+  // 经典成都的在建线路：每天推进工期，完工即通车
+  G.lines.filter(l => l.building).forEach(l => {
+    l.buildLeft = Math.max(0, (l.buildLeft || 0) - 1);
+    if (l.buildLeft === 0) openBuiltLine(l);
+  });
   G.history.push(rep);
   if (G.history.length > 40) G.history.shift();
   const recent = G.history.slice(-3);
@@ -955,6 +969,70 @@ function currentTutStep() {
   for (let i = 0; i < 4; i++) if (!G.tutSteps[i]) return i;
   return -1;
 }
+/* ------------------------- 线路编号、颜色与工期 ------------------------- */
+function lineNoTaken(no, exceptId) {
+  return !!(G && G.lines.some(l => l.no === no && l.id !== exceptId));
+}
+function suggestLineNo() {
+  if (!G) return 1;
+  for (let n = 1; n <= 99; n++) if (!lineNoTaken(n)) return n;
+  return G.lines.length + 1;
+}
+function setLineNo(lineId, no) {
+  const line = lineById(lineId);
+  no = Math.round(+no);
+  if (!line || !(no >= 1 && no <= 99)) return false;
+  if (lineNoTaken(no, line.id)) { toast('编号已被占用', `${no} 号线已经存在，请换一个编号。`, 'warn', 2600); return false; }
+  line.no = no;
+  saveGame();
+  if (typeof syncUI === 'function') syncUI(true);
+  return true;
+}
+function setLineColor(lineId, color) {
+  const line = lineById(lineId);
+  if (!line || !color) return;
+  line.color = color;
+  saveGame();
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function setDraftNo(delta) {
+  if (!G || !G.draft) return;
+  let no = G.draft.no || suggestLineNo();
+  for (let k = 0; k < 99; k++) {
+    no = ((no - 1 + delta + 99) % 99) + 1;
+    if (!lineNoTaken(no)) break;
+  }
+  G.draft.no = no;
+  G.draft.color = lineColorForNo(no, G.cityId);
+  if (typeof updateDock === 'function') updateDock();
+}
+function setDraftColor(color) {
+  if (!G || !G.draft || !color) return;
+  G.draft.color = color;
+  if (typeof updateDock === 'function') updateDock();
+}
+/* 经典成都：新建线路需要工期（按里程折算），自由地图即时通车 */
+function buildDaysFor(km) { return Math.max(1, Math.round(km / 5)); }
+function rushCostFor(line) { return Math.max(60, Math.round((line.buildLeft || 0) * 60)); }
+function rushLine(lineId) {
+  const line = lineById(lineId || (G && G.selectedLine));
+  if (!line || !line.building) return;
+  const cost = rushCostFor(line);
+  if (G.cash < cost) { toast('资金不足', `赶工需要 ${fmtMoney(cost)}，还差 ${fmtMoney(cost - G.cash)}。`, 'warn', 3000); return; }
+  G.cash -= cost;
+  line.extraSpent = (line.extraSpent || 0) + cost;
+  openBuiltLine(line);
+  saveGame();
+}
+function openBuiltLine(line) {
+  line.building = false; line.buildLeft = 0; line.active = true; line.openedDay = G.day;
+  if (!line.trains.length) addTrainToLine(line, 0, true);
+  rebuildRoutes(false);
+  toast(`${line.no} 号线通车`, `${line.stationIds.length} 座车站 · ${lineLengthKm(line).toFixed(1)} km · 首列车已上线。`, 'success', 4600);
+  checkTutorial();
+  if (typeof syncUI === 'function') syncUI(true);
+}
+
 function startDraft(startId) {
   if (!G) return;
   if (G.planSite) { G.planSite = false; G.site = null; }
@@ -970,7 +1048,8 @@ function startDraft(startId) {
     toast('线路已达上限', `最多可同时运营 ${MAX_LINES} 条线路，可以先拆除低效线路再规划新线。`, 'warn', 3600);
     return;
   }
-  G.draft = { ids: startId ? [startId] : [], hover: null, loop: false };
+  const no0 = suggestLineNo();
+  G.draft = { ids: startId ? [startId] : [], hover: null, loop: false, no: no0, color: lineColorForNo(no0, G.cityId) };
   G.selectedLine = null;
   G.selectedStation = null;
   G.confirmDemolishLine = null;
@@ -1166,21 +1245,28 @@ function completeDraft() {
     return;
   }
   G.cash -= info.total;
-  const no = G.nextLineNo++;
+  let no = G.draft.no && !lineNoTaken(G.draft.no) ? G.draft.no : suggestLineNo();
+  const color = G.draft.color || lineColorForNo(no, G.cityId);
+  const seq = G.nextLineSeq = (G.nextLineSeq || 1) + 1;
+  const needBuild = !G.city.selfBuild && G.cityId === 'chengdu';
+  const days = needBuild ? buildDaysFor(info.km) : 0;
   const line = {
-    id: 'L' + no, no, color: LINE_COLORS[(no - 1) % LINE_COLORS.length],
-    stationIds: [...ids], trains: [], active: true, loop: isLoop, cars: 6, costPaid: info.total, extraSpent: 0,
+    id: 'L' + (seq - 1), no, color,
+    stationIds: [...ids], trains: [], active: !needBuild, building: needBuild, buildLeft: days, loop: isLoop, cars: 6, costPaid: info.total, extraSpent: 0,
     openedDay: G.day, todayRiders: 0
   };
+  G.nextLineNo = Math.max(G.nextLineNo, no + 1);
   G.lines.push(line);
-  addTrainToLine(line, 0, true);
+  if (!needBuild) addTrainToLine(line, 0, true);
   G.draft = null;
   G.selectedLine = line.id;
   G.selectedStation = null;
   G.highlightPair = null;
   rebuildRoutes(false);
   saveGame();
-  if (isLoop) toast(`${no} 号线环线通车`, `环线闭合 · ${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车按顺时针上线；增购列车会交替加入逆时针方向，实现双向绕环发车。`, 'success', 5200);
+  if (needBuild) {
+    toast(`${no} 号线开工`, `工期 ${days} 天 · 预计第 ${G.day + days} 天通车。建设期间资金已投入、线路不运营；可在线路详情里支付赶工费提前通车。`, 'gold', 5600);
+  } else if (isLoop) toast(`${no} 号线环线通车`, `环线闭合 · ${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车按顺时针上线；增购列车会交替加入逆时针方向，实现双向绕环发车。`, 'success', 5200);
   else toast(`${no} 号线通车`, `${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车已上线。点击线路可查看详情并增购列车。`, 'success', 4600);
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
@@ -1765,7 +1851,7 @@ function drawCorridorHighlight(ctx, now) {
 function drawDraft(ctx, now, nf) {
   if (!G.draft) return;
   const city = G.city, draft = G.draft, ids = draft.ids, isLoop = !!draft.loop;
-  const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
+  const color = (G.draft && G.draft.color) || lineColorForNo(G.nextLineNo, G.cityId);
   const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
   const pts = ids.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
   ctx.save();
@@ -1933,7 +2019,7 @@ function drawStationsBase(ctx, now, nf, occ) {
   const extIds = G.ext ? G.ext.ids : [];
   const plannedIds = draftIds.concat(extIds);
   const extLine = G.ext ? lineById(G.ext.lineId) : null;
-  const draftColor = G.ext ? (extLine ? extLine.color : '#e9ae45') : LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
+  const draftColor = G.ext ? (extLine ? extLine.color : '#e9ae45') : ((G.draft && G.draft.color) || lineColorForNo(G.nextLineNo, G.cityId));
   const draftLast = draftIds.length ? draftIds[draftIds.length - 1] : null;
   // 夜间暖光
   if (nf > 0.16) {

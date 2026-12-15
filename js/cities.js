@@ -16,6 +16,19 @@ const LINE_COLORS = [
   '#5C6F8A'  // 10 岩灰
 ];
 
+/* 参照成都地铁现实线路的编号配色（经典成都与成都自由大城默认使用；云栖用上面的通用色板） */
+const REAL_LINE_COLORS = {
+  1: '#1f6fb5', 2: '#f08a24', 3: '#d81e5b', 4: '#00a651', 5: '#8e44ad',
+  6: '#a0522d', 7: '#00a0e9', 8: '#7dbb3b', 9: '#f2c230', 10: '#3b4fa0',
+  17: '#3aa6a0', 18: '#2e7d5b', 19: '#c9a227'
+};
+/* 可供玩家选择的线路色：通用色板 + 现实配色去重 */
+const LINE_PALETTE = Array.from(new Set(LINE_COLORS.concat(Object.values(REAL_LINE_COLORS))));
+function lineColorForNo(no, cityId) {
+  if (cityId !== 'yunqi' && REAL_LINE_COLORS[no]) return REAL_LINE_COLORS[no];
+  return LINE_COLORS[(no - 1) % LINE_COLORS.length];
+}
+
 const TYPE_META = {
   hub:         { label: '交通枢纽', color: '#3568b8', short: '枢纽' },
   office:      { label: '商务办公', color: '#3d6c9b', short: '办公' },
