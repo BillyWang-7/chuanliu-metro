@@ -16,6 +16,7 @@ let goalSig = '';
 let panelSig = '';
 let panelMode = '';
 let lastCityModalRefresh = 0;
+let zoneLegendSig = '';
 
 const TOAST_ICONS = {
   success: '<path d="M2.6 6.3l2.2 2.2 4.5-4.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -105,7 +106,9 @@ function loadColor(load) {
 }
 function lineListHTML() {
   if (!G.lines.length) {
-    return '<div class="line-empty"><b>还没有线路。</b><br>点击下方「新建线路」，连接你的第一对车站。</div>';
+    return G.city.selfBuild
+      ? '<div class="line-empty"><b>还没有线路。</b><br>先点「选址建站」建两座以上车站，再点「新建线路」把它们连起来。</div>'
+      : '<div class="line-empty"><b>还没有线路。</b><br>点击下方「新建线路」，连接你的第一对车站。</div>';
   }
   return G.lines.map(l => {
     const load = Math.round(clamp(lineLoad(l), 0, 1) * 100);
@@ -136,6 +139,9 @@ function updateLineLoads() {
 }
 function corridorListHTML() {
   if (!G.hotCorridors.length) {
+    if (G.city.selfBuild && G.city.stations.length < 2) {
+      return '<div class="corridor-empty">建成两座以上车站并通车后，这里会实时提示潜在的热门出行方向。</div>';
+    }
     return '<div class="corridor-empty">当前热门方向已全部直达。试试升级站点，或加密列车应对高峰。</div>';
   }
   return G.hotCorridors.map((c, i) => {
@@ -157,6 +163,41 @@ function updateCorridorBars() {
 function renderSidebar(force) {
   if (!G) return;
   $('#line-count').textContent = `${G.lines.length} 条线 · ${G.servedSet.size} 站`;
+
+  // 自建站点按钮 + 功能区图例
+  const sb = $('#btn-build-site');
+  if (sb) {
+    const sbOn = !!G.city.selfBuild;
+    sb.classList.toggle('hidden', !sbOn);
+    if (sbOn) {
+      sb.classList.toggle('planning', !!G.planSite);
+      $('.btn-site-text', sb).textContent = G.planSite ? (G.site ? '取消当前选点' : '退出选址') : '选址建站';
+      $('.btn-site-hint', sb).textContent = G.planSite ? 'Esc' : '地图选点';
+    }
+  }
+  const zs = $('#zone-section');
+  if (zs) {
+    const zOn = !!G.city.selfBuild;
+    zs.classList.toggle('hidden', !zOn);
+    if (zOn && typeof PLANNER_LEGEND !== 'undefined') {
+      const counts = {};
+      G.city.stations.forEach(st => { counts[st.type] = (counts[st.type] || 0) + 1; });
+      const zSig = (G.zoneFocus || '') + '|' + PLANNER_LEGEND.map(l => counts[l.type] || 0).join(',') + '|' + currentTutStep();
+      if (force || zSig !== zoneLegendSig) {
+        zoneLegendSig = zSig;
+        $('#zone-legend-meta').textContent = `已建 ${G.city.stations.length} 站`;
+        $('#zone-legend').innerHTML = PLANNER_LEGEND.map(l => {
+          const n = counts[l.type] || 0;
+          const meta = TYPE_META[l.type];
+          return `<button type="button" class="zone-chip ${G.zoneFocus === l.type ? 'active' : ''}" data-zone-type="${l.type}"><i style="background:${meta.color}"></i><span>${l.label}</span>${n ? `<em>${n}</em>` : ''}</button>`;
+        }).join('');
+        const fl = G.zoneFocus ? PLANNER_LEGEND.find(l => l.type === G.zoneFocus) : null;
+        $('#zone-tip').textContent = fl
+          ? `正在高亮「${fl.label}」：再点一次取消；放大地图可看该类全部功能区名称`
+          : '点击图例可高亮同类功能区；放大地图查看功能区名称与更多地名';
+      }
+    }
+  }
 
   // 新建线路 / 延伸线路按钮状态
   const nb = $('#btn-new-line');
@@ -215,6 +256,8 @@ function stationPanelHTML(st) {
   const lines = stationLines(st.id);
   const activeLines = lines.filter(l => l.active);
   const meta = TYPE_META[st.type];
+  const isCustom = !!st.custom;
+  const rmConfirm = G.confirmRemoveStation === st.id;
   const level = ss.level;
   const inter = activeLines.length >= 2;
   const accent = lines.length ? lines[0].color : meta.color;
@@ -226,14 +269,18 @@ function stationPanelHTML(st) {
   const upBlock = level < 3
     ? `<button type="button" class="btn-panel gold" data-action="upgrade-station" ${canUp ? '' : 'disabled'}>升级为${STATION_LEVELS[level]} · ${fmtMoney(nextCost)}<small>${lines.length ? '进站客流 +28% · 候车容量 +22 · 商业 +0.8 万/日' : '先让线路经过本站，再升级'}</small></button>`
     : '<div class="panel-note"><b>已达最高等级「城市客厅」</b>：进站客流 +56%、候车容量 +44、站内商业 +1.6 万/日。</div>';
+  const removeBlock = isCustom
+    ? `<button type="button" class="btn-panel danger ${rmConfirm ? 'confirm' : ''}" data-action="remove-station" ${lines.length ? 'disabled' : ''}>${rmConfirm ? '再次点击，确认拆除车站' : '拆除车站 · 返还 ' + fmtMoney(Math.round((st.buildCost || 0) * 0.5))}<small>${lines.length ? '先拆除经过本站的线路，才可拆除车站' : '仅自建车站可拆 · 拆除后返还 50% 建站费'}</small></button>`
+    : '';
   return `<div class="panel-accent" style="background:${accent}"></div>
     <div class="panel-head">
-      <div><span class="eyebrow">STATION · ${st.district}</span><h3>${st.name}</h3></div>
+      <div><span class="eyebrow">${isCustom ? '自建站 · 潜力 ' + '★'.repeat(st.rating || 3) : 'STATION'} · ${st.district}</span><h3>${st.name}</h3></div>
       <button type="button" class="panel-close" data-action="close-panel" aria-label="关闭">×</button>
     </div>
     <div class="tag-row">
       <span class="type-chip" style="--c:${meta.color};--c-soft:${meta.color}1f">${meta.label}</span>
       <span class="level-chip">${STATION_LEVELS[level - 1]} <span class="level-pips">${[1, 2, 3].map(i => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span></span>
+      ${isCustom ? `<span class="inter-chip self-chip">自建站 · ${fmtMoney(st.buildCost || 0)}</span>` : ''}
       ${inter ? `<span class="inter-chip">换乘站 · ${activeLines.length} 线交汇</span>` : ''}
     </div>
     <p class="panel-desc">${st.desc}</p>
@@ -248,6 +295,7 @@ function stationPanelHTML(st) {
     <div class="panel-actions">
       ${upBlock}
       <button type="button" class="btn-panel outline" data-action="new-line-here">从本站新建线路<small>以「${st.name}」为起点开始选站</small></button>
+      ${removeBlock}
     </div>
     ${!lines.length ? '<div class="panel-note"><b>小提示：</b>车站通车后才会产生进站客流。先把它接入线网，再考虑升级。</div>' : ''}
     ${nextCost != null && !canUp && lines.length ? `<div class="panel-note">升级还差 <b>${fmtMoney(nextCost - G.cash)}</b>，可以先提高客流与票务收入。</div>` : ''}`;
@@ -359,7 +407,7 @@ function renderDetail(force) {
     const hasLine = G.lines.some(l => l.stationIds.includes(st.id));
     const canUp = cost != null && G.cash >= cost && hasLine;
     const lsig = G.lines.filter(l => l.stationIds.includes(st.id)).map(l => l.id + (l.active ? 'a' : 'p')).join(',');
-    sig = ['st', st.id, ss.level, lsig, canUp ? 1 : 0, currentTutStep()].join('|');
+    sig = ['st', st.id, ss.level, lsig, canUp ? 1 : 0, G.confirmRemoveStation === st.id ? 1 : 0, st.custom ? 1 : 0, currentTutStep()].join('|');
   } else {
     mode = 'line';
     html = linePanelHTML(line);
@@ -383,16 +431,49 @@ function renderDetail(force) {
 function updateDock() {
   if (!G) return;
   const dock = $('#build-dock'), hint = $('#map-hint'), cancelBtn = $('#dock-cancel');
-  const mode = G.ext ? 'ext' : (G.draft ? 'draft' : null);
+  const mode = G.ext ? 'ext' : (G.draft ? 'draft' : ((G.planSite || G.site) ? 'site' : null));
   if (!mode) {
     dock.classList.add('hidden');
     hint.classList.remove('hidden');
+    hint.textContent = G.city.selfBuild
+      ? '拖动平移 · 滚轮缩放 · 点击左侧「选址建站」在彩色功能区选点'
+      : '拖动平移 · 滚轮缩放 · 点击车站或线路查看详情';
     return;
   }
   dock.classList.remove('hidden');
   hint.classList.add('hidden');
   const city = G.city, undo = $('#dock-undo'), finish = $('#dock-finish');
   const costEl = $('#dock-cost'), noteEl = $('#dock-cost-note'), segEl = $('#dock-seg');
+
+  if (mode === 'site') {
+    const info = G.site ? plannerSiteInfo(G.site.x, G.site.y) : null;
+    if (info) G.site.info = info;
+    const meta = info ? info.meta : null;
+    $('#dock-dot').style.background = info ? (info.zone ? meta.color : '#9c8a5a') : '#e9ae45';
+    $('#dock-title').textContent = info ? `选址建站 · 「${info.name}」站` : '选址建站 · 点击地图选择位置';
+    $('#dock-hint').textContent = '点击彩色功能区任意位置 · Enter 确认 · 可连续建站';
+    costEl.textContent = info ? fmtMoney(info.cost) : '—';
+    const over = !!info && G.cash < info.cost;
+    noteEl.classList.toggle('over', over);
+    if (!info) noteEl.textContent = '点击功能区后计算造价';
+    else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.cost - G.cash)}`;
+    else noteEl.textContent = `位于${info.zoneName} · 建站与土地费`;
+    if (!info) {
+      segEl.innerHTML = '在彩色功能区里选择点位<span class="seg-next">类型、客流基数与土地造价由所在功能区决定 · 放大地图可见更多地名与功能区</span>';
+    } else {
+      const profile = PLANNER_TYPE_PROFILE[info.type] || '';
+      const stars = info.rating ? ` · 潜力 ${'★'.repeat(info.rating)}${'☆'.repeat(5 - info.rating)}` : '';
+      const sub = info.inZone
+        ? `属于「${info.zoneName}」${info.zone.tier === 1 ? '核心区' : '片区'}${info.placeBonus ? ' · 近地名 +' + info.placeBonus + ' 客流' : ''} · ${profile}`
+        : '位于功能区之外：只能作为城郊站，日客流基数较低';
+      segEl.innerHTML = `<b>${info.name} · ${meta.label} · 日客流基数 ${info.demand}${stars}</b><span class="seg-next">${sub}</span>`;
+    }
+    undo.disabled = !info;
+    cancelBtn.textContent = '退出选址';
+    finish.disabled = !info || !info.valid || over;
+    $('#dock-finish-label').textContent = '确认建站';
+    return;
+  }
 
   if (mode === 'ext') {
     const line = lineById(G.ext.lineId);
@@ -410,7 +491,7 @@ function updateDock() {
     noteEl.classList.toggle('over', over);
     if (!ids.length) noteEl.textContent = '点击车站后计算延伸造价';
     else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
-    else noteEl.textContent = '只计新站与新区间 · 不含新列车';
+    else noteEl.textContent = G.city.selfBuild ? '只计新区间 · 不含新列车' : '只计新站与新区间 · 不含新列车';
     if (!ids.length) {
       segEl.innerHTML = `从「${anchor.name}」向外延伸<span class="seg-next">点击第一座新车站开始 · 原有站点与列车保留</span>`;
     } else {
@@ -445,6 +526,7 @@ function updateDock() {
   noteEl.classList.toggle('over', over);
   if (!ids.length) noteEl.textContent = '点击车站后计算造价';
   else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
+  else if (G.city.selfBuild) noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 自建站不收接入费` : `含首列车 ${fmtMoney(TRAIN_COST)} · 自建站不再收接入费`;
   else noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 闭合段只计区间造价，不再收站费` : `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
   if (!ids.length) {
     segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55 · 3 站起可点回起点成环</span>';
@@ -484,7 +566,7 @@ function updateTutorialUI() {
   if (cur < 0) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   $('#tut-num').textContent = `${cur + 1}/${TUT_STEPS.length}`;
-  $('#tut-text').textContent = TUT_STEPS[cur];
+  $('#tut-text').textContent = tutStepsFor(G.city)[cur];
   $('#tut-dots').innerHTML = TUT_STEPS.map((_, i) => `<i class="${G.tutSteps[i] ? 'done' : i === cur ? 'now' : ''}"></i>`).join('');
 }
 function skipTutorial() {
@@ -503,9 +585,9 @@ function updatePlaque() {
   if (!G) return;
   const c = G.city;
   $('#plaque-name').textContent = c.fullName;
-  $('#plaque-sub').textContent = c.english + ' RAIL PLAN';
+  $('#plaque-sub').textContent = G.cityId === 'blank' ? 'CHENGDU · BLANK CANVAS' : c.english + ' RAIL PLAN';
   const seal = $('#plaque-seal');
-  seal.textContent = G.cityId === 'chengdu' ? '蓉' : '栖';
+  seal.textContent = G.cityId === 'yunqi' ? '栖' : '蓉';
   seal.style.background = c.accent;
 }
 
@@ -515,8 +597,9 @@ function loadGame(cityId) {
   G = freshGame(cityId);
   if (saved) applySavedGame(saved);
   rebuildRoutes(true);
-  G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.highlightPair = null; G.draft = null; G.ext = null;
-  lineStructSig = ''; corridorKey = ''; goalSig = ''; panelSig = ''; panelMode = '';
+  G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.confirmRemoveStation = null; G.highlightPair = null; G.draft = null; G.ext = null;
+  G.planSite = false; G.site = null; G.zoneFocus = null;
+  lineStructSig = ''; corridorKey = ''; goalSig = ''; panelSig = ''; panelMode = ''; zoneLegendSig = '';
   hover.type = null; hover.id = null;
   if (!canvasEl) canvasEl = document.getElementById('game-canvas');
   updatePlaque();
@@ -533,9 +616,23 @@ function syncUI(force) {
   updateDock();
   updateTutorialUI();
 }
+function updateZoomChip() {
+  const chip = $('#zoom-chip');
+  if (!chip) return;
+  if (!G || !G.city.selfBuild) { chip.classList.add('hidden'); return; }
+  chip.classList.remove('hidden');
+  const z = cam.zoom;
+  const txt = z < 0.62 ? '片区总览 · 滚轮放大看地名' : z < 0.95 ? '功能区与地名 · 继续放大看街区' : '街区详图 · 全部地名已显示';
+  if (chip.textContent !== txt) chip.textContent = txt;
+}
 function tickUI() {
   if (!G) return;
   updateTopbar();
+  updateZoomChip();
+  if (G.confirmRemoveStation && performance.now() > G.confirmRemoveUntil) {
+    G.confirmRemoveStation = null;
+    renderDetail(true);
+  }
   if (G.confirmDemolishLine && performance.now() > G.confirmUntil) {
     G.confirmDemolishLine = null;
     renderDetail(true);
@@ -550,22 +647,34 @@ function tickUI() {
 function renderCityCards() {
   const grid = $('#city-grid');
   if (!grid) return;
-  const ids = ['chengdu', 'yunqi'];
+  const ids = ['chengdu', 'blank', 'yunqi'];
   grid.innerHTML = ids.map(id => {
     const c = CITY_DEFS[id];
+    const isBlank = id === 'blank';
     const saved = loadSave(id);
     const has = !!saved;
-    const districts = new Set(c.stations.map(s => s.district)).size;
-    const seal = id === 'chengdu' ? '蓉' : '栖';
-    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : 'ORIGINAL CITY';
-    const place = id === 'chengdu' ? '公园城市' : '山水新城';
+    const districts = new Set(CITIES_DISTRICTS(id)).size;
+    const seal = id === 'yunqi' ? '栖' : '蓉';
+    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : isBlank ? '自建站点模式' : 'ORIGINAL CITY';
+    const place = id === 'chengdu' ? '公园城市' : isBlank ? '白纸锦城' : '山水新城';
     const avg = saved ? (saved.avgRiders || 0) : 0;
-    const lc = saved ? (saved.lines ? saved.lines.length : 0) : 0;
-    return `<article class="city-card" data-city="${id}" style="--accent:${c.accent}">
+    const lc = saved && saved.lines ? saved.lines.length : 0;
+    const sc = saved && saved.stations ? saved.stations.length : 0;
+    const stats = c.cardStats || [
+      { num: c.stations.length, label: '座车站' },
+      { num: districts, label: '个片区' },
+      { num: '¥' + c.startCash.toLocaleString('en-US'), label: '起步资金 / 万' }
+    ];
+    let saveNote;
+    if (!has) saveNote = '全新开局';
+    else if (isBlank) saveNote = avg > 0 ? `已建 <b>${sc}</b> 站 · <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `已建 <b>${sc}</b> 站 · <b>${lc}</b> 条线`;
+    else saveNote = avg > 0 ? `已开 <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `已开 <b>${lc}</b> 条线 · 运营中`;
+    return `<article class="city-card ${isBlank ? 'new-mode' : ''}" data-city="${id}" style="--accent:${c.accent}">
       <div class="city-preview">
         <canvas id="preview-${id}"></canvas>
-        <span class="preview-tag">规划示意</span>
-        <span class="diff-tag">${c.difficulty} · ${c.stations.length} 站</span>
+        <span class="preview-tag">${isBlank ? '自建站点 · 自由选址' : '规划示意'}</span>
+        ${isBlank ? '<span class="mode-ribbon">新模式</span>' : ''}
+        <span class="diff-tag">${c.difficulty} · ${isBlank ? '74 处地名' : c.stations.length + ' 站'}</span>
       </div>
       <div class="city-body">
         <div class="city-title-row">
@@ -576,21 +685,24 @@ function renderCityCards() {
         <p class="city-intro">${c.intro}</p>
         <ul class="feature-list">${c.features.map(f => `<li>${f}</li>`).join('')}</ul>
         <div class="city-stats">
-          <div><b>${c.stations.length}</b><span>座车站</span></div>
-          <div><b>${districts}</b><span>个片区</span></div>
-          <div><b>¥${c.startCash.toLocaleString('en-US')}</b><span>起步资金 / 万</span></div>
+          ${stats.map(st => `<div><b>${st.num}</b><span>${st.label}</span></div>`).join('')}
         </div>
         <div class="city-actions">
-          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : '开始规划'}</button>
+          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : (isBlank ? '亲手建第一座站' : '开始规划')}</button>
           ${has ? `<button type="button" class="btn-text" data-reset="${id}">重新开始</button>` : ''}
-          <span class="save-note">${has ? (avg > 0 ? `已开 <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `已开 <b>${lc}</b> 条线 · 运营中`) : '全新开局'}</span>
+          <span class="save-note">${saveNote}</span>
         </div>
       </div>
     </article>`;
   }).join('');
   renderCityPreview($('#preview-chengdu'), 'chengdu');
+  renderCityPreview($('#preview-blank'), 'blank');
   renderCityPreview($('#preview-yunqi'), 'yunqi');
   $('#city-close').classList.toggle('hidden', !G);
+}
+function CITIES_DISTRICTS(id) {
+  if (id === 'blank' || id === 'chengdu') return CITY_DEFS.chengdu.stations.map(s => s.district);
+  return CITY_DEFS[id].stations.map(s => s.district);
 }
 function openCityModal() {
   if (G) saveGame();
@@ -613,9 +725,10 @@ function startCity(cityId) {
   const info = loadGame(cityId);
   fitCamera(true);
   if (info.hadSave) {
-    toast(`欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路 · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
+    toast(G.city.selfBuild ? '欢迎回到白纸锦城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座自建站' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
   } else if (G.tutorialDone) {
-    toast(`欢迎来到${G.city.name}`, '从左侧「新建线路」开始，先连起一条能赚钱的线。', 'info', 3800);
+    if (G.city.selfBuild) toast('白纸锦城 · 自建站点', '整座成都只有山川、地名与功能区，还没有一座车站。点击左侧「选址建站」，把第一座车站放进你看好的功能区。', 'gold', 5600);
+    else toast(`欢迎来到${G.city.name}`, '从左侧「新建线路」开始，先连起一条能赚钱的线。', 'info', 3800);
   }
   tickUI();
 }
@@ -665,7 +778,9 @@ function openVictory() {
     ['累计客流', fmtWan(G.totalDelivered * RIDERS_PER_TRIP) + ' 人次']
   ];
   $('#victory-sub').textContent = `${c.fullName} · ${c.english}`;
-  $('#victory-text').textContent = `${days} 天里，你把 ${G.servedSet.size} 座车站、${G.lines.length} 条线路织成了一张会呼吸的网。${c.name}的地铁，已经成了市民生活的一部分。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`;
+  $('#victory-text').textContent = G.city.selfBuild
+    ? `${days} 天里，你亲手选点建起 ${G.city.stations.length} 座车站，用 ${G.lines.length} 条线路把${c.name}连成了一张会呼吸的网。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`
+    : `${days} 天里，你把 ${G.servedSet.size} 座车站、${G.lines.length} 条线路织成了一张会呼吸的网。${c.name}的地铁，已经成了市民生活的一部分。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`;
   $('#victory-stats').innerHTML = stats.map(s => `<div><b>${s[1]}</b><span>${s[0]}</span></div>`).join('');
   const cols = ['#e4573d', '#e9ae45', '#2a9d8f', '#2f72b8', '#d85a8a', '#8b63c7'];
   let html = '';
@@ -711,6 +826,12 @@ function handleCanvasClick(sx, sy) {
     updateHover(sx, sy);
     return;
   }
+  if (G.planSite) {
+    const w = screenToWorld(sx, sy);
+    attemptPlanSite(w.x, w.y);
+    updateHover(sx, sy);
+    return;
+  }
   if (G.draft || G.ext) return;
   const lid = lineAt(sx, sy);
   if (lid) selectLine(lid);
@@ -746,10 +867,24 @@ function bindEvents() {
         toast('先完成当前规划', '完成或取消当前线路操作后，再追踪城市脉动方向。', 'info', 2600);
         return;
       }
+      if (G.planSite) exitPlanSite(true);
       const c = G.hotCorridors[+corr.dataset.corridor];
       if (c) focusPair(c.a, c.b);
+      return;
+    }
+    const zchip = e.target.closest('.zone-chip');
+    if (zchip) {
+      if (G.draft || G.ext) {
+        toast('先完成当前规划', '完成或取消当前线路操作后，再筛选功能区。', 'info', 2600);
+        return;
+      }
+      const t = zchip.dataset.zoneType;
+      G.zoneFocus = G.zoneFocus === t ? null : t;
+      renderSidebar(true);
     }
   });
+  const siteBtn = $('#btn-build-site');
+  if (siteBtn) siteBtn.addEventListener('click', togglePlanSite);
   $('#btn-new-line').addEventListener('click', () => {
     if (!G) return;
     if (G.ext) {
@@ -792,9 +927,19 @@ function bindEvents() {
   });
 
   // 修建工具条
-  $('#dock-undo').addEventListener('click', draftUndo);
-  $('#dock-cancel').addEventListener('click', cancelDraft);
-  $('#dock-finish').addEventListener('click', () => { if (G && G.ext) confirmExtension(); else completeDraft(); });
+  $('#dock-undo').addEventListener('click', () => {
+    if (G && G.planSite) clearPendingSite();
+    else draftUndo();
+  });
+  $('#dock-cancel').addEventListener('click', () => {
+    if (G && G.planSite) exitPlanSite(false);
+    else cancelDraft();
+  });
+  $('#dock-finish').addEventListener('click', () => {
+    if (G && G.planSite) confirmSite();
+    else if (G && G.ext) confirmExtension();
+    else completeDraft();
+  });
 
   // 地图控件
   $('#zoom-in').addEventListener('click', () => { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.25); });
@@ -812,6 +957,7 @@ function bindEvents() {
       case 'close-panel': clearSelection(); break;
       case 'upgrade-station': upgradeStation(G.selectedStation); break;
       case 'new-line-here': if (G.selectedStation) startDraft(G.selectedStation); break;
+      case 'remove-station': if (G.selectedStation) requestRemoveStation(G.selectedStation); break;
       case 'buy-train': buyTrain(); break;
       case 'extend-line': if (G.selectedLine) startExtend(G.selectedLine, btn.dataset.end); break;
       case 'close-loop': closeLoop(G.selectedLine); break;
@@ -896,13 +1042,15 @@ function bindEvents() {
   }, { passive: false });
   canvas.addEventListener('dblclick', e => {
     if (!G || overlayOpen()) return;
-    if (G.draft && G.draft.ids.length >= 2) completeDraft();
+    if (G.planSite) { if (G.site) confirmSite(); }
+    else if (G.draft && G.draft.ids.length >= 2) completeDraft();
     else if (G.ext && G.ext.ids.length >= 1) confirmExtension();
   });
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
     if (!G) return;
-    if (G.draft) draftUndo();
+    if (G.planSite) { if (G.site) clearPendingSite(); else exitPlanSite(false); }
+    else if (G.draft) draftUndo();
     else if (G.ext) extUndo();
   });
 
@@ -914,6 +1062,7 @@ function bindEvents() {
       if (!$('#help-modal').classList.contains('hidden')) { closeHelp(); e.preventDefault(); return; }
       if (!$('#victory-modal').classList.contains('hidden')) { closeVictory(); e.preventDefault(); return; }
       if (!$('#city-modal').classList.contains('hidden')) { if (G) closeCityModal(); e.preventDefault(); return; }
+      if (G && G.planSite) { if (G.site) clearPendingSite(); else exitPlanSite(false); e.preventDefault(); return; }
       if (G && G.ext) { cancelExtension(); e.preventDefault(); return; }
       if (G && G.draft) { cancelDraft(); e.preventDefault(); return; }
       if (G) clearSelection();
@@ -926,11 +1075,13 @@ function bindEvents() {
     else if (k === '2') setSpeed(2);
     else if (k === '3' || k === '4') setSpeed(4);
     else if (k === 'Enter') {
-      if (G.ext) { e.preventDefault(); confirmExtension(); }
+      if (G.planSite) { if (G.site) { e.preventDefault(); confirmSite(); } }
+      else if (G.ext) { e.preventDefault(); confirmExtension(); }
       else if (G.draft) { e.preventDefault(); completeDraft(); }
     }
     else if (k === 'Backspace' || k === 'Delete') {
-      if (G.ext) { e.preventDefault(); extUndo(); }
+      if (G.planSite) { if (G.site) { e.preventDefault(); clearPendingSite(); } }
+      else if (G.ext) { e.preventDefault(); extUndo(); }
       else if (G.draft) { e.preventDefault(); draftUndo(); }
     }
     else if (k === 'f' || k === 'F') fitCamera(false);

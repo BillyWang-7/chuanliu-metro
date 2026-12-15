@@ -1,12 +1,24 @@
 /* ============================================================
    川流地铁 · 地图绘制基础库
-   所有地图均在 1600 × 1040 的世界坐标中绘制，离屏放大 2 倍缓存
+   所有地图共用 1800 × 1140 的离屏画布（2 倍缓存）；
+   各城市实际可游玩范围见 CITY_WORLD（云栖仍为 1600 × 1040）
    ============================================================ */
 'use strict';
 
-const WORLD_W = 1600;
-const WORLD_H = 1040;
+const WORLD_W = 1800;
+const WORLD_H = 1140;
 const BG_SCALE = 2;
+const CITY_WORLD = {
+  chengdu: { w: 1800, h: 1140 },
+  blank: { w: 1800, h: 1140 },
+  yunqi: { w: 1600, h: 1040 }
+};
+function worldOf(cityId) {
+  return CITY_WORLD[cityId] || CITY_WORLD.chengdu;
+}
+function bgKeyFor(cityId) {
+  return cityId === 'blank' ? 'chengdu' : cityId;
+}
 
 function mulberry32(seed) {
   let a = seed >>> 0;

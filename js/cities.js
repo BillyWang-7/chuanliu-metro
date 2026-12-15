@@ -44,7 +44,7 @@ const CITY_DEFS = {
     startDay: 1,
     startHour: 6,
     seed: 20260618,
-    features: ['一环至绕城 · 四重环线', '府河南河 · 锦江汇流', '熊猫基地 · 双流机场', '52 座地标车站 · 12 个片区'],
+    features: ['一环至绕城 · 四重环线', '府河南河 · 锦江汇流', '双流机场 · 天府国际机场', '62 座地标车站 · 13 个片区'],
     completionBonus: 1200,
     milestones: [
       { id: 'm1', riders: 80000, cash: 450, title: '首航补贴到账', note: '日均客流突破 8 万，市财政拨付首批运营补贴。' },
@@ -53,14 +53,15 @@ const CITY_DEFS = {
     ],
     goals: [
       { id: 'lines', type: 'lines', label: '开通 4 条地铁线路', target: 4, unit: '条' },
-      { id: 'coverage', type: 'coverage', label: '覆盖 26 座车站', target: 26, unit: '座' },
+      { id: 'coverage', type: 'coverage', label: '覆盖 28 座车站', target: 28, unit: '座' },
       { id: 'riders', type: 'riders', label: '近 3 日日均客流 45 万', target: 450000, unit: '人次' },
       { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 78', target: 78, unit: '' }
     ],
     sampleLines: [
       ['pidou', 'xipu', 'xizhan', 'yipin', 'kuanzhai', 'tfplaza', 'chunxi', 'dongjiao', 'dongzhan', 'sansheng', 'longquan'],
       ['xindu', 'beizhan', 'wenshu', 'tfplaza', 'tiyu', 'nijiaqiao', 'tongzilin', 'nanzhan', 'gaoxin', 'jinrong', 'fuhua', 'shiji', 'tfs3', 'tfs5', 'xibo', 'kexue'],
-      ['wenjiang', 'yixin', 'shuangliu', 'jinsha', 'qingyang', 'renmin', 'tfplaza', 'chuanda', 'jincheng', 'shiji']
+      ['wenjiang', 'yixin', 'shuangliu', 'jinsha', 'qingyang', 'renmin', 'tfplaza', 'chuanda', 'jincheng', 'shiji'],
+      ['chengdudaxue', 'dongzhan', 'longquan', 'donganhu', 'konggang', 'tianfubei', 'tianfujichang']
     ],
     stations: [
       { id: 'tfplaza',   name: '天府广场',     x: 760,  y: 435,  district: '锦江·春熙', type: 'hub',         demand: 18, desc: '城市原点，四重环线与多条地铁在此交汇，全天客流不断。' },
@@ -114,7 +115,17 @@ const CITY_DEFS = {
       { id: 'donganhu',   name: '东安湖',       x: 1196, y: 634,  district: '龙泉驿',   type: 'leisure',     demand: 10, desc: '东安湖体育公园与环湖绿道，赛事和周末露营带旺人气。' },
       { id: 'luhu',       name: '麓湖',         x: 1128, y: 894,  district: '天府·未来', type: 'residential', demand: 10, desc: '水面与艺展空间交错的新型社区，周末访客络绎不绝。' },
       { id: 'jiulidi',    name: '九里堤',       x: 604,  y: 294,  district: '金牛·门户', type: 'university',  demand: 10, desc: '西南交大老校区与府河绿道，学生与铁路职工客流稳定。' },
-      { id: 'dufu',       name: '杜甫草堂',     x: 532,  y: 560,  district: '青羊·文博', type: 'tourism',     demand: 12, desc: '浣花溪畔的茅屋与竹林，诗意成都最安静的一处坐标。' }
+      { id: 'dufu',       name: '杜甫草堂',     x: 532,  y: 560,  district: '青羊·文博', type: 'tourism',     demand: 12, desc: '浣花溪畔的茅屋与竹林，诗意成都最安静的一处坐标。' },
+      { id: 'chengdudaxue', name: '成都大学',   x: 1078, y: 322,  district: '成华·烟火', type: 'university',  demand: 10, desc: '青龙湖畔的市属高校，师范与工科校区连成一片。' },
+      { id: 'sanwayao',   name: '三瓦窑',       x: 812,  y: 652,  district: '武侯·生活', type: 'residential', demand: 10, desc: '锦江南岸的老场镇与新社区，烟火气沿着河岸铺开。' },
+      { id: 'caiqiao',    name: '蔡桥',         x: 452,  y: 596,  district: '青羊·文博', type: 'residential', demand: 10, desc: '青羊新城的安置社区与新建住区，早高峰向城内通勤。' },
+      { id: 'zhonghe',    name: '中和',         x: 908,  y: 866,  district: '高新·引擎', type: 'residential', demand: 10, desc: '高新南区南侧的老场镇，被软件园与锦江环抱。' },
+      { id: 'wanan',      name: '万安',         x: 1012, y: 800,  district: '天府·未来', type: 'residential', demand: 9,  desc: '天府新区东侧的居住片区，公园与学校沿街排开。' },
+      { id: 'konggang',   name: '空港新城',     x: 1392, y: 902,  district: '东部新区', type: 'office',      demand: 11, desc: '依托天府机场生长的临空经济区，航空物流与总部基地聚集。' },
+      { id: 'tianfubei',  name: '天府机场北',   x: 1502, y: 942,  district: '东部新区', type: 'hub',         demand: 13, desc: '空港北部门户，航空公司基地与临空产业园在此设站。' },
+      { id: 'tianfujichang', name: '天府机场', x: 1590, y: 1010, district: '东部新区', type: 'airport',     demand: 20, desc: '成都天府国际机场，4F 级国际航空枢纽，航站楼如神鸟展翼。' },
+      { id: 'sancha',     name: '三岔湖',       x: 1360, y: 1016, district: '东部新区', type: 'leisure',     demand: 10, desc: '天府新区东部的山水湖泊，环湖绿道与度假酒店连成一片。' },
+      { id: 'jianyang',   name: '简阳南',       x: 1722, y: 900,  district: '东部新区', type: 'hub',         demand: 12, desc: '成渝高铁与空港快线交汇的东部门户，通往川东与重庆。' }
     ]
   },
 
@@ -185,6 +196,48 @@ const CITY_DEFS = {
       { id: 'yunhusouth', name: '云湖南',     x: 1220, y: 962,  district: '云湖',     type: 'residential', demand: 11, desc: '湖西南的新社区，通勤依赖南站。' },
       { id: 'huizhan',    name: '会展中心',   x: 1110, y: 830,  district: '云湖',     type: 'commercial',  demand: 13, desc: '云栖国际会展中心，展会日一票难求。' }
     ]
+  },
+
+  /* ------------------ 第三张图 · 白纸锦城（自建站点模式） ------------------ */
+  blank: {
+    id: 'blank',
+    baseCity: 'chengdu',
+    selfBuild: true,
+    name: '成都',
+    fullName: '成都 · 白纸锦城',
+    modeName: '白纸锦城',
+    english: 'BLANK CANVAS',
+    tagline: '一张只画了山川、街巷与功能区的成都地图，所有车站都由你亲手选点。',
+    intro: '这不是一张已经铺好车站的地铁图：锦江、四重环线、74 处地名与 48 片功能区都在，唯独没有一座地铁站。缩小看片区，放大看地名；把车站建进商业圈、居住区、大学城或空港，再亲手把它们连成网。',
+    difficulty: '自由',
+    stars: 2,
+    accent: '#2f8f84',
+    accentSoft: '#CFE9E1',
+    startCash: 4200,
+    startDay: 1,
+    startHour: 6,
+    seed: 20260618,
+    features: ['成都 1800×1140 扩展底图 · 74 处地名', '48 片功能区：商业圈 / 居住 / 办公 / 高校 / 文旅 / 空港', '缩放分层显示：片区题字 → 功能区 → 具体地名', '全程自选点位建站，从零经营整座城'],
+    cardStats: [
+      { num: '74', label: '处地名' },
+      { num: '9', label: '类功能区' },
+      { num: '¥4200', label: '起步资金 / 万' }
+    ],
+    completionBonus: 1200,
+    milestones: [
+      { id: 'm1', riders: 70000, cash: 450, title: '首航补贴到账', note: '自建线网日均客流突破 7 万，市财政拨付首批运营补贴。' },
+      { id: 'm2', riders: 170000, cash: 900, title: 'TOD 开发反哺', note: '你亲手选的点位带动了沿线地块升值，获得综合开发收益。' },
+      { id: 'm3', riders: 300000, cash: 1500, title: '绿色出行示范城市', note: '客流突破 30 万，省级奖励资金已到账。' }
+    ],
+    goals: [
+      { id: 'stations', type: 'stations', label: '亲手建成 12 座车站', target: 12, unit: '座' },
+      { id: 'lines', type: 'lines', label: '开通 3 条地铁线路', target: 3, unit: '条' },
+      { id: 'variety', type: 'variety', label: '覆盖 6 种功能区类型', target: 6, unit: '种' },
+      { id: 'riders', type: 'riders', label: '近 3 日日均客流 36 万', target: 360000, unit: '人次' },
+      { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 80', target: 80, unit: '' }
+    ],
+    sampleLines: [],
+    stations: []
   }
 };
 

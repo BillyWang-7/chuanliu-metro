@@ -103,6 +103,21 @@
         <span class="btn-new-hint">选站连线</span>
       </button>
 
+      <button class="btn-site hidden" id="btn-build-site" type="button">
+        <span class="site-mark">◎</span>
+        <span class="btn-site-text">选址建站</span>
+        <span class="btn-site-hint">地图选点</span>
+      </button>
+
+      <section class="side-section zone-section hidden" id="zone-section">
+        <div class="sec-head">
+          <span><i class="sec-mark teal"></i>功能区图例</span>
+          <span class="sec-meta" id="zone-legend-meta">9 类功能区</span>
+        </div>
+        <div class="zone-legend" id="zone-legend"></div>
+        <div class="zone-tip" id="zone-tip">点击图例可高亮同类功能区；放大地图查看功能区名称与更多地名</div>
+      </section>
+
       <section class="side-section">
         <div class="sec-head">
           <span><i class="sec-mark gold"></i>城市目标</span>
@@ -137,6 +152,7 @@
     </div>
 
     <div class="map-hint" id="map-hint">拖动平移 · 滚轮缩放 · 点击车站或线路查看详情</div>
+    <div class="zoom-chip hidden" id="zoom-chip">片区总览</div>
 
     <div class="build-dock hidden" id="build-dock">
       <div class="dock-head">
@@ -182,7 +198,7 @@
       <div class="onboard-head">
         <span class="eyebrow light">METRO PLANNER · 城市轨道规划师</span>
         <h1>选一座城，<em>从一条线开始。</em></h1>
-        <p>你被任命为这座城市的地铁总规划师。用有限的资金连接片区、安排列车、读懂早晚高峰，让整座城市因你的线路而流动起来。</p>
+        <p>你被任命为这座城市的地铁总规划师。用有限的资金连接片区、安排列车、读懂早晚高峰，让整座城市因你的线路而流动起来；也可以选择全新模式「白纸锦城」，在一张没有预设车站的成都地图上亲手选点建站。</p>
       </div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
@@ -223,7 +239,7 @@
         <section>
           <span class="help-num">04</span>
           <h3>目标与补贴</h3>
-          <p>左侧四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度。日均客流突破里程碑会触发财政补贴与 TOD 反哺。四项全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。运营时段约为 05:30–23:40，夜间是维护天窗，不再产生新的出行需求。</p>
+          <p>经典城市有四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度；「白纸锦城」另有自建车站数与功能区类型两项。日均客流突破里程碑会触发财政补贴与 TOD 反哺。全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。运营时段约为 05:30–23:40，夜间是维护天窗，不再产生新的出行需求。</p>
         </section>
         <section>
           <span class="help-num">05</span>
@@ -239,8 +255,13 @@
             <li><kbd>F</kbd> 全景显示整座城市</li>
             <li><kbd>空格</kbd> 暂停 / 继续</li>
             <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 切换 1× / 2× / 4×</li>
-            <li><kbd>Enter</kbd> 通车 / 确认延伸 · <kbd>Backspace</kbd> 撤销 · <kbd>Esc</kbd> 取消</li>
+            <li><kbd>Enter</kbd> 通车 / 确认延伸 / 确认建站 · <kbd>Backspace</kbd> 撤销 · <kbd>Esc</kbd> 取消</li>
           </ul>
+        </section>
+        <section class="help-wide">
+          <span class="help-num">07</span>
+          <h3>白纸锦城 · 自建站点模式</h3>
+          <p>以扩展后的成都地图为底（1800×1140），地图上只有 13 个片区题字、74 处地名（含 62 处可作站名的地标）与 48 片彩色功能区，没有任何预设车站。缩小看片区，放大会依次出现更多地名、功能区名称与边界。点击左侧「选址建站」后在地图上选点：站点类型、客流基数与土地造价由所在功能区决定（商业圈、居住社区、商务办公、科教高校、文旅景区、休闲生态、交通门户、航空门户、近郊新城），紧邻地名会获得客流加成；功能区之外只能建潜力较低的城郊站。按 <kbd>Enter</kbd> 或「确认建站」落地，可连续建站；车站未接入线路前可二次确认拆除并返还 50% 建站费。自建站不收站点接入费，建站费单独计；其余列车、扩编、站点升级、环线与延伸规则与其它城市一致。点击功能区图例可高亮同类功能区。</p>
         </section>
       </div>
       <div class="help-foot">
@@ -274,6 +295,7 @@
 <script src="js/fabric.js"></script>
 <script src="js/map-chengdu.js"></script>
 <script src="js/map-yunqi.js"></script>
+<script src="js/planner.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/ui.js"></script>

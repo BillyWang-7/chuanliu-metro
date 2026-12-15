@@ -24,7 +24,14 @@ function paintChengdu(ctx) {
     [1450, 760, 92, 58, -0.10, '#d5ddb9'], [1542, 888, 78, 60, 0.08, '#e3d9b5'], [1332, 760, 66, 46, 0.04, '#d9dfbe'],
     [1150, 1000, 86, 28, 0.03, '#d2d8b3'], [108, 690, 92, 52, -0.08, '#d8dfbd'], [80, 822, 90, 52, 0.06, '#e4dab4'],
     [206, 884, 100, 50, -0.06, '#cfd9b4'], [118, 956, 80, 40, 0.02, '#e6dcb9'], [486, 934, 92, 40, 0.03, '#d8ddba'],
-    [612, 982, 88, 36, -0.03, '#e4dcb9'], [392, 972, 72, 38, 0.04, '#d9ddbc'], [1460, 640, 76, 38, 0.05, '#dfe2c2']
+    [612, 982, 88, 36, -0.03, '#e4dcb9'], [392, 972, 72, 38, 0.04, '#d9ddbc'], [1460, 640, 76, 38, 0.05, '#dfe2c2'],
+    // 扩展区（东侧 1800 / 南侧 1140）田野
+    [1672, 86, 118, 52, -0.06, '#d9dfbd'], [1724, 214, 104, 48, 0.08, '#e5d9b5'], [1742, 360, 92, 52, -0.05, '#d5ddb9'],
+    [1708, 500, 104, 56, 0.06, '#e3d8b4'], [1740, 642, 88, 46, -0.08, '#d8dfbf'], [1770, 782, 72, 48, 0.04, '#e6dcba'],
+    [66, 1078, 120, 44, 0.03, '#d8dfbd'], [214, 1084, 110, 42, -0.04, '#e4dab6'], [390, 1080, 116, 42, 0.05, '#d2dab5'],
+    [565, 1092, 116, 40, -0.02, '#e6dcb9'], [760, 1082, 98, 44, 0.04, '#d9debc'], [904, 1094, 92, 38, -0.03, '#e3dab7'],
+    [1040, 1106, 94, 32, 0.02, '#d6ddba'], [1738, 1084, 88, 42, -0.04, '#d3dcb8'], [309, 1002, 92, 42, -0.04, '#dde1c0'],
+    [1194, 1040, 110, 40, 0.03, '#e2d9b6'], [1664, 806, 80, 40, 0.05, '#dde0c0']
   ];
   FIELDS.forEach(f => drawField(ctx, f[0], f[1], f[2], f[3], f[4], f[5], Math.round(f[3] / 9), rng));
 
@@ -69,7 +76,14 @@ function paintChengdu(ctx) {
     { cx: 604, cy: 280, rx: 25, ry: 14, pal: 'spring', n: 7, path: false }, // 九里堤校园
     { cx: 410, cy: 267, rx: 24, ry: 14, pal: 'spring', n: 7, path: false }, // 红光校园
     { cx: 818, cy: 178, rx: 20, ry: 11, pal: 'spring', n: 6, path: false }, // 成都医学院
-    { cx: 374, cy: 696, rx: 21, ry: 13, pal: 'spring', n: 8, path: true }   // 双流棠湖公园
+    { cx: 374, cy: 696, rx: 21, ry: 13, pal: 'spring', n: 8, path: true },  // 双流棠湖公园
+    // 62 站扩展：青龙湖校园、中和/万安/蔡桥公园、简阳鳌山
+    { cx: 1094, cy: 336, rx: 30, ry: 18, pal: 'spring', n: 10, path: true },
+    { cx: 894, cy: 884, rx: 19, ry: 12, pal: 'spring', n: 6, path: false },
+    { cx: 1024, cy: 816, rx: 20, ry: 12, pal: 'jade', n: 6, path: false },
+    { cx: 438, cy: 614, rx: 17, ry: 11, pal: 'spring', n: 5, path: false },
+    { cx: 1746, cy: 870, rx: 26, ry: 19, pal: 'olive', n: 10, path: true },
+    { cx: 1378, cy: 922, rx: 16, ry: 10, pal: 'spring', n: 5, path: false }
   ];
   PARKS.forEach(p => {
     const pts = makeBlob(p.cx, p.cy, p.rx, p.ry, 14, rng, 0.07, rng() * 6);
@@ -96,13 +110,23 @@ function paintChengdu(ctx) {
     { cx: 556, cy: 806, rx: 26, ry: 17, rim: 'rgba(196,218,184,0.8)' },
     { cx: 950, cy: 752, rx: 23, ry: 14, rim: 'rgba(196,218,184,0.7)' },   // 锦城湖
     { cx: 1238, cy: 660, rx: 25, ry: 14, rim: 'rgba(196,218,184,0.7)' },  // 东安湖
-    { cx: 1172, cy: 900, rx: 24, ry: 14, rim: 'rgba(196,218,184,0.7)' }   // 麓湖
+    { cx: 1172, cy: 900, rx: 24, ry: 14, rim: 'rgba(196,218,184,0.7)' },  // 麓湖
+    { cx: 1330, cy: 1072, rx: 68, ry: 30, rim: 'rgba(196,218,184,0.8)' }   // 三岔湖
   ];
   drawLake(ctx, { cx: 1020, cy: 910, rx: 54, ry: 30, rng, n: 20, ripples: 10 });
   drawLake(ctx, { cx: 556, cy: 806, rx: 26, ry: 17, rng, n: 16, ripples: 5 });
   drawLake(ctx, { cx: 950, cy: 752, rx: 23, ry: 14, rng, n: 16, ripples: 5 });
   drawLake(ctx, { cx: 1238, cy: 660, rx: 25, ry: 14, rng, n: 16, ripples: 5 });
   drawLake(ctx, { cx: 1172, cy: 900, rx: 24, ry: 14, rng, n: 16, ripples: 5 });
+  drawLake(ctx, { cx: 1330, cy: 1072, rx: 68, ry: 30, rng, n: 22, ripples: 9 });
+  // 三岔湖环湖绿道 + 游船
+  ctx.save();
+  ctx.strokeStyle = 'rgba(248,240,223,0.86)'; ctx.lineWidth = 2.8;
+  ctx.beginPath(); ctx.ellipse(1330, 1072, 80, 40, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(120,145,130,0.3)'; ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
+  ctx.beginPath(); ctx.ellipse(1330, 1072, 80, 40, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  drawBoat(1312, 1066, 0.85, '#fbf6e9'); drawTinyBoat(1360, 1078, 0.85, '#e8a45a');
   // 新湖环湖步道 + 小船
   ctx.save();
   ctx.strokeStyle = 'rgba(248,240,223,0.88)'; ctx.lineWidth = 2.6;
@@ -171,7 +195,9 @@ function paintChengdu(ctx) {
     [414, 452, 25, 15], [736, 316, 31, 16], [1022, 451, 35, 16], [772, 699, 26, 12], [668, 537, 19, 15],
     [808, 561, 21, 17], [962, 980, 36, 18], [1078, 932, 27, 22], [795, 877, 22, 15], [824, 752, 20, 18],
     [694, 168, 12, 12], [128, 640, 36, 18], [1288, 604, 50, 34], [300, 270, 24, 18], [410, 784, 34, 26],
-    [558, 556, 17, 12], [792, 598, 10, 8], [1011, 344, 17, 13], [1276, 678, 17, 11], [890, 702, 16, 12]
+    [558, 556, 17, 12], [792, 598, 10, 8], [1011, 344, 17, 13], [1276, 678, 17, 11], [890, 702, 16, 12],
+    [1092, 330, 28, 15], [1392, 906, 34, 22], [1502, 944, 20, 12], [1600, 1012, 110, 52], [1722, 902, 28, 18],
+    [812, 660, 20, 12], [452, 606, 20, 12], [908, 874, 20, 12], [1012, 806, 20, 12]
   ];
   function blockedFabric(x, y, pad) {
     pad = pad || 0;
@@ -180,8 +206,9 @@ function paintChengdu(ctx) {
       const dx = (x - l.cx) / (l.rx + pad + 8), dy = (y - l.cy) / (l.ry + pad + 8);
       if (dx * dx + dy * dy < 1) return true;
     }
-    // 机场
+    // 机场（双流 / 天府）
     if (x > 230 - pad && x < 510 + pad && y > 730 - pad && y < 824 + pad) return true;
+    if (x > 1482 - pad && x < 1722 + pad && y > 950 - pad && y < 1080 + pad) return true;
     // 公园
     for (const p of PARKS) {
       const dx = (x - p.cx) / (p.rx + pad * 0.6), dy = (y - p.cy) / (p.ry + pad * 0.6);
@@ -323,6 +350,32 @@ function paintChengdu(ctx) {
   // 九里堤
   urbanFabric(ctx, { rng, cx: 606, cy: 304, rx: 36, ry: 16, angle: 0.02, step: 20, fill: 0.46, palette: P.cream, side: '#c2b199', blocked: blockedFabric });
 
+  // —— 62 站 / 东部新区：新站周边肌理 ——
+  // 成都大学 · 青龙湖校园
+  urbanFabric(ctx, { rng, cx: 1092, cy: 332, rx: 36, ry: 20, angle: 0.03, step: 20, fill: 0.44, palette: P.rose, side: '#c09985', blocked: blockedFabric });
+  // 三瓦窑
+  urbanFabric(ctx, { rng, cx: 808, cy: 662, rx: 30, ry: 20, angle: -0.04, step: 20, fill: 0.5, palette: P.warm, side: '#bfa48e', blocked: blockedFabric });
+  // 蔡桥
+  urbanFabric(ctx, { rng, cx: 450, cy: 606, rx: 34, ry: 24, angle: 0.03, step: 20, fill: 0.46, palette: P.cream, side: '#c2b199', blocked: blockedFabric });
+  // 中和
+  urbanFabric(ctx, { rng, cx: 904, cy: 876, rx: 38, ry: 24, angle: 0.04, step: 20, fill: 0.52, palette: P.cool, side: '#95aab1', blocked: blockedFabric, towerChance: 0.12, towerPals: [GLASS_PALETTES.slate, GLASS_PALETTES.teal], towerH: [10, 24] });
+  // 万安
+  urbanFabric(ctx, { rng, cx: 1014, cy: 808, rx: 34, ry: 22, angle: -0.03, step: 20, fill: 0.48, palette: P.cream, side: '#c2b199', blocked: blockedFabric });
+  // 空港新城 · 临空总部与物流园
+  urbanFabric(ctx, {
+    rng, cx: 1390, cy: 906, rx: 52, ry: 32, angle: 0.04, step: 20, fill: 0.58, palette: P.cool, side: '#95aab1',
+    blocked: blockedFabric, towerChance: 0.3, towerPals: [GLASS_PALETTES.teal, GLASS_PALETTES.slate, GLASS_PALETTES.cobalt], towerH: [14, 32]
+  });
+  // 三岔湖 · 北岸度假区
+  urbanFabric(ctx, { rng, cx: 1364, cy: 1000, rx: 34, ry: 17, angle: 0.04, step: 21, fill: 0.34, palette: P.spring, side: '#aeb59b', blocked: blockedFabric });
+  // 天府机场北 · 航空基地
+  urbanFabric(ctx, { rng, cx: 1502, cy: 936, rx: 30, ry: 15, angle: 0.06, step: 21, fill: 0.46, palette: P.tech, side: '#8fb0ab', blocked: blockedFabric });
+  // 简阳 · 东部新城
+  urbanFabric(ctx, {
+    rng, cx: 1724, cy: 898, rx: 54, ry: 34, angle: -0.04, step: 21, fill: 0.5, palette: P.warm, side: '#bfa48e',
+    blocked: blockedFabric, towerChance: 0.1, towerPals: [GLASS_PALETTES.sand, GLASS_PALETTES.coral, GLASS_PALETTES.slate], towerH: [10, 24]
+  });
+
   /* ------------------------- 四重环线 + 放射干道 ------------------------- */
   function ellipsePts(cx, cy, rx, ry, n) {
     const a = [];
@@ -360,6 +413,14 @@ function paintChengdu(ctx) {
     [[772, 680], [760, 740], [720, 800], [660, 840], [600, 880], [540, 960], [520, 1040]]
   ];
   RADIALS.forEach((r, i) => drawRoad(ctx, r, i === 0 || i === 2 || i === 5 ? 7.2 : 6.4, { center: i === 2 || i === 5, dash: [8, 10] }));
+  // 东进延伸：东西城市轴线继续向东，直达简阳
+  drawRoad(ctx, [[1600, 612], [1672, 620], [1740, 606], [1800, 594]], 6.6, { center: true, dash: [8, 10] });
+  // 天府机场高速：龙泉驿 → 空港新城 → 天府机场 → 简阳
+  drawRoad(ctx, [[1284, 556], [1338, 642], [1374, 738], [1412, 818], [1466, 884], [1506, 946], [1560, 990]], 6.8, { center: true, dash: [8, 10] });
+  drawRoad(ctx, [[1412, 818], [1392, 902], [1376, 952], [1362, 992]], 5.4, {});
+  drawRoad(ctx, [[1506, 946], [1590, 928], [1668, 912], [1722, 902]], 5.8, { center: true, dash: [7, 9] });
+  drawRoad(ctx, [[1130, 900], [1220, 930], [1296, 940], [1356, 922], [1392, 902]], 5.6, {});
+  drawRail([[1040, 806], [1130, 862], [1240, 898], [1340, 908], [1392, 902], [1502, 942], [1590, 1010]]);
 
   /* ------------------------- 地标与公共建筑 ------------------------- */
   function sunBird(x, y, r) {
@@ -798,6 +859,95 @@ function paintChengdu(ctx) {
   drawRoofBuilding(ctx, 592, 311, 12, 8, 0.02, ['#ddbfa5'], rng, { side: '#b59a83' });
   drawTempleHall(ctx, 374, 696, 11, 7, 0.05, { roof: '#b5523f', roofDark: '#944334', wall: '#f6ecda', trim: '#e2b95f' }, rng);
 
+  /* ------------------------- 东部新区地标（62 站扩展） ------------------------- */
+  // 成都大学 · 校园与操场
+  drawRoofBuilding(ctx, 1098, 326, 26, 12, 0.04, ['#c9896e'], rng, { side: '#a26b55' });
+  drawRoofBuilding(ctx, 1066, 332, 18, 10, -0.03, ['#d6b493'], rng, { side: '#ae9075' });
+  ctx.save(); ctx.strokeStyle = 'rgba(200,150,128,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(1082, 346, 13, 6.5, 0.05, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(143,189,131,0.75)'; ctx.beginPath(); ctx.ellipse(1082, 346, 10, 4.2, 0.05, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+  // 三瓦窑 / 蔡桥 / 中和 / 万安
+  drawRoofBuilding(ctx, 808, 662, 22, 11, -0.04, ['#d4a089'], rng, { side: '#ad806a' });
+  drawRoofBuilding(ctx, 824, 674, 14, 9, 0.08, ['#e0c1a8'], rng, { side: '#b99b84' });
+  drawRoofBuilding(ctx, 452, 606, 22, 11, 0.03, ['#d9bd98'], rng, { side: '#b59a78' });
+  drawRoofBuilding(ctx, 436, 614, 14, 9, -0.06, ['#e6cfb1'], rng, { side: '#c0a587' });
+  drawRoofBuilding(ctx, 908, 874, 22, 11, 0.04, ['#b9cfd6'], rng, { side: '#93adb4' });
+  drawRoofBuilding(ctx, 890, 880, 16, 10, -0.05, ['#d7e2e3'], rng, { side: '#aebdc0' });
+  drawOblique(ctx, 922, 890, 14, 10, 22, GLASS_PALETTES.slate, { rng });
+  drawRoofBuilding(ctx, 1012, 806, 22, 11, -0.03, ['#e2c8a8'], rng, { side: '#bca484' });
+  drawRoofBuilding(ctx, 1028, 812, 15, 9, 0.06, ['#f0dcc0'], rng, { side: '#c9b294' });
+
+  // 空港新城 · 临空总部、物流仓与塔台
+  drawOblique(ctx, 1404, 892, 18, 12, 30, GLASS_PALETTES.teal, { rng });
+  drawOblique(ctx, 1376, 898, 14, 10, 22, GLASS_PALETTES.cobalt, { rng });
+  drawRoofBuilding(ctx, 1388, 918, 30, 14, 0.04, ['#cbd8db'], rng, { side: '#a2b2b6' });
+  ctx.save(); ctx.fillStyle = 'rgba(90,110,120,0.55)'; ctx.fillRect(1374, 920, 28, 2.2); ctx.fillRect(1374, 925, 28, 2.2); ctx.restore();
+  drawOblique(ctx, 1516, 944, 14, 10, 18, GLASS_PALETTES.sand, { rng });
+
+  // 三岔湖 · 北岸度假酒店与露营
+  drawRoofBuilding(ctx, 1296, 1036, 24, 12, 0.08, ['#f0e4cd'], rng, { side: '#c8b89e' });
+  drawRoofBuilding(ctx, 1316, 1044, 16, 9, -0.05, ['#e5d2b4'], rng, { side: '#c0ad90' });
+  drawRoofBuilding(ctx, 1392, 1034, 20, 10, -0.08, ['#e9dcc4'], rng, { side: '#c1b299' });
+  [[1280, 1020], [1308, 1024], [1408, 1016], [1420, 1046], [1380, 1052]].forEach(t => drawTree(ctx, t[0], t[1], 4.4 + rng() * 1.6, rng() > 0.5 ? TREE_PALETTES.jade : TREE_PALETTES.spring, rng));
+
+  // 简阳 · 东部门户（鳌山下的小城）
+  drawRoofBuilding(ctx, 1702, 884, 22, 11, -0.05, ['#d8b792'], rng, { side: '#b39370' });
+  drawRoofBuilding(ctx, 1738, 892, 18, 10, 0.04, ['#e4c9a6'], rng, { side: '#bfa481' });
+  drawPagoda(ctx, 1752, 880, 0.44, { roof: '#b25a43', roof2: '#8f4335', trim: '#e2bd6d' });
+  drawRoofBuilding(ctx, 1728, 910, 26, 13, 0.02, ['#cfdadd'], rng, { side: '#a7b5b8' });
+
+  // 天府国际机场 · 神鸟展翼
+  (function drawTianfuAirport(cx, cy) {
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(-0.14);
+    // 用地底板
+    ctx.fillStyle = 'rgba(40,45,35,0.12)'; ctx.beginPath(); ctx.roundRect(-120, -52, 248, 112, 20); ctx.fill();
+    ctx.fillStyle = '#e2e3d9'; ctx.beginPath(); ctx.roundRect(-122, -56, 248, 112, 20); ctx.fill();
+    ctx.strokeStyle = 'rgba(110,125,115,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    // 滑行道与机坪
+    ctx.strokeStyle = '#d2d1c7'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    [[-112, -32, 112, -32], [-112, 34, 112, 34]].forEach(r => { ctx.beginPath(); ctx.moveTo(r[0], r[1]); ctx.lineTo(r[2], r[3]); ctx.stroke(); });
+    ctx.strokeStyle = '#d7d6cc'; ctx.lineWidth = 4;
+    [[-70, -32, -46, -8], [70, -32, 46, -8], [-70, 34, -46, 12], [70, 34, 46, 12]].forEach(r => { ctx.beginPath(); ctx.moveTo(r[0], r[1]); ctx.lineTo(r[2], r[3]); ctx.stroke(); });
+    ctx.fillStyle = '#d9d8ce'; ctx.beginPath(); ctx.roundRect(-66, -16, 132, 38, 10); ctx.fill();
+    // 两条跑道
+    function strip(y) {
+      ctx.strokeStyle = '#bfc0b6'; ctx.lineWidth = 11; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-110, y); ctx.lineTo(112, y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.3; ctx.setLineDash([9, 8]);
+      ctx.beginPath(); ctx.moveTo(-98, y); ctx.lineTo(100, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      [-104, 100].forEach(x0 => { for (let k = -1; k <= 1; k++) ctx.fillRect(x0, y + k * 3.4 - 0.9, 8, 1.7); });
+    }
+    strip(-32); strip(34);
+    // 航站楼：中央大厅 + 四道指廊（神鸟展翼）
+    ctx.fillStyle = 'rgba(50,50,40,0.16)'; ctx.beginPath(); ctx.roundRect(-28, -5, 56, 16, 6); ctx.fill();
+    ctx.fillStyle = '#ecd9b9'; ctx.beginPath(); ctx.roundRect(-28, -8, 56, 16, 6); ctx.fill();
+    ctx.strokeStyle = '#c7ae86'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#f5e8cf';
+    [[0.58, 40], [-0.58, 40]].forEach(a => {
+      ctx.save(); ctx.rotate(a[0]);
+      ctx.beginPath(); ctx.roundRect(-a[1] - 9, -4.6, a[1] * 2 + 18, 9.2, 4.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8fc4cb';
+      for (let k = -3; k <= 3; k++) ctx.fillRect(k * 10 - 2.4, -1.1, 4.8, 2.2);
+      ctx.fillStyle = '#f5e8cf';
+      ctx.restore();
+    });
+    // 屋顶脊线
+    ctx.strokeStyle = 'rgba(210,170,105,0.9)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.stroke();
+    // 塔台
+    ctx.fillStyle = '#d7d2c5'; ctx.beginPath(); ctx.roundRect(76, 2, 4, 13, 2); ctx.fill();
+    ctx.fillStyle = '#8fb6c2'; ctx.beginPath(); ctx.roundRect(72, -4, 12, 8, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+    // 飞机
+    drawPlane(ctx, -70, -32, 0.52, Math.PI / 2, '#fefdf8');
+    drawPlane(ctx, 44, 34, 0.48, -Math.PI / 2 + 0.2, '#fefdf8');
+    drawPlane(ctx, 6, -24, 0.4, Math.PI, '#f0e9dc');
+    ctx.restore();
+    drawTinyLabel(ctx, '天府国际机场', cx, cy + 78, { color: 'rgba(45,68,64,0.78)', font: '600 11.5px "PingFang SC",sans-serif' });
+  })(1600, 1012);
+
   /* ------------------------- 片区题字 ------------------------- */
   ctx.save();
   drawMapLabel(ctx, '青羊', 'QINGYANG', 575, 365, { font: '700 24px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.26)' });
@@ -812,6 +962,8 @@ function paintChengdu(ctx) {
   drawMapLabel(ctx, '新都', 'XINDU', 722, 104, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.30)' });
   drawMapLabel(ctx, '龙泉驿', 'LONGQUAN', 1272, 506, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.33)' });
   drawMapLabel(ctx, '双流', 'SHUANGLIU', 300, 882, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.28)' });
+  drawMapLabel(ctx, '东部新区', 'EASTERN NEW AREA', 1520, 838, { font: '700 24px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.30)', spacing: 9 });
+
   ctx.restore();
 
   // 云朵 / 飞鸟小点缀

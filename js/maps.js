@@ -6,18 +6,19 @@
 const CITY_BACKGROUNDS = {};
 
 function getCityBackground(cityId) {
-  if (!CITY_BACKGROUNDS[cityId]) {
+  const key = bgKeyFor(cityId);
+  if (!CITY_BACKGROUNDS[key]) {
     const { canvas, ctx } = createBackgroundCanvas();
-    if (cityId === 'chengdu') paintChengdu(ctx);
+    if (key === 'chengdu') paintChengdu(ctx);
     else paintYunqi(ctx);
     // 统一加一层极淡的暖色罩，保证叠加线路后仍然柔和
     ctx.save();
     ctx.fillStyle = 'rgba(255,250,240,0.025)';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     ctx.restore();
-    CITY_BACKGROUNDS[cityId] = canvas;
+    CITY_BACKGROUNDS[key] = canvas;
   }
-  return CITY_BACKGROUNDS[cityId];
+  return CITY_BACKGROUNDS[key];
 }
 
 function renderCityPreview(canvas, cityId) {
@@ -31,11 +32,12 @@ function renderCityPreview(canvas, cityId) {
   const c = canvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const bg = getCityBackground(cityId);
-  const scale = Math.max(cw / WORLD_W, ch / WORLD_H);
+  const world = worldOf(cityId);
+  const scale = Math.max(cw / world.w, ch / world.h);
   const sw = cw / scale, sh = ch / scale;
-  const sx = clamp((WORLD_W - sw) / 2, 0, WORLD_W - sw);
-  const focusY = cityId === 'chengdu' ? 468 : 512;
-  const sy = clamp(focusY - sh / 2, 0, WORLD_H - sh);
+  const sx = clamp((world.w - sw) / 2, 0, Math.max(0, world.w - sw));
+  const focusY = cityId === 'yunqi' ? 512 : 560;
+  const sy = clamp(focusY - sh / 2, 0, Math.max(0, world.h - sh));
   c.drawImage(bg, sx * BG_SCALE, sy * BG_SCALE, sw * BG_SCALE, sh * BG_SCALE, 0, 0, cw, ch);
 
   // 柔和暗角与底部渐隐
@@ -45,6 +47,13 @@ function renderCityPreview(canvas, cityId) {
   c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
 
   const tx = wx => (wx - sx) * scale, ty = wy => (wy - sy) * scale;
+
+  // 白纸锦城：预览里叠上功能区与示意自建线网
+  if (cityId === 'blank') {
+    if (typeof paintPlannerPreview === 'function') paintPlannerPreview(c, { sx, sy, scale });
+    return;
+  }
+
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';
   // 示意线路（仅用于预览，让玩家一眼看懂这是一张地铁规划图）

@@ -25,6 +25,13 @@ const TUT_STEPS = [
   '点开线路详情，增购列车并留意「建议运力」',
   '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
 ];
+const TUT_STEPS_PLAN = [
+  '点击左侧「选址建站」，在彩色功能区里选一块地建第一座车站',
+  '再建至少一座车站，然后点「新建线路」把车站连起来',
+  '通车后打开线路详情，增购列车并留意「建议运力」',
+  '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
+];
+function tutStepsFor(city) { return city && city.selfBuild ? TUT_STEPS_PLAN : TUT_STEPS; }
 
 let G = null;
 
@@ -59,9 +66,10 @@ const bell = (x, c, w) => Math.exp(-0.5 * Math.pow((x - c) / w, 2));
 /* ============================ 地形与区段造价 ============================ */
 const TERRAIN_CACHE = {};
 function terrainFor(cityId) {
-  if (TERRAIN_CACHE[cityId]) return TERRAIN_CACHE[cityId];
+  const key = cityId === 'blank' ? 'chengdu' : cityId;
+  if (TERRAIN_CACHE[key]) return TERRAIN_CACHE[key];
   let t;
-  if (cityId === 'chengdu') {
+  if (key === 'chengdu') {
     t = {
       rivers: [
         [[752, 64], [776, 165], [810, 265], [852, 350], [880, 425], [872, 495], [842, 552], [808, 598]],
@@ -73,7 +81,8 @@ function terrainFor(cityId) {
         { cx: 556, cy: 806, rx: 26, ry: 17 },
         { cx: 950, cy: 752, rx: 23, ry: 14 },
         { cx: 1238, cy: 660, rx: 25, ry: 14 },
-        { cx: 1172, cy: 900, rx: 24, ry: 14 }
+        { cx: 1172, cy: 900, rx: 24, ry: 14 },
+        { cx: 1330, cy: 1072, rx: 68, ry: 30 }
       ],
       mountains: false
     };
@@ -89,17 +98,18 @@ function terrainFor(cityId) {
       mountains: true
     };
   }
-  TERRAIN_CACHE[cityId] = t;
+  TERRAIN_CACHE[key] = t;
   return t;
 }
-const SEG_CACHE = { chengdu: new Map(), yunqi: new Map() };
+const SEG_CACHE = { chengdu: new Map(), yunqi: new Map(), blank: new Map() };
 function segmentInfo(aId, bId, cityId) {
   cityId = cityId || (G && G.cityId) || 'chengdu';
-  const city = CITY_DEFS[cityId];
-  const cache = SEG_CACHE[cityId];
+  const city = (G && G.cityId === cityId) ? G.city : CITY_DEFS[cityId];
+  const cache = SEG_CACHE[cityId] || (SEG_CACHE[cityId] = new Map());
   const key = aId + '>' + bId;
   if (cache.has(key)) return cache.get(key);
   const A = city.stationMap[aId], B = city.stationMap[bId];
+  if (!A || !B) return { a: aId, b: bId, km: 0, mult: 1, tags: [], river: false, lake: false, mountain: false, cost: 0 };
   const lenPx = Math.hypot(A.x - B.x, A.y - B.y);
   const km = lenPx * KM_PER_PX;
   const ter = terrainFor(cityId);
@@ -126,7 +136,8 @@ function segmentInfo(aId, bId, cityId) {
   if (river) { mult = 1.55; tags.push('跨江'); }
   if (lake) { mult = Math.max(mult, 1.70); tags.push('穿湖'); }
   if (mountain) { mult += 0.55; tags.push('穿山'); }
-  const cost = STATION_FEE + Math.round(km * COST_PER_KM * mult);
+  const fee = city.selfBuild ? 0 : STATION_FEE;
+  const cost = fee + Math.round(km * COST_PER_KM * mult);
   const info = { a: aId, b: bId, km, mult, tags, river, lake, mountain, cost };
   cache.set(key, info);
   cache.set(bId + '>' + aId, info);
@@ -143,7 +154,9 @@ function lineCostFor(ids, cityId, isLoop) {
   const n = ids.length;
   if (!n) return { total: 0, km: 0, segs: [], trainCost: 0, loop: false };
   const loop = !!isLoop && n >= 3;
-  let total = STATION_FEE + TRAIN_COST, km = 0;
+  const def = CITY_DEFS[cityId];
+  const fee = def && def.selfBuild ? 0 : STATION_FEE;
+  let total = fee + TRAIN_COST, km = 0;
   const segs = [];
   for (let i = 0; i < n - 1; i++) {
     const info = segmentInfo(ids[i], ids[i + 1], cityId);
@@ -238,10 +251,14 @@ function markTutorialSeen() {
   try { localStorage.setItem(TUT_GLOBAL_KEY, '1'); } catch (e) { /* ignore */ }
 }
 function freshGame(cityId) {
-  const city = CITY_DEFS[cityId];
+  const def = CITY_DEFS[cityId];
+  const selfBuild = !!def.selfBuild;
+  // 自建站点模式每次开局都使用独立的运行时城市对象，避免不同存档之间互相污染
+  const city = selfBuild ? Object.assign({}, def, { stations: [], stationMap: {} }) : def;
   const seen = hasSeenTutorial();
   const g = {
     cityId, city,
+    selfBuild,
     cash: city.startCash,
     day: city.startDay || 1,
     hour: city.startHour || 6,
@@ -250,6 +267,7 @@ function freshGame(cityId) {
     speed: 1,
     lines: [],
     nextLineNo: 1,
+    nextStationNo: 1,
     nextTrainId: 1,
     nextRiderId: 1,
     stationState: {},
@@ -274,6 +292,11 @@ function freshGame(cityId) {
     highlightUntil: 0,
     draft: null,
     ext: null,
+    planSite: false,
+    site: null,
+    zoneFocus: null,
+    confirmRemoveStation: null,
+    confirmRemoveUntil: 0,
     selectedStation: null,
     selectedLine: null,
     confirmDemolishLine: null,
@@ -282,13 +305,29 @@ function freshGame(cityId) {
     bestDayRiders: 0,
     pendingVictory: false
   };
-  city.stations.forEach(s => {
-    g.stationState[s.id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
-    g.spawnAcc[s.id] = 0;
-  });
+  if (!selfBuild) {
+    city.stations.forEach(s => {
+      g.stationState[s.id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
+      g.spawnAcc[s.id] = 0;
+    });
+  }
   return g;
 }
 function lineById(id) { return G ? G.lines.find(l => l.id === id) : null; }
+function addStationRecord(rec) {
+  if (!G || !rec || !rec.id) return null;
+  const city = G.city;
+  if (city.stationMap[rec.id]) return city.stationMap[rec.id];
+  city.stations.push(rec);
+  city.stationMap[rec.id] = rec;
+  if (!G.stationState[rec.id]) G.stationState[rec.id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
+  if (G.spawnAcc[rec.id] == null) G.spawnAcc[rec.id] = 0;
+  return rec;
+}
+function stationTypeVariety() {
+  if (!G) return 0;
+  return new Set(G.city.stations.map(s => s.type)).size;
+}
 function servedList() {
   if (!G) return [];
   return G.city.stations.filter(s => G.servedSet.has(s.id));
@@ -322,7 +361,13 @@ function serializeGame() {
     lines: G.lines.map(l => ({
       no: l.no, stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
       extraSpent: l.extraSpent || 0, extraTrains: Math.max(0, l.trains.length - 1), openedDay: l.openedDay || 1
-    }))
+    })),
+    stations: G.city.selfBuild ? G.city.stations.map(s => ({
+      id: s.id, name: s.name, x: s.x, y: s.y, district: s.district, type: s.type, demand: s.demand,
+      desc: s.desc, custom: true, zoneId: s.zoneId, zoneName: s.zoneName, buildCost: s.buildCost,
+      builtDay: s.builtDay, rating: s.rating
+    })) : undefined,
+    nextStationNo: G.nextStationNo || 1
   };
 }
 function saveGame() {
@@ -341,6 +386,20 @@ function deleteSave(cityId) {
   try { localStorage.removeItem(SAVE_PREFIX + cityId); } catch (e) { /* ignore */ }
 }
 function applySavedGame(saved) {
+  // 自建站点模式：先恢复玩家亲手建的车站，再恢复站点等级与线路
+  if (G.city.selfBuild) {
+    G.city.stations.length = 0; G.city.stationMap = {};
+    G.stationState = {}; G.spawnAcc = {};
+    if (Array.isArray(saved.stations)) {
+      saved.stations.forEach(sr => {
+        if (!sr || !sr.id || !sr.name || !Number.isFinite(sr.x) || !Number.isFinite(sr.y)) return;
+        addStationRecord(Object.assign({}, sr, { custom: true }));
+      });
+    }
+    let maxNo = 0;
+    G.city.stations.forEach(s => { const m = /^P(\d+)$/.exec(s.id); if (m) maxNo = Math.max(maxNo, +m[1]); });
+    G.nextStationNo = Math.max(saved.nextStationNo || 1, maxNo + 1);
+  }
   G.cash = saved.cash != null ? saved.cash : G.cash;
   G.day = saved.day || 1;
   G.hour = clamp(saved.hour != null ? saved.hour : 6, 0, 23.999);
@@ -674,7 +733,9 @@ function updateTrain(tr, line, dt) {
 function computeSatisfactionTarget() {
   const city = G.city;
   const served = servedList();
-  const coverage = served.length / city.stations.length;
+  // 自建站点模式按 20 座车站的理想覆盖规模衡量，避免「建一座通一座」让覆盖项虚高
+  const coverBase = Math.max(city.stations.length, G.city.selfBuild ? 20 : 0);
+  const coverage = coverBase ? Math.min(1, served.length / coverBase) : 0;
   let comfort = 0;
   served.forEach(s => { comfort += (G.stationState[s.id].level - 1) / 2; });
   comfort = served.length ? comfort / served.length : 0;
@@ -704,6 +765,8 @@ function getGoalProgress() {
       case 'coverage': cur = servedCount; break;
       case 'riders': cur = G.avgRiders; break;
       case 'satisfaction': cur = sat; break;
+      case 'stations': cur = G.city.stations.length; break;
+      case 'variety': cur = stationTypeVariety(); break;
       default: cur = 0;
     }
     return { id: g.id, type: g.type, label: g.label, target: g.target, unit: g.unit, cur, pct: clamp(cur / g.target, 0, 1), done: cur >= g.target };
@@ -830,7 +893,13 @@ function simulate(dt) {
 function checkTutorial() {
   if (!G || G.tutorialDone) return;
   const totalExtra = G.lines.reduce((a, l) => a + Math.max(0, l.trains.length - 1), 0);
-  const flags = [G.lines.length > 0 || !!G.draft, G.lines.length >= 1, totalExtra >= 1, G.tutorialSped];
+  let flags;
+  if (G.city.selfBuild) {
+    const stN = G.city.stations.length;
+    flags = [stN >= 1, stN >= 2, G.lines.length >= 1, totalExtra >= 1 || G.tutorialSped];
+  } else {
+    flags = [G.lines.length > 0 || !!G.draft, G.lines.length >= 1, totalExtra >= 1, G.tutorialSped];
+  }
   let newlyDone = false;
   for (let i = 0; i < 4; i++) {
     if (flags[i] && !G.tutSteps[i]) { G.tutSteps[i] = true; newlyDone = true; }
@@ -838,7 +907,9 @@ function checkTutorial() {
   if (G.tutSteps.every(Boolean)) {
     G.tutorialDone = true;
     markTutorialSeen();
-    if (newlyDone) toast('上手完成', '接下来把整座城市连成一张网：让各线列车数达到「建议运力」，并按「城市脉动」补齐热门方向。', 'success', 4800);
+    if (newlyDone) toast('上手完成', G.city.selfBuild
+      ? '接下来把这座城连成一张网：用功能区的潮汐互补安排线路，让各线列车数达到「建议运力」，再按「城市脉动」补齐热门方向。'
+      : '接下来把整座城市连成一张网：让各线列车数达到「建议运力」，并按「城市脉动」补齐热门方向。', 'success', 4800);
     saveGame();
   }
   if (typeof updateTutorialUI === 'function') updateTutorialUI();
@@ -850,6 +921,7 @@ function currentTutStep() {
 }
 function startDraft(startId) {
   if (!G) return;
+  if (G.planSite) { G.planSite = false; G.site = null; }
   if (G.ext) {
     toast('正在延伸线路', '请先完成或取消当前延伸，再规划新线路。', 'info', 2800);
     return;
@@ -939,6 +1011,7 @@ function startExtend(lineId, end) {
   if (!G) return;
   const line = lineById(lineId || G.selectedLine);
   if (!line) return;
+  if (G.planSite) { G.planSite = false; G.site = null; }
   if (line.loop) {
     toast('环线没有端点', `${line.no} 号线已经闭合成环，不能按起点或终点向外延伸。如需增加车站，可以拆除后重新规划。`, 'info', 4000);
     return;
@@ -1244,18 +1317,22 @@ function setSpeed(v) {
 }
 function selectStation(id) {
   if (!G) return;
+  G.planSite = false; G.site = null;
   G.selectedStation = id;
   G.selectedLine = null;
   G.confirmDemolishLine = null;
+  G.confirmRemoveStation = null;
   G.highlightPair = null;
   if (typeof syncUI === 'function') syncUI(true);
 }
 function selectLine(id) {
   if (!G) return;
   if (!lineById(id)) return;
+  G.planSite = false; G.site = null;
   G.selectedLine = id;
   G.selectedStation = null;
   G.confirmDemolishLine = null;
+  G.confirmRemoveStation = null;
   G.highlightPair = null;
   if (typeof syncUI === 'function') syncUI(true);
 }
@@ -1289,23 +1366,31 @@ function screenToWorld(sx, sy) {
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
   return { x: cam.x + (sx - cx) / cam.zoom, y: cam.y + (sy - cy) / cam.zoom };
 }
+function camBounds() {
+  const world = worldOf(G ? G.cityId : 'chengdu');
+  const mx = Math.min(180, world.w * 0.125), my = Math.min(120, world.h * 0.115);
+  return { x0: mx, x1: world.w - mx, y0: my, y1: world.h - my, cx: world.w / 2, cy: world.h / 2, w: world.w, h: world.h };
+}
 function clampCam() {
-  cam.zoom = clamp(cam.zoom, 0.42, 2.5);
-  cam.x = clamp(cam.x, 180, 1420);
-  cam.y = clamp(cam.y, 120, 920);
+  const b = camBounds();
+  cam.zoom = clamp(cam.zoom, 0.42, 2.6);
+  cam.x = clamp(cam.x, b.x0, b.x1);
+  cam.y = clamp(cam.y, b.y0, b.y1);
 }
 function fitCamera(instant) {
   const f = freeRect();
-  const z = clamp(Math.min(f.w / WORLD_W, f.h / WORLD_H) * 0.97, 0.44, 2.5);
-  cam.tzoom = z; cam.tx = 800; cam.ty = 520;
+  const b = camBounds();
+  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.44, 2.6);
+  cam.tzoom = z; cam.tx = b.cx; cam.ty = b.cy;
   cam.userMoved = false;
-  if (instant) { cam.zoom = z; cam.x = 800; cam.y = 520; cam.anim = false; }
+  if (instant) { cam.zoom = z; cam.x = b.cx; cam.y = b.cy; cam.anim = false; }
   else cam.anim = true;
 }
 function focusWorld(wx, wy, zoom) {
-  cam.tzoom = clamp(zoom, 0.42, 2.5);
-  cam.tx = clamp(wx, 180, 1420);
-  cam.ty = clamp(wy, 120, 920);
+  const b = camBounds();
+  cam.tzoom = clamp(zoom, 0.42, 2.6);
+  cam.tx = clamp(wx, b.x0, b.x1);
+  cam.ty = clamp(wy, b.y0, b.y1);
   cam.anim = true;
   cam.userMoved = true;
 }
@@ -1324,7 +1409,7 @@ function zoomAt(sx, sy, factor) {
   const f = freeRect();
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
   const wx = cam.x + (sx - cx) / cam.zoom, wy = cam.y + (sy - cy) / cam.zoom;
-  const nz = clamp(cam.zoom * factor, 0.42, 2.5);
+  const nz = clamp(cam.zoom * factor, 0.42, 2.6);
   cam.zoom = nz;
   cam.x = wx - (sx - cx) / nz;
   cam.y = wy - (sy - cy) / nz;
@@ -1368,6 +1453,11 @@ function updateHover(sx, sy) {
   const cvs = document.getElementById('game-canvas');
   if (!cvs) return;
   if (!G) { hover.type = null; hover.id = null; return; }
+  if (G.planSite) {
+    hover.type = null; hover.id = null;
+    cvs.classList.add('crosshair'); cvs.classList.remove('pointer');
+    return;
+  }
   if (G.draft || G.ext) {
     const sid = stationAt(sx, sy);
     const plan = G.draft || G.ext;
@@ -1427,7 +1517,8 @@ function render(now) {
   ctx.fillRect(0, 0, view.w, view.h);
 
   const bg = getCityBackground(G.cityId);
-  const tl = worldToScreen(0, 0), br = worldToScreen(WORLD_W, WORLD_H);
+  const world = worldOf(G.cityId);
+  const tl = worldToScreen(0, 0), br = worldToScreen(world.w, world.h);
   const mw = br.x - tl.x, mh = br.y - tl.y;
   // 地图像一张铺开的图纸
   ctx.save();
@@ -1439,7 +1530,7 @@ function render(now) {
   ctx.restore();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bg, 0, 0, bg.width, bg.height, tl.x, tl.y, mw, mh);
+  ctx.drawImage(bg, 0, 0, Math.round(world.w * BG_SCALE), Math.round(world.h * BG_SCALE), tl.x, tl.y, mw, mh);
 
   // 昼夜光影只压暗底图，线路与站点保持通明
   const nf = nightFactor(G.hour), df = duskFactor(G.hour);
@@ -1456,15 +1547,18 @@ function render(now) {
   ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2; ctx.strokeRect(tl.x + 1, tl.y + 1, mw - 2, mh - 2);
 
   const labelOcc = [];
+  if (G.city.selfBuild) drawPlannerZones(ctx, now, nf);
   drawCorridorHighlight(ctx, now);
   drawLines(ctx, now, nf);
   drawTrains(ctx, now, nf);
   drawDraft(ctx, now, nf);
   drawExt(ctx, now, nf);
+  if (G.city.selfBuild) drawPlannerOverlayLabels(ctx, now, labelOcc);
   drawStationsBase(ctx, now, nf, labelOcc);
   drawLineBadges(ctx, now, labelOcc);
   drawLabels(ctx, now, labelOcc);
   if (G.selectedStation) drawSelectedCallout(ctx, G.selectedStation);
+  if (G.city.selfBuild) drawPlannerSitePreview(ctx, now);
 }
 
 function drawLines(ctx, now, nf) {
