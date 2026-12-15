@@ -116,7 +116,7 @@ const CITY_DEFS = {
     stars: 1,
     accent: '#2A9D8F',
     accentSoft: '#CFE9E1',
-    startCash: 3200,
+    startCash: 3500,
     startDay: 1,
     startHour: 6,
     seed: 884812,

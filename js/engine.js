@@ -4,14 +4,14 @@
 'use strict';
 
 const KM_PER_PX = 1 / 26;
-const COST_PER_KM = 75;      // 万元 / km（基准平原造价）
-const STATION_FEE = 18;      // 万元 / 站（接入费）
-const TRAIN_COST = 120;      // 万元 / 列
+const COST_PER_KM = 50;      // 万元 / km（基准平原造价）
+const STATION_FEE = 12;      // 万元 / 站（接入费）
+const TRAIN_COST = 85;       // 万元 / 列
 const MAX_TRAINS = 8;
 const MAX_LINES = 10;
-const TRAIN_CAP = 150;       // 模拟口径：每列车定员
+const TRAIN_CAP = 180;       // 模拟口径：每列车定员
 const HOUR_SECONDS = 1.0;    // 1× 速度下，1 游戏小时 = 1 秒
-const UPGRADE_COSTS = [90, 160];
+const UPGRADE_COSTS = [80, 140];
 const STATION_LEVELS = ['标准站', '悦行站', '城市客厅'];
 const RIDERS_PER_TRIP = 100; // 每位模拟乘客代表 100 人次客流
 const SAVE_ARCHIVE = 'chuanliu_metro_v2';
@@ -21,7 +21,7 @@ const TUT_GLOBAL_KEY = SAVE_ARCHIVE + '_tutorial_seen';
 const TUT_STEPS = [
   '点击左侧「新建线路」，开始规划第一条地铁',
   '依次点击至少 2 座车站，再按 Enter 或「通车」',
-  '点开线路详情，增购 1 列列车以应对高峰',
+  '点开线路详情，增购列车并留意「建议运力」',
   '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
 ];
 
@@ -69,8 +69,7 @@ function terrainFor(cityId) {
       ],
       lakes: [
         { cx: 1020, cy: 910, rx: 54, ry: 30 },
-        { cx: 556, cy: 806, rx: 26, ry: 17 },
-        { cx: 682, cy: 445, rx: 11, ry: 8 }
+        { cx: 556, cy: 806, rx: 26, ry: 17 }
       ],
       mountains: false
     };
@@ -81,8 +80,7 @@ function terrainFor(cityId) {
       ],
       lakes: [
         { cx: 1365, cy: 865, rx: 200, ry: 105 },
-        { cx: 505, cy: 842, rx: 29, ry: 17 },
-        { cx: 1247, cy: 709, rx: 15, ry: 9 }
+        { cx: 505, cy: 842, rx: 29, ry: 17 }
       ],
       mountains: true
     };
@@ -203,7 +201,7 @@ function demandFactors(type, h, weekend) {
   }
   return { o: Math.max(0.05, o), d: Math.max(0.05, d) };
 }
-function waitCap(level) { return 28 + 16 * (level - 1); }
+function waitCap(level) { return 48 + 22 * (level - 1); }
 
 /* ============================ 游戏状态 ============================ */
 function hasSeenTutorial() {
@@ -494,7 +492,7 @@ function spawnPassenger(origin, ss, weekend, env) {
   let r = Math.random() * total, chosen = cand[cand.length - 1][0];
   for (const c of cand) { r -= c[1]; if (r <= 0) { chosen = c[0]; break; } }
   const route = routes[chosen];
-  const fare = Math.round(180 + 12 * route.distKm);
+  const fare = Math.round(260 + 14 * route.distKm);
   const rider = { id: G.nextRiderId++, dest: chosen, route, leg: 0, waitStart: G.clock, fare };
   ss.waiting.push(rider);
   ss.todayIn++;
@@ -538,7 +536,7 @@ function boardTrain(train, line, idx, count) {
         G.today.boarded++;
         const w = G.clock - r.waitStart;
         G.today.waitTotal += w;
-        if (w > 3.2) G.today.longWait++;
+        if (w > 6.5) G.today.longWait++;
       }
     } else i++;
   }
@@ -616,11 +614,11 @@ function computeSatisfactionTarget() {
   let comfort = 0;
   served.forEach(s => { comfort += (G.stationState[s.id].level - 1) / 2; });
   comfort = served.length ? comfort / served.length : 0;
-  const denom = Math.max(70, G.today.boarded);
-  const pressure = (G.today.leftBehind + G.today.overflowHours * 0.35 + G.today.longWait * 0.5) / denom;
-  const crowd = clamp(1 - pressure * 1.35, 0.05, 1);
+  const denom = Math.max(120, G.today.boarded);
+  const pressure = (G.today.leftBehind + G.today.overflowHours * 0.22 + G.today.longWait * 0.35) / denom;
+  const crowd = clamp(1 - pressure, 0.08, 1);
   const activeLines = G.lines.filter(l => l.active).length;
-  let target = 30 + 32 * coverage + 32 * crowd + 6 * comfort + 8 * Math.min(1, activeLines / 4);
+  let target = 32 + 31 * coverage + 31 * crowd + 6 * comfort + 8 * Math.min(1, activeLines / 4);
   // 正在站台上积压超员的即时惩罚
   let totalWait = 0, over = 0;
   served.forEach(s => {
@@ -628,7 +626,7 @@ function computeSatisfactionTarget() {
     totalWait += ss.waiting.length;
     over += Math.max(0, ss.waiting.length - waitCap(ss.level));
   });
-  if (totalWait > 0 && over > 0) target -= Math.min(9, (over / totalWait) * 10 + (over > 12 ? 2 : 0));
+  if (totalWait > 0 && over > 0) target -= Math.min(6, (over / totalWait) * 8 + (over > 22 ? 1.5 : 0));
   return clamp(target, 10, 99);
 }
 function getGoalProgress() {
@@ -776,7 +774,7 @@ function checkTutorial() {
   if (G.tutSteps.every(Boolean)) {
     G.tutorialDone = true;
     markTutorialSeen();
-    if (newlyDone) toast('上手完成', '接下来，把整座城市连成一张网：留意「城市脉动」，在高峰前补足运力。', 'success', 4600);
+    if (newlyDone) toast('上手完成', '接下来把整座城市连成一张网：让各线列车数达到「建议运力」，并按「城市脉动」补齐热门方向。', 'success', 4800);
     saveGame();
   }
   if (typeof updateTutorialUI === 'function') updateTutorialUI();
@@ -882,7 +880,8 @@ function buyTrain() {
   addTrainToLine(line, extraTrainStart(line), false);
   saveGame();
   checkTutorial();
-  toast('增购列车', `${line.no} 号线新增 1 列列车，现共 ${line.trains.length} 列。`, 'success', 2800);
+  const recN = recommendedTrains(line);
+  toast('增购列车', `${line.no} 号线新增 1 列列车，现共 ${line.trains.length} 列${line.trains.length < recN ? `，建议配置 ${recN} 列以应对高峰。` : '，已达建议运力。'}`, 'success', 3200);
   if (typeof syncUI === 'function') syncUI(true);
 }
 function toggleSelectedLine() {
@@ -941,7 +940,7 @@ function upgradeStation(stationId) {
   ss.level++;
   saveGame();
   rebuildHotCorridors();
-  toast('站点升级', `${st.name} 升级为「${STATION_LEVELS[ss.level - 1]}」：进站客流 +28%，候车容量 +16，站内商业 +0.8 万/日。`, 'success', 3800);
+  toast('站点升级', `${st.name} 升级为「${STATION_LEVELS[ss.level - 1]}」：进站客流 +28%，候车容量 +22，站内商业 +0.8 万/日。`, 'success', 3800);
   if (typeof syncUI === 'function') syncUI(true);
 }
 function setSpeed(v) {
@@ -1445,6 +1444,16 @@ function drawStationsBase(ctx, now, nf, occ) {
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2); ctx.stroke();
       }
     }
+    // 站点升级标记：等级越高，圆点左侧的金色小徽记越多
+    if (ss.level > 1) {
+      for (let k = 0; k < ss.level - 1; k++) {
+        const a = Math.PI * 0.78 + k * 0.52;
+        const gx = p.x + Math.cos(a) * (r + 4.6), gy = p.y + Math.sin(a) * (r + 4.6);
+        ctx.fillStyle = '#e9ae45';
+        ctx.beginPath(); ctx.arc(gx, gy, 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fffdf7'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
     // 候车乘客小点
     const n = ss.waiting.length;
     if (n > 0) {
@@ -1525,7 +1534,7 @@ function drawLabels(ctx, now, occ) {
     if (isHover) pr += 32;
     if (s.type === 'hub') pr += 10;
     if (!showAll && !(pr >= 30 || isHover || isDraft || isHL || inter)) continue;
-    items.push({ s, p, served, inter, isDraft, isHover, isHL, pr, bold: s.type === 'hub' || inter });
+    items.push({ s, p, served, inter, isDraft, isHover, isHL, pr, bold: s.type === 'hub' || inter, busy: G.stationState[s.id].waiting.length > 2 });
   }
   items.sort((a, b) => b.pr - a.pr);
   const H = 14;
@@ -1537,20 +1546,22 @@ function drawLabels(ctx, now, occ) {
     ctx.font = `${fw} ${fontSize}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
     const w = ctx.measureText(name).width;
     const x = it.p.x, y = it.p.y;
-    const cands = [
-      { box: [x + 10, y - H / 2, x + 10 + w, y + H / 2], tx: x + 10, ty: y, align: 'left' },
-      { box: [x - 10 - w, y - H / 2, x - 10, y + H / 2], tx: x - 10, ty: y, align: 'right' },
-      { box: [x - w / 2, y - 10 - H, x + w / 2, y - 10], tx: x, ty: y - 10 - H / 2, align: 'center' },
-      { box: [x - w / 2, y + 10, x + w / 2, y + 10 + H], tx: x, ty: y + 10 + H / 2, align: 'center' },
-      { box: [x + 8, y - 9 - H, x + 8 + w, y - 9], tx: x + 8, ty: y - 9 - H / 2, align: 'left' },
-      { box: [x + 8, y + 9, x + 8 + w, y + 9 + H], tx: x + 8, ty: y + 9 + H / 2, align: 'left' },
-      { box: [x - 8 - w, y - 9 - H, x - 8, y - 9], tx: x - 8, ty: y - 9 - H / 2, align: 'right' },
-      { box: [x - 8 - w, y + 9, x - 8, y + 9 + H], tx: x - 8, ty: y + 9 + H / 2, align: 'right' }
-    ];
+    const C = {
+      r:  { box: [x + 10, y - H / 2, x + 10 + w, y + H / 2], tx: x + 10, ty: y, align: 'left' },
+      l:  { box: [x - 10 - w, y - H / 2, x - 10, y + H / 2], tx: x - 10, ty: y, align: 'right' },
+      t:  { box: [x - w / 2, y - 10 - H, x + w / 2, y - 10], tx: x, ty: y - 10 - H / 2, align: 'center' },
+      b:  { box: [x - w / 2, y + 10, x + w / 2, y + 10 + H], tx: x, ty: y + 10 + H / 2, align: 'center' },
+      tr: { box: [x + 8, y - 9 - H, x + 8 + w, y - 9], tx: x + 8, ty: y - 9 - H / 2, align: 'left' },
+      br: { box: [x + 8, y + 9, x + 8 + w, y + 9 + H], tx: x + 8, ty: y + 9 + H / 2, align: 'left' },
+      tl: { box: [x - 8 - w, y - 9 - H, x - 8, y - 9], tx: x - 8, ty: y - 9 - H / 2, align: 'right' },
+      bl: { box: [x - 8 - w, y + 9, x - 8, y + 9 + H], tx: x - 8, ty: y + 9 + H / 2, align: 'right' }
+    };
+    const order = it.busy ? ['l', 'b', 't', 'bl', 'br', 'tl', 'tr', 'r'] : ['r', 'l', 't', 'b', 'tr', 'br', 'tl', 'bl'];
     let chosen = null;
-    for (const c of cands) {
-      const b = [c.box[0] - 2, c.box[1] - 1.5, c.box[2] + 2, c.box[3] + 1.5];
-      if (occ.some(r => rectsOverlap(b, r))) continue;
+    for (const key of order) {
+      const c = C[key];
+      const b = [c.box[0] - 1.5, c.box[1] - 1.5, c.box[2] + 1.5, c.box[3] + 1.5];
+      if (occ.some(o => o.id !== it.s.id && rectsOverlap(b, o.box))) continue;
       chosen = { ...c, eb: b };
       break;
     }
@@ -1558,11 +1569,11 @@ function drawLabels(ctx, now, occ) {
     ctx.textAlign = chosen.align;
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3.4;
-    ctx.strokeStyle = it.isHL ? 'rgba(255,245,214,0.95)' : 'rgba(253,249,241,0.93)';
+    ctx.strokeStyle = it.isHL ? 'rgba(255,245,214,0.95)' : 'rgba(253,249,241,0.94)';
     ctx.strokeText(name, chosen.tx, chosen.ty + 0.5);
-    ctx.fillStyle = it.isHover ? '#0f2725' : (it.served || it.isDraft ? 'rgba(22,43,40,0.95)' : 'rgba(52,73,68,0.8)');
+    ctx.fillStyle = it.isHover ? '#0f2725' : (it.served || it.isDraft ? 'rgba(22,43,40,0.96)' : 'rgba(50,71,66,0.86)');
     ctx.fillText(name, chosen.tx, chosen.ty + 0.5);
-    occ.push(chosen.eb);
+    occ.push({ box: chosen.eb, id: it.s.id });
   }
   ctx.restore();
 }

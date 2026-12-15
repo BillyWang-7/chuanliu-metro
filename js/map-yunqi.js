@@ -271,7 +271,7 @@ function paintYunqi(ctx) {
     rng, cx: 565, cy: 466, rx: 98, ry: 64, angle: 0, step: 17, fill: 0.62,
     palette: P.oldGrey, side: '#8a8375', blocked: (x, y, pad) => {
       if (x < 452 || x > 678 || y < 398 || y > 534) return true;
-      return blockedFabric(x, y, pad);
+      return blockedFabric(x, y, pad, true);
     }
   });
   // 大学城

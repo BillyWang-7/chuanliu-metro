@@ -174,12 +174,12 @@ function renderSidebar(force) {
 
   // 城市目标
   const gs = getGoalProgress();
-  const gSig = gs.map(g => `${g.id}:${Math.round(g.cur)}:${g.done ? 1 : 0}`).join('|') + '|' + G.claimed.length;
+  const gSig = gs.map(g => `${g.id}:${Math.round(g.cur)}:${g.done ? 1 : 0}`).join('|') + '|' + G.claimed.length + '|' + Math.min(1, G.history.length);
   if (force || gSig !== goalSig) {
     goalSig = gSig;
     $('#goal-progress').textContent = `${gs.filter(g => g.done).length} / ${gs.length}`;
     $('#goal-list').innerHTML = gs.map(g => {
-      const val = g.type === 'riders' ? `${fmtWan(g.cur)} / ${fmtWan(g.target)}` : `${g.cur} / ${g.target}`;
+      const val = g.type === 'riders' ? (G.history.length ? `${fmtWan(g.cur)} / ${fmtWan(g.target)}` : `待首日结算 / ${fmtWan(g.target)}`) : `${g.cur} / ${g.target}`;
       return `<div class="goal-row ${g.done ? 'done' : ''}">
         <span class="goal-check"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <div class="goal-main"><div class="goal-top"><span>${g.label}</span><b>${val}</b></div><div class="goal-bar"><i style="width:${Math.round(g.pct * 100)}%"></i></div></div>
@@ -210,13 +210,13 @@ function stationPanelHTML(st) {
   const inter = activeLines.length >= 2;
   const accent = lines.length ? lines[0].color : meta.color;
   const nextCost = level < 3 ? UPGRADE_COSTS[level - 1] : null;
-  const canUp = nextCost != null && G.cash >= nextCost;
+  const canUp = nextCost != null && G.cash >= nextCost && lines.length > 0;
   const chips = lines.length
     ? lines.map(l => `<button type="button" class="line-chip" data-jump-line="${l.id}"><i style="background:${l.color}"></i>${l.no} 号线${l.active ? '' : ' · 停运'}</button>`).join('')
     : '<span style="font-size:11.5px;color:#8b9893;line-height:1.6">暂无线路经过，先为这里修一条线吧。</span>';
   const upBlock = level < 3
-    ? `<button type="button" class="btn-panel gold" data-action="upgrade-station" ${canUp ? '' : 'disabled'}>升级为${STATION_LEVELS[level]} · ${fmtMoney(nextCost)}<small>进站客流 +28% · 候车容量 +16 · 商业 +0.8 万/日</small></button>`
-    : '<div class="panel-note"><b>已达最高等级「城市客厅」</b>：进站客流 +56%、候车容量 +32、站内商业 +1.6 万/日。</div>';
+    ? `<button type="button" class="btn-panel gold" data-action="upgrade-station" ${canUp ? '' : 'disabled'}>升级为${STATION_LEVELS[level]} · ${fmtMoney(nextCost)}<small>${lines.length ? '进站客流 +28% · 候车容量 +22 · 商业 +0.8 万/日' : '先让线路经过本站，再升级'}</small></button>`
+    : '<div class="panel-note"><b>已达最高等级「城市客厅」</b>：进站客流 +56%、候车容量 +44、站内商业 +1.6 万/日。</div>';
   return `<div class="panel-accent" style="background:${accent}"></div>
     <div class="panel-head">
       <div><span class="eyebrow">STATION · ${st.district}</span><h3>${st.name}</h3></div>
@@ -332,7 +332,8 @@ function renderDetail(force) {
     html = stationPanelHTML(st);
     const ss = G.stationState[st.id];
     const cost = ss.level < 3 ? UPGRADE_COSTS[ss.level - 1] : null;
-    const canUp = cost != null && G.cash >= cost;
+    const hasLine = G.lines.some(l => l.stationIds.includes(st.id));
+    const canUp = cost != null && G.cash >= cost && hasLine;
     const lsig = G.lines.filter(l => l.stationIds.includes(st.id)).map(l => l.id + (l.active ? 'a' : 'p')).join(',');
     sig = ['st', st.id, ss.level, lsig, canUp ? 1 : 0, currentTutStep()].join('|');
   } else {
@@ -505,7 +506,7 @@ function renderCityCards() {
         <div class="city-actions">
           <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : '开始规划'}</button>
           ${has ? `<button type="button" class="btn-text" data-reset="${id}">重新开始</button>` : ''}
-          <span class="save-note">${has ? `已开 <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : '全新开局'}</span>
+          <span class="save-note">${has ? (avg > 0 ? `已开 <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `已开 <b>${lc}</b> 条线 · 运营中`) : '全新开局'}</span>
         </div>
       </div>
     </article>`;
@@ -531,6 +532,7 @@ function startCity(cityId) {
   $('#help-modal').classList.add('hidden');
   $('#victory-modal').classList.add('hidden');
   clearConfetti();
+  const tbox = $('#toasts'); if (tbox) tbox.innerHTML = '';
   const info = loadGame(cityId);
   fitCamera(true);
   if (info.hadSave) {
@@ -684,6 +686,8 @@ function bindEvents() {
   });
   $('#city-switch').addEventListener('click', () => { if (G) openCityModal(); });
   $('#btn-help').addEventListener('click', openHelp);
+  const onboardHelp = $('#onboard-help');
+  if (onboardHelp) onboardHelp.addEventListener('click', openHelp);
   $('#btn-help-side').addEventListener('click', openHelp);
   $('#help-close').addEventListener('click', closeHelp);
   $('#help-ok').addEventListener('click', closeHelp);

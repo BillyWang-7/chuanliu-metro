@@ -98,7 +98,7 @@ function paintChengdu(ctx) {
   ctx.beginPath(); ctx.ellipse(1020, 910, 65, 39, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
   // 兴隆湖小船
-  drawTinyBoat(ctx, 1004, 907, 0.8, '#f7f1e3'); drawTinyBoat(ctx, 1036, 918, 0.65, '#e8a45a');
+  drawTinyBoat(1004, 907, 0.8, '#f7f1e3'); drawTinyBoat(1036, 918, 0.65, '#e8a45a');
 
   /* ------------------------- 府河 · 南河 · 锦江 ------------------------- */
   const fuHe = [[752, 64], [776, 165], [810, 265], [852, 350], [880, 425], [872, 495], [842, 552], [808, 598]];
