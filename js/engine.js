@@ -1,0 +1,1595 @@
+/* ============================================================
+   川流地铁 · 经营模拟与地图渲染引擎
+   ============================================================ */
+'use strict';
+
+const KM_PER_PX = 1 / 26;
+const COST_PER_KM = 75;      // 万元 / km（基准平原造价）
+const STATION_FEE = 18;      // 万元 / 站（接入费）
+const TRAIN_COST = 120;      // 万元 / 列
+const MAX_TRAINS = 8;
+const MAX_LINES = 10;
+const TRAIN_CAP = 150;       // 模拟口径：每列车定员
+const HOUR_SECONDS = 1.0;    // 1× 速度下，1 游戏小时 = 1 秒
+const UPGRADE_COSTS = [90, 160];
+const STATION_LEVELS = ['标准站', '悦行站', '城市客厅'];
+const RIDERS_PER_TRIP = 100; // 每位模拟乘客代表 100 人次客流
+const SAVE_ARCHIVE = 'chuanliu_metro_v2';
+const SAVE_PREFIX = SAVE_ARCHIVE + '_';
+const TUT_GLOBAL_KEY = SAVE_ARCHIVE + '_tutorial_seen';
+
+const TUT_STEPS = [
+  '点击左侧「新建线路」，开始规划第一条地铁',
+  '依次点击至少 2 座车站，再按 Enter 或「通车」',
+  '点开线路详情，增购 1 列列车以应对高峰',
+  '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
+];
+
+let G = null;
+
+/* ============================ 小工具 ============================ */
+function fmtMoney(v) {
+  v = Math.round(v || 0);
+  const sign = v < 0 ? '−' : '';
+  const a = Math.abs(v);
+  if (a >= 10000) return sign + '¥' + (a / 10000).toFixed(2) + ' 亿';
+  return sign + '¥' + a.toLocaleString('zh-CN') + ' 万';
+}
+function fmtWan(v, digits) {
+  v = Math.max(0, v || 0);
+  if (v >= 10000) return (v / 10000).toFixed(digits == null ? 1 : digits) + ' 万';
+  return Math.round(v).toLocaleString('zh-CN');
+}
+function fmtSignedWan(v) {
+  const s = v >= 0 ? '+' : '−';
+  return s + fmtMoney(Math.abs(v));
+}
+function hexToRgba(hex, a) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return `rgba(${r},${g},${b},${a})`;
+}
+function emptyToday() {
+  return { boarded: 0, delivered: 0, leftBehind: 0, longWait: 0, waitTotal: 0, overflowHours: 0, revenue: 0, transfers: 0 };
+}
+const bell = (x, c, w) => Math.exp(-0.5 * Math.pow((x - c) / w, 2));
+
+/* ============================ 地形与区段造价 ============================ */
+const TERRAIN_CACHE = {};
+function terrainFor(cityId) {
+  if (TERRAIN_CACHE[cityId]) return TERRAIN_CACHE[cityId];
+  let t;
+  if (cityId === 'chengdu') {
+    t = {
+      rivers: [
+        [[752, 64], [776, 165], [810, 265], [852, 350], [880, 425], [872, 495], [842, 552], [808, 598]],
+        [[350, 505], [430, 478], [510, 512], [585, 560], [660, 590], [735, 604], [808, 598]],
+        [[808, 598], [776, 650], [762, 720], [756, 790], [738, 860], [716, 935], [694, 1015]]
+      ],
+      lakes: [
+        { cx: 1020, cy: 910, rx: 54, ry: 30 },
+        { cx: 556, cy: 806, rx: 26, ry: 17 },
+        { cx: 682, cy: 445, rx: 11, ry: 8 }
+      ],
+      mountains: false
+    };
+  } else {
+    t = {
+      rivers: [
+        [[760, 140], [735, 235], [752, 320], [790, 380], [840, 420], [872, 462], [900, 505], [930, 548], [958, 610], [995, 668], [1065, 718], [1130, 745], [1180, 775], [1215, 812], [1248, 846]]
+      ],
+      lakes: [
+        { cx: 1365, cy: 865, rx: 200, ry: 105 },
+        { cx: 505, cy: 842, rx: 29, ry: 17 },
+        { cx: 1247, cy: 709, rx: 15, ry: 9 }
+      ],
+      mountains: true
+    };
+  }
+  TERRAIN_CACHE[cityId] = t;
+  return t;
+}
+const SEG_CACHE = { chengdu: new Map(), yunqi: new Map() };
+function segmentInfo(aId, bId, cityId) {
+  cityId = cityId || (G && G.cityId) || 'chengdu';
+  const city = CITY_DEFS[cityId];
+  const cache = SEG_CACHE[cityId];
+  const key = aId + '>' + bId;
+  if (cache.has(key)) return cache.get(key);
+  const A = city.stationMap[aId], B = city.stationMap[bId];
+  const lenPx = Math.hypot(A.x - B.x, A.y - B.y);
+  const km = lenPx * KM_PER_PX;
+  const ter = terrainFor(cityId);
+  let river = false, lake = false, mountain = false;
+  const N = 26;
+  for (let i = 1; i < N; i++) {
+    const t = i / N;
+    const x = A.x + (B.x - A.x) * t, y = A.y + (B.y - A.y) * t;
+    if (!river) {
+      for (const r of ter.rivers) { if (distToPolyline(x, y, r) < 21) { river = true; break; } }
+    }
+    if (!lake) {
+      for (const l of ter.lakes) {
+        const dx = (x - l.cx) / (l.rx * 0.86 + 2), dy = (y - l.cy) / (l.ry * 0.86 + 2);
+        if (dx * dx + dy * dy < 1) { lake = true; break; }
+      }
+    }
+    if (!mountain && ter.mountains) {
+      if ((x < 585 && y < 410 - 0.22 * x) || (x > 1235 && y < 385 - 0.28 * (x - 1235))) mountain = true;
+    }
+  }
+  let mult = 1;
+  const tags = [];
+  if (river) { mult = 1.55; tags.push('跨江'); }
+  if (lake) { mult = Math.max(mult, 1.70); tags.push('穿湖'); }
+  if (mountain) { mult += 0.55; tags.push('穿山'); }
+  const cost = STATION_FEE + Math.round(km * COST_PER_KM * mult);
+  const info = { a: aId, b: bId, km, mult, tags, river, lake, mountain, cost };
+  cache.set(key, info);
+  cache.set(bId + '>' + aId, info);
+  return info;
+}
+function lineCostFor(ids, cityId) {
+  const n = ids.length;
+  if (!n) return { total: 0, km: 0, segs: [], trainCost: 0 };
+  let total = STATION_FEE + TRAIN_COST, km = 0;
+  const segs = [];
+  for (let i = 0; i < n - 1; i++) {
+    const info = segmentInfo(ids[i], ids[i + 1], cityId);
+    segs.push(info);
+    total += info.cost;
+    km += info.km;
+  }
+  return { total, km, segs, trainCost: TRAIN_COST };
+}
+function lineLengthKm(line) {
+  let km = 0;
+  for (let i = 0; i < line.stationIds.length - 1; i++) km += segmentInfo(line.stationIds[i], line.stationIds[i + 1], G.cityId).km;
+  return km;
+}
+function recommendedTrains(line) {
+  const n = line.stationIds.length;
+  if (n < 2) return 1;
+  let rt = 0;
+  for (let i = 0; i < n - 1; i++) rt += 2 * (0.6 + 0.036 * segmentInfo(line.stationIds[i], line.stationIds[i + 1], G.cityId).km);
+  rt += n * 2 * 0.5;
+  return clamp(Math.ceil(rt / 4.5), 2, MAX_TRAINS);
+}
+
+/* ============================ 客流模型 ============================ */
+function isWeekend(day) {
+  const w = day % 7;
+  return w === 6 || w === 0;
+}
+function serviceEnvelope(h) {
+  if (h < 5.2) return 0.03;
+  if (h < 7) return lerp(0.3, 0.95, (h - 5.2) / 1.8);
+  if (h < 22) return 1;
+  return Math.max(0.18, 1 - ((h - 22) / 2) * 0.82);
+}
+function demandFactors(type, h, weekend) {
+  const am = bell(h, 8.2, 1.05), pm = bell(h, 18.1, 1.35), mid = bell(h, 12.8, 2.9), eve = bell(h, 20.4, 1.9);
+  let o, d;
+  switch (type) {
+    case 'hub':
+      o = 0.55 + 0.75 * am + 0.8 * pm + 0.25 * mid; d = 0.6 + 0.75 * am + 0.85 * pm + 0.3 * mid; break;
+    case 'office':
+      o = 0.28 + 0.3 * am + 1.45 * pm + 0.35 * mid + 0.25 * eve; d = 0.32 + 1.65 * am + 0.45 * pm + 0.9 * mid + 0.15 * eve; break;
+    case 'residential':
+      o = 0.28 + 1.65 * am + 0.3 * pm + 0.5 * mid + 0.35 * eve; d = 0.32 + 0.3 * am + 1.65 * pm + 0.55 * mid + 0.5 * eve; break;
+    case 'commercial':
+      o = 0.3 + 0.55 * am + 0.85 * pm + 0.8 * mid + 0.7 * eve; d = 0.34 + 0.65 * am + 0.95 * pm + 1.0 * mid + 0.8 * eve; break;
+    case 'tourism':
+      o = 0.24 + 0.25 * am + 0.4 * pm + 1.0 * mid + 0.85 * eve; d = 0.3 + 0.25 * am + 0.5 * pm + 1.5 * mid + 1.0 * eve; break;
+    case 'leisure':
+      o = 0.24 + 0.3 * am + 0.45 * pm + 1.0 * mid + 0.8 * eve; d = 0.3 + 0.32 * am + 0.6 * pm + 1.45 * mid + 0.9 * eve; break;
+    case 'university':
+      o = 0.3 + 0.95 * am + 0.65 * pm + 0.8 * mid + 0.55 * eve; d = 0.34 + 1.05 * am + 0.7 * pm + 0.95 * mid + 0.45 * eve; break;
+    case 'airport':
+      o = 0.55 + 0.65 * am + 0.85 * pm + 0.6 * mid + 0.45 * eve; d = 0.6 + 0.8 * am + 0.95 * pm + 0.6 * mid + 0.5 * eve; break;
+    case 'suburb':
+    default:
+      o = 0.22 + 1.8 * am + 0.3 * pm + 0.42 * mid + 0.28 * eve; d = 0.28 + 0.25 * am + 1.8 * pm + 0.4 * mid + 0.35 * eve; break;
+  }
+  if (weekend) {
+    if (type === 'office') { o *= 0.6; d *= 0.62; }
+    else if (type === 'residential') { o *= 0.86; d *= 0.92; }
+    else if (type === 'commercial') { o *= 1.22; d *= 1.22; }
+    else if (type === 'tourism' || type === 'leisure') { o *= 1.32; d *= 1.32; }
+    else if (type === 'university') { o *= 0.82; d *= 0.82; }
+    else if (type === 'suburb') { o *= 0.84; d *= 0.9; }
+    else if (type === 'hub') { o *= 1.05; d *= 1.05; }
+  }
+  return { o: Math.max(0.05, o), d: Math.max(0.05, d) };
+}
+function waitCap(level) { return 28 + 16 * (level - 1); }
+
+/* ============================ 游戏状态 ============================ */
+function hasSeenTutorial() {
+  try { return localStorage.getItem(TUT_GLOBAL_KEY) === '1'; } catch (e) { return false; }
+}
+function markTutorialSeen() {
+  try { localStorage.setItem(TUT_GLOBAL_KEY, '1'); } catch (e) { /* ignore */ }
+}
+function freshGame(cityId) {
+  const city = CITY_DEFS[cityId];
+  const seen = hasSeenTutorial();
+  const g = {
+    cityId, city,
+    cash: city.startCash,
+    day: city.startDay || 1,
+    hour: city.startHour || 6,
+    clock: 0,
+    paused: false,
+    speed: 1,
+    lines: [],
+    nextLineNo: 1,
+    nextTrainId: 1,
+    nextRiderId: 1,
+    stationState: {},
+    spawnAcc: {},
+    routes: {},
+    adj: {},
+    servedSet: new Set(),
+    satisfaction: 68,
+    today: emptyToday(),
+    history: [],
+    avgRiders: 0,
+    totalDelivered: 0,
+    claimed: [],
+    completed: false,
+    tutorialDone: seen,
+    tutSteps: seen ? [true, true, true, true] : [false, false, false, false],
+    tutorialSped: false,
+    hotCorridors: [],
+    hotMax: 1,
+    hotTimer: 0,
+    highlightPair: null,
+    highlightUntil: 0,
+    draft: null,
+    selectedStation: null,
+    selectedLine: null,
+    confirmDemolishLine: null,
+    confirmUntil: 0,
+    lastReport: null,
+    bestDayRiders: 0,
+    pendingVictory: false
+  };
+  city.stations.forEach(s => {
+    g.stationState[s.id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
+    g.spawnAcc[s.id] = 0;
+  });
+  return g;
+}
+function lineById(id) { return G ? G.lines.find(l => l.id === id) : null; }
+function servedList() {
+  if (!G) return [];
+  return G.city.stations.filter(s => G.servedSet.has(s.id));
+}
+function stationLines(id) {
+  return G.lines.filter(l => l.stationIds.includes(id));
+}
+
+/* ------------------------- 存档 ------------------------- */
+function serializeGame() {
+  if (!G) return null;
+  return {
+    v: 2,
+    cityId: G.cityId,
+    cash: Math.round(G.cash * 10) / 10,
+    day: G.day,
+    hour: G.hour,
+    clock: G.clock,
+    nextLineNo: G.nextLineNo,
+    satisfaction: Math.round(G.satisfaction * 10) / 10,
+    totalDelivered: G.totalDelivered,
+    avgRiders: G.avgRiders,
+    bestDayRiders: G.bestDayRiders,
+    history: G.history.slice(-12),
+    claimed: [...G.claimed],
+    completed: G.completed,
+    tutorialDone: G.tutorialDone,
+    tutSteps: [...G.tutSteps],
+    tutorialSped: G.tutorialSped,
+    stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
+    lines: G.lines.map(l => ({
+      no: l.no, stationIds: [...l.stationIds], active: !!l.active, costPaid: l.costPaid || 0,
+      extraSpent: l.extraSpent || 0, extraTrains: Math.max(0, l.trains.length - 1), openedDay: l.openedDay || 1
+    }))
+  };
+}
+function saveGame() {
+  if (!G) return;
+  try { localStorage.setItem(SAVE_PREFIX + G.cityId, JSON.stringify(serializeGame())); } catch (e) { /* 本机存储不可用则跳过 */ }
+}
+function loadSave(cityId) {
+  try {
+    const raw = localStorage.getItem(SAVE_PREFIX + cityId);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d && d.v === 2 && d.cityId === cityId ? d : null;
+  } catch (e) { return null; }
+}
+function deleteSave(cityId) {
+  try { localStorage.removeItem(SAVE_PREFIX + cityId); } catch (e) { /* ignore */ }
+}
+function applySavedGame(saved) {
+  G.cash = saved.cash != null ? saved.cash : G.cash;
+  G.day = saved.day || 1;
+  G.hour = clamp(saved.hour != null ? saved.hour : 6, 0, 23.999);
+  G.clock = saved.clock || 0;
+  G.nextLineNo = saved.nextLineNo || 1;
+  G.satisfaction = saved.satisfaction != null ? saved.satisfaction : 68;
+  G.totalDelivered = saved.totalDelivered || 0;
+  G.avgRiders = saved.avgRiders || 0;
+  G.bestDayRiders = saved.bestDayRiders || 0;
+  G.history = Array.isArray(saved.history) ? saved.history : [];
+  G.claimed = Array.isArray(saved.claimed) ? [...saved.claimed] : [];
+  G.completed = !!saved.completed;
+  G.tutorialDone = !!saved.tutorialDone;
+  G.tutSteps = Array.isArray(saved.tutSteps) && saved.tutSteps.length === 4 ? [...saved.tutSteps] : (G.tutorialDone ? [true, true, true, true] : [false, false, false, false]);
+  G.tutorialSped = !!saved.tutorialSped;
+  G.lastReport = G.history.length ? G.history[G.history.length - 1] : null;
+  if (saved.stationLevels) {
+    G.city.stations.forEach(s => {
+      const lv = saved.stationLevels[s.id];
+      if (lv >= 1 && lv <= 3) G.stationState[s.id].level = lv;
+    });
+  }
+  if (Array.isArray(saved.lines)) {
+    saved.lines.forEach(sl => {
+      if (!Array.isArray(sl.stationIds) || sl.stationIds.length < 2) return;
+      if (sl.stationIds.some(id => !G.city.stationMap[id])) return;
+      const no = sl.no || G.nextLineNo;
+      const line = {
+        id: 'L' + no, no, color: LINE_COLORS[(no - 1) % LINE_COLORS.length],
+        stationIds: [...sl.stationIds], trains: [], active: sl.active !== false,
+        costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId).total,
+        extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: 0
+      };
+      G.lines.push(line);
+      G.nextLineNo = Math.max(G.nextLineNo, no + 1);
+      const count = clamp(1 + (sl.extraTrains || 0), 1, MAX_TRAINS);
+      for (let k = 0; k < count; k++) addTrainToLine(line, k === 0 ? 0 : extraTrainStart(line), true);
+    });
+  }
+  G.lines.sort((a, b) => a.no - b.no);
+  let maxTrain = 1;
+  G.lines.forEach(l => l.trains.forEach(t => { maxTrain = Math.max(maxTrain, t.id + 1); }));
+  G.nextTrainId = maxTrain;
+}
+
+/* ------------------------- 网络与路由 ------------------------- */
+function rebuildRoutes(quiet) {
+  if (!G) return;
+  const city = G.city;
+  const adj = {};
+  city.stations.forEach(s => { adj[s.id] = []; });
+  const servedSet = new Set();
+  for (const line of G.lines) {
+    if (!line.active) continue;
+    const seq = line.stationIds;
+    for (let i = 0; i < seq.length - 1; i++) {
+      const a = seq[i], b = seq[i + 1];
+      const km = segmentInfo(a, b, G.cityId).km;
+      adj[a].push({ to: b, lineId: line.id, km });
+      adj[b].push({ to: a, lineId: line.id, km });
+      servedSet.add(a); servedSet.add(b);
+    }
+  }
+  G.adj = adj;
+  G.servedSet = servedSet;
+
+  const routes = {};
+  for (const origin of Object.keys(adj)) {
+    if (!adj[origin].length) continue;
+    const dist = new Map(), prev = new Map(), pq = [];
+    const startKey = origin + '|';
+    dist.set(startKey, 0);
+    pq.push({ key: startKey, d: 0, station: origin, line: '' });
+    while (pq.length) {
+      let bi = 0;
+      for (let i = 1; i < pq.length; i++) if (pq[i].d < pq[bi].d) bi = i;
+      const cur = pq.splice(bi, 1)[0];
+      if (cur.d > (dist.get(cur.key) != null ? dist.get(cur.key) : Infinity) + 1e-9) continue;
+      for (const e of adj[cur.station]) {
+        if (e.to === origin) continue;
+        const same = cur.line === e.lineId;
+        const nd = cur.d + 0.9 + 0.018 * e.km + (cur.line && !same ? 1.0 : 0);
+        const nk = e.to + '|' + e.lineId;
+        const old = dist.get(nk) != null ? dist.get(nk) : Infinity;
+        if (nd < old - 1e-9) {
+          dist.set(nk, nd);
+          prev.set(nk, { key: cur.key, station: e.to, line: e.lineId });
+          pq.push({ key: nk, d: nd, station: e.to, line: e.lineId });
+        }
+      }
+    }
+    const best = {};
+    for (const [key, d] of dist) {
+      const sid = key.slice(0, key.indexOf('|'));
+      if (sid === origin || sid === '') continue;
+      if (!best[sid] || d < best[sid].d) best[sid] = { key, d };
+    }
+    routes[origin] = {};
+    for (const dest of Object.keys(best)) {
+      let k = best[dest].key;
+      const st = [], ln = [];
+      while (k && prev.has(k)) {
+        const p = prev.get(k);
+        st.push(p.station); ln.push(p.line);
+        k = p.key;
+      }
+      st.push(origin); st.reverse(); ln.reverse();
+      let dk = 0;
+      for (let i = 0; i < st.length - 1; i++) dk += segmentInfo(st[i], st[i + 1], G.cityId).km;
+      routes[origin][dest] = { stations: st, lines: ln, distKm: dk, cost: best[dest].d };
+    }
+  }
+  G.routes = routes;
+
+  // 线网变化后让所有乘客重新规划路径
+  city.stations.forEach(s => { G.stationState[s.id].waiting.length = 0; });
+  G.lines.forEach(l => l.trains.forEach(t => { t.riders.length = 0; }));
+  G.hotTimer = 0;
+  rebuildHotCorridors();
+}
+
+function rebuildHotCorridors() {
+  if (!G) return;
+  const city = G.city, weekend = isWeekend(G.day);
+  const list = [];
+  const info = city.stations.map(s => {
+    const f = demandFactors(s.type, G.hour, weekend);
+    return { o: f.o, d: f.d, lvl: G.stationState[s.id].level };
+  });
+  const sameLinePairs = new Set();
+  G.lines.forEach(l => {
+    if (!l.active) return;
+    const seq = l.stationIds;
+    for (let i = 0; i < seq.length; i++) for (let j = i + 1; j < seq.length; j++) {
+      sameLinePairs.add(seq[i] + '>' + seq[j]);
+      sameLinePairs.add(seq[j] + '>' + seq[i]);
+    }
+  });
+  for (let i = 0; i < city.stations.length; i++) {
+    for (let j = i + 1; j < city.stations.length; j++) {
+      const a = city.stations[i], b = city.stations[j];
+      if (sameLinePairs.has(a.id + '>' + b.id)) continue;
+      const dkm = Math.hypot(a.x - b.x, a.y - b.y) * KM_PER_PX;
+      if (dkm < 2.2) continue;
+      const fa = info[i], fb = info[j];
+      let score = ((fa.o * fb.d) * (a.demand * (1 + 0.25 * (fa.lvl - 1))) + (fb.o * fa.d) * (b.demand * (1 + 0.25 * (fb.lvl - 1)))) / (1 + dkm / 15);
+      if (a.type === 'hub' || b.type === 'hub') score *= 1.07;
+      const reachable = !!(G.routes[a.id] && G.routes[a.id][b.id]);
+      list.push({ a: a.id, b: b.id, score, tag: reachable ? 'transfer' : 'unserved' });
+    }
+  }
+  list.sort((p, q) => q.score - p.score);
+  G.hotCorridors = list.slice(0, 3);
+  G.hotMax = G.hotCorridors.length ? G.hotCorridors[0].score : 1;
+}
+
+/* ------------------------- 乘客与列车 ------------------------- */
+function spawnPassenger(origin, ss, weekend, env) {
+  const routes = G.routes[origin.id];
+  if (!routes) return;
+  const destIds = Object.keys(routes);
+  if (!destIds.length) return;
+  const city = G.city;
+  let total = 0;
+  const cand = [];
+  for (const did of destIds) {
+    const d = city.stationMap[did];
+    const f = demandFactors(d.type, G.hour, weekend);
+    const dss = G.stationState[did];
+    const km = routes[did].distKm;
+    let w = Math.pow(d.demand, 0.9) * f.d * (1 + 0.15 * (dss.level - 1)) * Math.exp(-km / 26);
+    if (km < 2) w *= 0.5;
+    total += w;
+    cand.push([did, w]);
+  }
+  if (total <= 0) return;
+  let r = Math.random() * total, chosen = cand[cand.length - 1][0];
+  for (const c of cand) { r -= c[1]; if (r <= 0) { chosen = c[0]; break; } }
+  const route = routes[chosen];
+  const fare = Math.round(180 + 12 * route.distKm);
+  const rider = { id: G.nextRiderId++, dest: chosen, route, leg: 0, waitStart: G.clock, fare };
+  ss.waiting.push(rider);
+  ss.todayIn++;
+}
+
+function extraTrainStart(line) {
+  const n = line.stationIds.length, k = line.trains.length;
+  if (n <= 2) return k % 2 ? n - 1 : 0;
+  if (k === 1) return n - 1;
+  return 1 + ((k * 2) % (n - 2));
+}
+function addTrainToLine(line, startIdx, silent) {
+  const n = line.stationIds.length;
+  const idx = clamp(startIdx || 0, 0, n - 1);
+  let dir = 1;
+  if (idx === n - 1) dir = -1;
+  else if (idx > 0) dir = idx < n / 2 ? 1 : -1;
+  const tr = {
+    id: G.nextTrainId++, lineId: line.id, atIdx: idx, toIdx: idx, dir,
+    state: 'dwell', dwell: 0.58, progress: 0, riders: [], capacity: TRAIN_CAP
+  };
+  line.trains.push(tr);
+  boardTrain(tr, line, idx, false);
+  return tr;
+}
+function boardTrain(train, line, idx, count) {
+  const seq = line.stationIds, n = seq.length;
+  const nextIdx = idx + train.dir;
+  if (nextIdx < 0 || nextIdx >= n) return;
+  const sid = seq[idx], nextSid = seq[nextIdx];
+  const ss = G.stationState[sid];
+  if (!ss || !ss.waiting.length) return;
+  const waiting = ss.waiting;
+  let i = 0;
+  while (i < waiting.length && train.riders.length < train.capacity) {
+    const r = waiting[i];
+    if (r.route.lines[r.leg] === line.id && r.route.stations[r.leg + 1] === nextSid) {
+      waiting.splice(i, 1);
+      train.riders.push(r);
+      if (count) {
+        G.today.boarded++;
+        const w = G.clock - r.waitStart;
+        G.today.waitTotal += w;
+        if (w > 3.2) G.today.longWait++;
+      }
+    } else i++;
+  }
+  if (count && train.riders.length >= train.capacity) {
+    let left = 0;
+    for (let j = 0; j < waiting.length; j++) {
+      const r = waiting[j];
+      if (r.route.lines[r.leg] === line.id && r.route.stations[r.leg + 1] === nextSid) left++;
+    }
+    G.today.leftBehind += left;
+  }
+}
+function deliverRider(r, line, ss) {
+  const rev = r.fare / 10000;
+  G.cash += rev;
+  G.today.revenue += rev;
+  G.today.delivered++;
+  G.totalDelivered++;
+  if (line) line.todayRiders = (line.todayRiders || 0) + 1;
+  if (ss) ss.todayOut++;
+}
+function handleArrival(train, line, idx) {
+  const seq = line.stationIds;
+  const sid = seq[idx];
+  if (idx === 0) train.dir = 1; else if (idx === seq.length - 1) train.dir = -1;
+  const ss = G.stationState[sid];
+  if (train.riders.length) {
+    const remain = [];
+    for (const r of train.riders) {
+      if (r.route.stations[r.leg + 1] === sid) {
+        if (r.dest === sid) deliverRider(r, line, ss);
+        else {
+          r.leg++;
+          r.waitStart = G.clock;
+          ss.waiting.push(r);
+          G.today.transfers++;
+        }
+      } else remain.push(r);
+    }
+    train.riders = remain;
+  }
+  boardTrain(train, line, idx, true);
+}
+function updateTrain(tr, line, dt) {
+  const seq = line.stationIds, n = seq.length;
+  if (n < 2) return;
+  if (tr.state === 'dwell') {
+    tr.dwell -= dt;
+    if (tr.dwell <= 0) {
+      if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1;
+      tr.toIdx = tr.atIdx + tr.dir;
+      tr.progress = 0;
+      tr.state = 'moving';
+    }
+  } else {
+    const info = segmentInfo(seq[tr.atIdx], seq[tr.toIdx], G.cityId);
+    const travel = 0.6 + info.km * 0.036;
+    tr.progress += dt / travel;
+    if (tr.progress >= 1) {
+      tr.atIdx = tr.toIdx;
+      tr.progress = 0;
+      tr.state = 'dwell';
+      tr.dwell = 0.5;
+      if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1;
+      handleArrival(tr, line, tr.atIdx);
+    }
+  }
+}
+
+/* ------------------------- 满意度与目标 ------------------------- */
+function computeSatisfactionTarget() {
+  const city = G.city;
+  const served = servedList();
+  const coverage = served.length / city.stations.length;
+  let comfort = 0;
+  served.forEach(s => { comfort += (G.stationState[s.id].level - 1) / 2; });
+  comfort = served.length ? comfort / served.length : 0;
+  const denom = Math.max(70, G.today.boarded);
+  const pressure = (G.today.leftBehind + G.today.overflowHours * 0.35 + G.today.longWait * 0.5) / denom;
+  const crowd = clamp(1 - pressure * 1.35, 0.05, 1);
+  const activeLines = G.lines.filter(l => l.active).length;
+  let target = 30 + 32 * coverage + 32 * crowd + 6 * comfort + 8 * Math.min(1, activeLines / 4);
+  // 正在站台上积压超员的即时惩罚
+  let totalWait = 0, over = 0;
+  served.forEach(s => {
+    const ss = G.stationState[s.id];
+    totalWait += ss.waiting.length;
+    over += Math.max(0, ss.waiting.length - waitCap(ss.level));
+  });
+  if (totalWait > 0 && over > 0) target -= Math.min(9, (over / totalWait) * 10 + (over > 12 ? 2 : 0));
+  return clamp(target, 10, 99);
+}
+function getGoalProgress() {
+  if (!G) return [];
+  const servedCount = G.servedSet.size;
+  const sat = Math.round(G.satisfaction);
+  return G.city.goals.map(g => {
+    let cur;
+    switch (g.type) {
+      case 'lines': cur = G.lines.length; break;
+      case 'coverage': cur = servedCount; break;
+      case 'riders': cur = G.avgRiders; break;
+      case 'satisfaction': cur = sat; break;
+      default: cur = 0;
+    }
+    return { id: g.id, type: g.type, label: g.label, target: g.target, unit: g.unit, cur, pct: clamp(cur / g.target, 0, 1), done: cur >= g.target };
+  });
+}
+function nextMilestone() {
+  return G.city.milestones.find(m => !G.claimed.includes(m.id)) || null;
+}
+function checkMilestones() {
+  const city = G.city;
+  for (const m of city.milestones) {
+    if (G.claimed.includes(m.id)) continue;
+    if (G.avgRiders >= m.riders) {
+      G.claimed.push(m.id);
+      G.cash += m.cash;
+      toast('里程碑 · ' + m.title, m.note + ' 奖励 ' + fmtMoney(m.cash) + ' 已到账。', 'gold', 5600);
+    }
+  }
+}
+function checkGoals() {
+  if (G.completed) return;
+  const gs = getGoalProgress();
+  if (gs.every(g => g.done)) {
+    G.completed = true;
+    G.cash += G.city.completionBonus || 0;
+    G.pendingVictory = true;
+  }
+}
+
+/* ------------------------- 每日结算与时间推进 ------------------------- */
+function finishDay() {
+  const city = G.city;
+  const served = servedList();
+  let commercial = 0;
+  served.forEach(s => { commercial += (G.stationState[s.id].level - 1) * 0.8; });
+  const fares = G.today.revenue;
+  const revenue = fares + commercial;
+  const trainCount = G.lines.reduce((a, l) => a + l.trains.length, 0);
+  const pausedCount = G.lines.filter(l => !l.active).length;
+  const expense = served.length * 0.9 + trainCount * 1.2 + pausedCount * 0.2;
+  const net = revenue - expense;
+  G.cash = Math.max(0, G.cash + commercial - expense);
+  const riders = G.today.delivered * RIDERS_PER_TRIP;
+  const sat = Math.round(G.satisfaction);
+  const rep = {
+    day: G.day, riders, revenue, commercial, fares, expense, net, satisfaction: sat, cash: G.cash,
+    boarded: G.today.boarded, lines: G.lines.length, served: served.length, lineCount: G.lines.length
+  };
+  G.history.push(rep);
+  if (G.history.length > 40) G.history.shift();
+  const recent = G.history.slice(-3);
+  G.avgRiders = Math.round(recent.reduce((a, d) => a + d.riders, 0) / recent.length);
+  G.bestDayRiders = Math.max(G.bestDayRiders || 0, riders);
+  G.lastReport = rep;
+
+  toast(`第 ${rep.day} 天 · 运营日报`,
+    `客流 ${fmtWan(riders)} 人次 · 票务 ${fmtMoney(fares)}${commercial > 0.005 ? ' · 商业 ' + fmtMoney(commercial) : ''} · 成本 ${fmtMoney(expense)} · 净额 ${fmtSignedWan(net)}`,
+    net >= 0 ? 'success' : 'warn', 5600);
+  checkMilestones();
+  checkGoals();
+
+  // 进入新的一天
+  G.day += 1;
+  G.today = emptyToday();
+  city.stations.forEach(s => {
+    const ss = G.stationState[s.id];
+    ss.todayIn = 0; ss.todayOut = 0;
+    G.spawnAcc[s.id] = 0;
+  });
+  G.lines.forEach(l => { l.todayRiders = 0; });
+  rebuildHotCorridors();
+  saveGame();
+}
+
+function simulate(dt) {
+  if (!G) return;
+  const dh = dt / HOUR_SECONDS;
+  G.hour += dh;
+  G.clock += dh;
+  const weekend = isWeekend(G.day);
+  const env = serviceEnvelope(G.hour);
+  // 1. 各站生成出行需求
+  if (env > 0.02) {
+    for (const st of G.city.stations) {
+      const adj = G.adj[st.id];
+      if (!adj || !adj.length) { G.spawnAcc[st.id] = 0; continue; }
+      const ss = G.stationState[st.id];
+      const f = demandFactors(st.type, G.hour, weekend);
+      const rate = st.demand * f.o * (1 + 0.28 * (ss.level - 1)) * env;
+      G.spawnAcc[st.id] = (G.spawnAcc[st.id] || 0) + rate * dh;
+      let guard = 0;
+      while (G.spawnAcc[st.id] >= 1 && guard++ < 24) {
+        G.spawnAcc[st.id] -= 1;
+        if (ss.waiting.length < 360) spawnPassenger(st, ss, weekend, env);
+      }
+    }
+  }
+  // 2. 列车运行
+  for (const line of G.lines) {
+    if (!line.active) continue;
+    for (const tr of line.trains) updateTrain(tr, line, dh);
+  }
+  // 3. 站台积压统计与满意度
+  let over = 0;
+  for (const st of G.city.stations) {
+    const ss = G.stationState[st.id];
+    const cap = waitCap(ss.level);
+    if (ss.waiting.length > cap) over += ss.waiting.length - cap;
+  }
+  G.today.overflowHours += over * dh;
+  const target = computeSatisfactionTarget();
+  G.satisfaction += (target - G.satisfaction) * Math.min(1, dh * 0.42);
+  // 4. 热门走廊更新
+  G.hotTimer -= dh;
+  if (G.hotTimer <= 0) { G.hotTimer = 0.4; rebuildHotCorridors(); }
+  // 5. 跨日
+  if (G.hour >= 24) {
+    G.hour -= 24;
+    finishDay();
+  }
+}
+
+/* ============================ 玩家操作 ============================ */
+function checkTutorial() {
+  if (!G || G.tutorialDone) return;
+  const totalExtra = G.lines.reduce((a, l) => a + Math.max(0, l.trains.length - 1), 0);
+  const flags = [G.lines.length > 0 || !!G.draft, G.lines.length >= 1, totalExtra >= 1, G.tutorialSped];
+  let newlyDone = false;
+  for (let i = 0; i < 4; i++) {
+    if (flags[i] && !G.tutSteps[i]) { G.tutSteps[i] = true; newlyDone = true; }
+  }
+  if (G.tutSteps.every(Boolean)) {
+    G.tutorialDone = true;
+    markTutorialSeen();
+    if (newlyDone) toast('上手完成', '接下来，把整座城市连成一张网：留意「城市脉动」，在高峰前补足运力。', 'success', 4600);
+    saveGame();
+  }
+  if (typeof updateTutorialUI === 'function') updateTutorialUI();
+}
+function currentTutStep() {
+  if (!G || G.tutorialDone) return -1;
+  for (let i = 0; i < 4; i++) if (!G.tutSteps[i]) return i;
+  return -1;
+}
+function startDraft(startId) {
+  if (!G) return;
+  if (G.draft) {
+    if (startId) draftAddStation(startId);
+    return;
+  }
+  if (G.lines.length >= MAX_LINES) {
+    toast('线路已达上限', `最多可同时运营 ${MAX_LINES} 条线路，可以先拆除低效线路再规划新线。`, 'warn', 3600);
+    return;
+  }
+  G.draft = { ids: startId ? [startId] : [], hover: null };
+  G.selectedLine = null;
+  G.selectedStation = null;
+  G.confirmDemolishLine = null;
+  G.highlightPair = null;
+  checkTutorial();
+  if (typeof syncUI === 'function') syncUI(true);
+  if (!startId) toast('开始规划', '依次点击至少两座车站，按 Enter 或底部「通车」完成线路。', 'info', 3200);
+}
+function draftAddStation(id) {
+  if (!G || !G.draft) return;
+  if (!G.city.stationMap[id]) return;
+  const ids = G.draft.ids;
+  if (ids.length && ids[ids.length - 1] === id) return;
+  if (ids.includes(id)) {
+    toast('不能重复经过', `同一条线路不能两次经过「${G.city.stationMap[id].name}」，请换一座车站。`, 'warn', 2600);
+    return;
+  }
+  ids.push(id);
+  checkTutorial();
+  if (typeof updateDock === 'function') updateDock();
+  if (typeof renderSidebar === 'function') renderSidebar();
+}
+function draftUndo() {
+  if (!G || !G.draft) return;
+  if (G.draft.ids.length) G.draft.ids.pop();
+  G.draft.hover = null;
+  if (typeof updateDock === 'function') updateDock();
+  if (typeof renderSidebar === 'function') renderSidebar();
+}
+function cancelDraft() {
+  if (!G || !G.draft) return;
+  G.draft = null;
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function completeDraft() {
+  if (!G || !G.draft) return;
+  const ids = G.draft.ids;
+  if (ids.length < 2) {
+    toast('还差一座车站', '一条线路至少需要连接两座车站。', 'warn', 2600);
+    return;
+  }
+  const info = lineCostFor(ids, G.cityId);
+  if (info.total > G.cash + 1e-6) {
+    toast('资金不足', `本次线路需要 ${fmtMoney(info.total)}，还差 ${fmtMoney(info.total - G.cash)}。可以减少车站，或改走更平缓的路线。`, 'warn', 4600);
+    return;
+  }
+  G.cash -= info.total;
+  const no = G.nextLineNo++;
+  const line = {
+    id: 'L' + no, no, color: LINE_COLORS[(no - 1) % LINE_COLORS.length],
+    stationIds: [...ids], trains: [], active: true, costPaid: info.total, extraSpent: 0,
+    openedDay: G.day, todayRiders: 0
+  };
+  G.lines.push(line);
+  addTrainToLine(line, 0, true);
+  G.draft = null;
+  G.selectedLine = line.id;
+  G.selectedStation = null;
+  G.highlightPair = null;
+  rebuildRoutes(false);
+  saveGame();
+  toast(`${no} 号线通车`, `${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车已上线。点击线路可查看详情并增购列车。`, 'success', 4600);
+  checkTutorial();
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function panelSigForSelection() {
+  if (!G.selectedLine) return '';
+  const l = lineById(G.selectedLine);
+  if (!l) return '';
+  return l;
+}
+function buyTrain() {
+  if (!G) return;
+  const line = lineById(G.selectedLine);
+  if (!line) { toast('先选一条线路', '在左侧或地图上点击一条线路，再增购列车。', 'info', 2600); return; }
+  if (line.trains.length >= MAX_TRAINS) { toast('列车已配满', `${line.no} 号线最多配置 ${MAX_TRAINS} 列列车。`, 'warn', 2600); return; }
+  if (G.cash < TRAIN_COST) {
+    toast('资金不足', `增购列车需要 ${fmtMoney(TRAIN_COST)}，还差 ${fmtMoney(TRAIN_COST - G.cash)}。`, 'warn', 3000);
+    return;
+  }
+  G.cash -= TRAIN_COST;
+  line.extraSpent = (line.extraSpent || 0) + TRAIN_COST;
+  addTrainToLine(line, extraTrainStart(line), false);
+  saveGame();
+  checkTutorial();
+  toast('增购列车', `${line.no} 号线新增 1 列列车，现共 ${line.trains.length} 列。`, 'success', 2800);
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function toggleSelectedLine() {
+  if (!G) return;
+  const line = lineById(G.selectedLine);
+  if (!line) return;
+  line.active = !line.active;
+  rebuildRoutes(false);
+  saveGame();
+  checkTutorial();
+  toast(line.active ? '恢复运营' : '临时停运', line.active ? `${line.no} 号线已重新接入线网，乘客正在规划路径。` : `${line.no} 号线暂时停运，列车与线路保留，不参与客流路径。`, line.active ? 'info' : 'warn', 3200);
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function requestDemolish(lineId) {
+  if (!G) return;
+  lineId = lineId || G.selectedLine;
+  if (!lineId) return;
+  const now = performance.now();
+  if (G.confirmDemolishLine === lineId && now < G.confirmUntil) {
+    demolishLine(lineId);
+    return;
+  }
+  G.confirmDemolishLine = lineId;
+  G.confirmUntil = now + 4200;
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function demolishLine(lineId) {
+  if (!G) return;
+  const idx = G.lines.findIndex(l => l.id === lineId);
+  if (idx < 0) return;
+  const line = G.lines[idx];
+  const refund = Math.round(((line.costPaid || 0) + (line.extraSpent || 0)) * 0.35);
+  G.cash += refund;
+  G.lines.splice(idx, 1);
+  G.confirmDemolishLine = null;
+  if (G.selectedLine === lineId) { G.selectedLine = null; G.selectedStation = null; }
+  rebuildRoutes(false);
+  saveGame();
+  toast(`${line.no} 号线已拆除`, `回收残值 ${fmtMoney(refund)}，线网已更新，乘客正在重新规划。`, 'info', 3400);
+  checkTutorial();
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function upgradeStation(stationId) {
+  if (!G) return;
+  stationId = stationId || G.selectedStation;
+  const st = G.city.stationMap[stationId];
+  if (!st) return;
+  const ss = G.stationState[stationId];
+  if (ss.level >= 3) { toast('已是最高等级', `${st.name} 已是「城市客厅」。`, 'info', 2400); return; }
+  const cost = UPGRADE_COSTS[ss.level - 1];
+  if (G.cash < cost) {
+    toast('资金不足', `升级需要 ${fmtMoney(cost)}，还差 ${fmtMoney(cost - G.cash)}。`, 'warn', 3000);
+    return;
+  }
+  G.cash -= cost;
+  ss.level++;
+  saveGame();
+  rebuildHotCorridors();
+  toast('站点升级', `${st.name} 升级为「${STATION_LEVELS[ss.level - 1]}」：进站客流 +28%，候车容量 +16，站内商业 +0.8 万/日。`, 'success', 3800);
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function setSpeed(v) {
+  if (!G) return;
+  if (v === 0) G.paused = !G.paused;
+  else {
+    G.speed = v;
+    G.paused = false;
+    if (v >= 2) G.tutorialSped = true;
+  }
+  checkTutorial();
+  if (typeof updateTopbar === 'function') updateTopbar();
+}
+function selectStation(id) {
+  if (!G) return;
+  G.selectedStation = id;
+  G.selectedLine = null;
+  G.confirmDemolishLine = null;
+  G.highlightPair = null;
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function selectLine(id) {
+  if (!G) return;
+  if (!lineById(id)) return;
+  G.selectedLine = id;
+  G.selectedStation = null;
+  G.confirmDemolishLine = null;
+  G.highlightPair = null;
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function clearSelection() {
+  if (!G) return;
+  G.selectedStation = null;
+  G.selectedLine = null;
+  G.confirmDemolishLine = null;
+  if (typeof syncUI === 'function') syncUI(true);
+}
+
+/* ============================ 视图与相机 ============================ */
+const view = { w: 0, h: 0, dpr: 1 };
+const cam = { x: 800, y: 520, zoom: 0.68, tx: 800, ty: 520, tzoom: 0.68, anim: false, userMoved: false };
+const hover = { type: null, id: null };
+let pointerWorld = { x: 0, y: 0 };
+let pointerInside = false;
+const drag = { active: false, moved: false, sx: 0, sy: 0, lx: 0, ly: 0, pid: null };
+
+function freeRect() {
+  const W = view.w, H = view.h;
+  return { x: 318, y: 14, w: Math.max(200, W - 318 - 22), h: Math.max(200, H - 14 - 18) };
+}
+function worldToScreen(wx, wy) {
+  const f = freeRect();
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  return { x: cx + (wx - cam.x) * cam.zoom, y: cy + (wy - cam.y) * cam.zoom };
+}
+function screenToWorld(sx, sy) {
+  const f = freeRect();
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  return { x: cam.x + (sx - cx) / cam.zoom, y: cam.y + (sy - cy) / cam.zoom };
+}
+function clampCam() {
+  cam.zoom = clamp(cam.zoom, 0.42, 2.5);
+  cam.x = clamp(cam.x, 180, 1420);
+  cam.y = clamp(cam.y, 120, 920);
+}
+function fitCamera(instant) {
+  const f = freeRect();
+  const z = clamp(Math.min(f.w / WORLD_W, f.h / WORLD_H) * 0.97, 0.44, 2.5);
+  cam.tzoom = z; cam.tx = 800; cam.ty = 520;
+  cam.userMoved = false;
+  if (instant) { cam.zoom = z; cam.x = 800; cam.y = 520; cam.anim = false; }
+  else cam.anim = true;
+}
+function focusWorld(wx, wy, zoom) {
+  cam.tzoom = clamp(zoom, 0.42, 2.5);
+  cam.tx = clamp(wx, 180, 1420);
+  cam.ty = clamp(wy, 120, 920);
+  cam.anim = true;
+  cam.userMoved = true;
+}
+function updateCamera(dt) {
+  if (!cam.anim || drag.active) return;
+  const k = 1 - Math.exp(-dt * 8.5);
+  cam.x += (cam.tx - cam.x) * k;
+  cam.y += (cam.ty - cam.y) * k;
+  cam.zoom += (cam.tzoom - cam.zoom) * k;
+  if (Math.abs(cam.x - cam.tx) < 0.4 && Math.abs(cam.y - cam.ty) < 0.4 && Math.abs(cam.zoom - cam.tzoom) < 0.0015) {
+    cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom; cam.anim = false;
+  }
+}
+function zoomAt(sx, sy, factor) {
+  cam.anim = false;
+  const f = freeRect();
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  const wx = cam.x + (sx - cx) / cam.zoom, wy = cam.y + (sy - cy) / cam.zoom;
+  const nz = clamp(cam.zoom * factor, 0.42, 2.5);
+  cam.zoom = nz;
+  cam.x = wx - (sx - cx) / nz;
+  cam.y = wy - (sy - cy) / nz;
+  clampCam();
+  cam.tx = cam.x; cam.ty = cam.y; cam.tzoom = cam.zoom;
+  cam.userMoved = true;
+}
+function focusPair(aId, bId) {
+  if (!G) return;
+  const A = G.city.stationMap[aId], B = G.city.stationMap[bId];
+  if (!A || !B) return;
+  G.highlightPair = { a: aId, b: bId };
+  G.highlightUntil = performance.now() + 11000;
+  focusWorld((A.x + B.x) / 2, (A.y + B.y) / 2, Math.max(cam.tzoom, 0.96));
+}
+
+/* ============================ 命中测试 ============================ */
+function stationAt(sx, sy) {
+  if (!G) return null;
+  let best = null, bd = 12.5 * 12.5;
+  for (const s of G.city.stations) {
+    const p = worldToScreen(s.x, s.y);
+    const d = (p.x - sx) * (p.x - sx) + (p.y - sy) * (p.y - sy);
+    if (d < bd) { bd = d; best = s.id; }
+  }
+  return best;
+}
+function lineAt(sx, sy) {
+  if (!G) return null;
+  for (let li = G.lines.length - 1; li >= 0; li--) {
+    const line = G.lines[li];
+    const pts = line.stationIds.map(id => { const s = G.city.stationMap[id]; return worldToScreen(s.x, s.y); });
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (distToSegment(sx, sy, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) < 7.5) return line.id;
+    }
+  }
+  return null;
+}
+function updateHover(sx, sy) {
+  const cvs = document.getElementById('game-canvas');
+  if (!cvs) return;
+  if (!G) { hover.type = null; hover.id = null; return; }
+  if (G.draft) {
+    const sid = stationAt(sx, sy);
+    const ids = G.draft.ids;
+    G.draft.hover = (sid && !ids.includes(sid)) ? sid : null;
+    hover.type = null; hover.id = null;
+    cvs.classList.add('crosshair'); cvs.classList.remove('pointer');
+    if (typeof updateDock === 'function') updateDock();
+    return;
+  }
+  const s = stationAt(sx, sy);
+  if (s) { hover.type = 'station'; hover.id = s; cvs.classList.add('pointer'); cvs.classList.remove('crosshair'); return; }
+  const l = lineAt(sx, sy);
+  if (l) { hover.type = 'line'; hover.id = l; cvs.classList.add('pointer'); cvs.classList.remove('crosshair'); return; }
+  hover.type = null; hover.id = null;
+  cvs.classList.remove('pointer', 'crosshair');
+}
+
+/* ============================ 地图渲染 ============================ */
+function nightFactor(h) {
+  if (h >= 18.4) return clamp((h - 18.4) / 2.3, 0, 1) * 0.82;
+  if (h < 6.3) return 0.82 * clamp((6.3 - h) / 1.25 + 0.04, 0, 1);
+  return 0;
+}
+function duskFactor(h) {
+  return clamp(1 - Math.abs(h - 18.1) / 1.5, 0, 1);
+}
+function lineLoad(line) {
+  if (!line.trains.length) return 0;
+  let total = 0;
+  for (const t of line.trains) total += t.riders.length / t.capacity;
+  return total / line.trains.length;
+}
+function rectsOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
+
+function render(now) {
+  if (!G || !view.w) return;
+  const cvs = document.getElementById('game-canvas');
+  const ctx = cvs.getContext('2d');
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  ctx.fillStyle = '#e8e2d4';
+  ctx.fillRect(0, 0, view.w, view.h);
+
+  const bg = getCityBackground(G.cityId);
+  const tl = worldToScreen(0, 0), br = worldToScreen(WORLD_W, WORLD_H);
+  const mw = br.x - tl.x, mh = br.y - tl.y;
+  // 地图像一张铺开的图纸
+  ctx.save();
+  ctx.shadowColor = 'rgba(24,44,38,0.22)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = '#f1ebdd';
+  ctx.fillRect(tl.x, tl.y, mw, mh);
+  ctx.restore();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bg, 0, 0, bg.width, bg.height, tl.x, tl.y, mw, mh);
+
+  // 昼夜光影只压暗底图，线路与站点保持通明
+  const nf = nightFactor(G.hour), df = duskFactor(G.hour);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(tl.x, tl.y, mw, mh); ctx.clip();
+  if (df > 0.01) { ctx.fillStyle = `rgba(242,140,74,${df * 0.075})`; ctx.fillRect(tl.x, tl.y, mw, mh); }
+  if (nf > 0.01) { ctx.fillStyle = `rgba(16,30,72,${nf * 0.44})`; ctx.fillRect(tl.x, tl.y, mw, mh); }
+  // 四角轻微暗角
+  const vg = ctx.createRadialGradient(tl.x + mw / 2, tl.y + mh / 2, Math.min(mw, mh) * 0.38, tl.x + mw / 2, tl.y + mh / 2, Math.max(mw, mh) * 0.72);
+  vg.addColorStop(0, 'rgba(20,40,35,0)'); vg.addColorStop(1, 'rgba(20,40,35,0.16)');
+  ctx.fillStyle = vg; ctx.fillRect(tl.x, tl.y, mw, mh);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(40,60,52,0.16)'; ctx.lineWidth = 1; ctx.strokeRect(tl.x - 0.5, tl.y - 0.5, mw + 1, mh + 1);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2; ctx.strokeRect(tl.x + 1, tl.y + 1, mw - 2, mh - 2);
+
+  const labelOcc = [];
+  drawCorridorHighlight(ctx, now);
+  drawLines(ctx, now, nf);
+  drawTrains(ctx, now, nf);
+  drawDraft(ctx, now, nf);
+  drawStationsBase(ctx, now, nf, labelOcc);
+  drawLineBadges(ctx, now, labelOcc);
+  drawLabels(ctx, now, labelOcc);
+  if (G.selectedStation) drawSelectedCallout(ctx, G.selectedStation);
+}
+
+function drawLines(ctx, now, nf) {
+  const city = G.city;
+  const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
+  G.lines.forEach(line => {
+    const pts = line.stationIds.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
+    if (pts.length < 2) return;
+    const selected = G.selectedLine === line.id;
+    const hovered = hover.type === 'line' && hover.id === line.id;
+    const path = () => { ctx.beginPath(); pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); };
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // 选中 / 悬停光晕
+    if (selected || hovered) {
+      ctx.strokeStyle = hexToRgba(line.color, selected ? 0.26 : 0.15);
+      ctx.lineWidth = w + (selected ? 11 : 7);
+      path(); ctx.stroke();
+    }
+    // 白色描边
+    ctx.strokeStyle = line.active ? 'rgba(255,253,247,0.96)' : 'rgba(255,253,247,0.6)';
+    ctx.lineWidth = w + 3.4;
+    path(); ctx.stroke();
+    // 线路色
+    ctx.strokeStyle = line.color;
+    ctx.globalAlpha = line.active ? 1 : 0.45;
+    ctx.lineWidth = w;
+    if (!line.active) { ctx.setLineDash([0.5, w + 3.2]); }
+    path(); ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawTrainIcon(ctx, x, y, angle, color, load, active) {
+  const L = clamp(17 + cam.zoom * 4.5, 18, 25);
+  const h = 7.4;
+  const carL = L * 0.455, gap = L * 0.09;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle);
+  ctx.globalAlpha = active ? 1 : 0.42;
+  // 投影
+  ctx.fillStyle = 'rgba(15,32,30,0.24)';
+  ctx.beginPath(); ctx.roundRect(-L / 2 + 1.5, -h / 2 + 2.4, L, h, 3); ctx.fill();
+  for (let i = 0; i < 2; i++) {
+    const cx = -L / 2 + i * (carL + gap);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.roundRect(cx, -h / 2, carL, h, 2.7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,253,247,0.96)'; ctx.lineWidth = 1.3; ctx.stroke();
+    // 车窗
+    ctx.fillStyle = 'rgba(255,253,247,0.86)';
+    const wc = 3;
+    for (let k = 0; k < 3; k++) {
+      const wx = cx + carL * 0.16 + k * carL * 0.25;
+      const ww = Math.max(2, carL * 0.15);
+      ctx.beginPath(); ctx.roundRect(wx, -h * 0.22, ww, h * 0.44, 1); ctx.fill();
+    }
+  }
+  // 车头灯
+  ctx.fillStyle = '#fff7d9';
+  ctx.beginPath(); ctx.arc(L / 2 - 2, 0, 1.25, 0, Math.PI * 2); ctx.fill();
+  // 拥挤标记
+  if (load >= 0.9) {
+    ctx.fillStyle = '#e4573d';
+    ctx.beginPath(); ctx.arc(0, -h / 2 - 4, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fffdf7'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTrains(ctx, now, nf) {
+  const city = G.city;
+  for (const line of G.lines) {
+    const seq = line.stationIds;
+    if (seq.length < 2) continue;
+    for (const tr of line.trains) {
+      let px, py, ang;
+      if (tr.state === 'moving') {
+        const A = city.stationMap[seq[tr.atIdx]], B = city.stationMap[seq[tr.toIdx]];
+        const a = worldToScreen(A.x, A.y), b = worldToScreen(B.x, B.y);
+        px = lerp(a.x, b.x, tr.progress); py = lerp(a.y, b.y, tr.progress);
+        ang = Math.atan2(b.y - a.y, b.x - a.x);
+      } else {
+        const A = city.stationMap[seq[tr.atIdx]];
+        const a = worldToScreen(A.x, A.y);
+        let ni = tr.atIdx + tr.dir;
+        if (ni < 0 || ni >= seq.length) ni = tr.atIdx - tr.dir;
+        const B = city.stationMap[seq[ni]];
+        const b = worldToScreen(B.x, B.y);
+        ang = Math.atan2(b.y - a.y, b.x - a.x);
+        px = a.x + Math.cos(ang + Math.PI / 2) * 9.5;
+        py = a.y + Math.sin(ang + Math.PI / 2) * 9.5;
+      }
+      drawTrainIcon(ctx, px, py, ang, line.color, tr.riders.length / tr.capacity, line.active);
+    }
+  }
+}
+
+function drawCorridorHighlight(ctx, now) {
+  if (!G.highlightPair) return;
+  if (now > G.highlightUntil) { G.highlightPair = null; return; }
+  const A = G.city.stationMap[G.highlightPair.a], B = G.city.stationMap[G.highlightPair.b];
+  if (!A || !B) return;
+  const a = worldToScreen(A.x, A.y), b = worldToScreen(B.x, B.y);
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+  const lift = clamp(len * 0.22, 26, 110);
+  const nx = -dy / len, ny = dx / len;
+  // 弧线向屏幕上方拱起
+  let sign = 1;
+  if (ny > 0) sign = -1;
+  const cx = mx + nx * lift * sign, cy = my + ny * lift * sign;
+  const life = clamp((G.highlightUntil - now) / 600, 0, 1);
+  ctx.save();
+  ctx.globalAlpha = life;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,252,244,0.9)'; ctx.lineWidth = 6.4;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(cx, cy, b.x, b.y); ctx.stroke();
+  ctx.strokeStyle = '#d99b34'; ctx.lineWidth = 3;
+  ctx.setLineDash([3, 8]); ctx.lineDashOffset = -(now / 38) % 11;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(cx, cy, b.x, b.y); ctx.stroke();
+  ctx.setLineDash([]);
+  // 端点脉冲
+  for (const p of [a, b]) {
+    const r = 11 + 3.5 * Math.sin(now / 220);
+    ctx.strokeStyle = 'rgba(224,160,50,0.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(224,160,50,0.35)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 10, 0, Math.PI * 2); ctx.stroke();
+  }
+  // 弧顶标签
+  const tx = mx + nx * lift * 0.5 * sign, ty = my + ny * lift * 0.5 * sign;
+  const text = `${A.name} → ${B.name} · 潜在客流`;
+  ctx.font = '600 11.5px "PingFang SC","Hiragino Sans GB",sans-serif';
+  const w = ctx.measureText(text).width + 22;
+  let bx = clamp(tx - w / 2, 330, view.w - 24 - w), by = ty - 12;
+  if (by < 12) by = 12;
+  ctx.fillStyle = 'rgba(18,42,40,0.94)';
+  ctx.beginPath(); ctx.roundRect(bx, by, w, 24, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(233,174,69,0.8)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#f6eddb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + w / 2, by + 12.5);
+  ctx.restore();
+}
+
+function drawDraft(ctx, now, nf) {
+  if (!G.draft) return;
+  const city = G.city, ids = G.draft.ids;
+  const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
+  const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
+  const pts = ids.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (pts.length >= 2) {
+    ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 3.4;
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.globalAlpha = 0.92;
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  const last = ids.length ? city.stationMap[ids[ids.length - 1]] : null;
+  if (last) {
+    const a = worldToScreen(last.x, last.y);
+    const hovId = G.draft.hover;
+    let target = null, targetScreen = null;
+    if (hovId && city.stationMap[hovId]) {
+      target = city.stationMap[hovId];
+      targetScreen = worldToScreen(target.x, target.y);
+    } else if (pointerInside && !drag.active) {
+      targetScreen = worldToScreen(pointerWorld.x, pointerWorld.y);
+    }
+    if (targetScreen) {
+      const costInfo = hovId ? segmentInfo(last.id, hovId, G.cityId) : null;
+      // 虚线预览
+      ctx.strokeStyle = 'rgba(255,253,247,0.82)'; ctx.lineWidth = w + 2.2; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(targetScreen.x, targetScreen.y); ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = Math.max(2.2, w * 0.62); ctx.globalAlpha = 0.85;
+      ctx.setLineDash([1, 8]); ctx.lineDashOffset = -(now / 55) % 9;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(targetScreen.x, targetScreen.y); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (target) {
+        // 吸附光圈
+        const r = 13 + 1.2 * Math.sin(now / 180);
+        ctx.strokeStyle = 'rgba(255,253,247,0.9)'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.arc(targetScreen.x, targetScreen.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(targetScreen.x, targetScreen.y, r, 0, Math.PI * 2); ctx.stroke();
+        if (costInfo) {
+          const curCost = lineCostFor(ids, G.cityId).total;
+          const over = curCost + costInfo.cost > G.cash + 1e-6;
+          const txt = `+${fmtMoney(costInfo.cost)} · ${costInfo.km.toFixed(1)} km` + (costInfo.tags.length ? ' · ' + costInfo.tags.join(' / ') : ' · 平地');
+          ctx.font = '600 10.5px "PingFang SC","Hiragino Sans GB",sans-serif';
+          const tw = ctx.measureText(txt).width + 16;
+          let lx = (a.x + targetScreen.x) / 2 - tw / 2, ly = (a.y + targetScreen.y) / 2 - 28;
+          lx = clamp(lx, 326, view.w - tw - 24); ly = Math.max(12, ly);
+          ctx.fillStyle = over ? 'rgba(120,38,26,0.94)' : 'rgba(17,40,38,0.92)';
+          ctx.beginPath(); ctx.roundRect(lx, ly, tw, 21, 10.5); ctx.fill();
+          ctx.strokeStyle = over ? 'rgba(241,143,120,0.8)' : 'rgba(233,174,69,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = over ? '#ffd9ce' : '#f5ead4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(txt, lx + tw / 2, ly + 11);
+        }
+      }
+    }
+  }
+  // 右下角快捷键提示不画在 canvas 上，交给 dock
+  ctx.restore();
+}
+
+function drawStationsBase(ctx, now, nf, occ) {
+  const city = G.city;
+  const draftIds = G.draft ? G.draft.ids : [];
+  const draftColor = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
+  const draftLast = draftIds.length ? draftIds[draftIds.length - 1] : null;
+  // 夜间暖光
+  if (nf > 0.16) {
+    ctx.save();
+    for (const s of city.stations) {
+      const p = worldToScreen(s.x, s.y);
+      const served = G.servedSet.has(s.id);
+      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, served ? 23 : 15);
+      g.addColorStop(0, `rgba(255,216,140,${(served ? 0.38 : 0.2) * nf})`);
+      g.addColorStop(1, 'rgba(255,216,140,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, served ? 23 : 15, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  const allActiveLines = G.lines.filter(l => l.active);
+  for (const s of city.stations) {
+    const p = worldToScreen(s.x, s.y);
+    const lines = stationLines(s.id);
+    const activeLines = lines.filter(l => l.active);
+    const served = activeLines.length > 0;
+    const anyLine = lines.length > 0;
+    const inter = activeLines.length >= 2;
+    const selected = G.selectedStation === s.id;
+    const isHover = hover.type === 'station' && hover.id === s.id;
+    const ss = G.stationState[s.id];
+    let r = served ? 6.8 : 5.5;
+    if (inter) r = 8.2;
+    if (selected) r += 1.4;
+    // 选中 / 规划末站脉冲
+    if (selected || draftLast === s.id) {
+      const rr = r + 7 + 2.4 * Math.sin(now / 230);
+      ctx.strokeStyle = draftLast === s.id ? hexToRgba(draftColor, 0.55) : 'rgba(233,174,69,0.6)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (isHover) {
+      ctx.strokeStyle = 'rgba(233,174,69,0.9)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 4.5, 0, Math.PI * 2); ctx.stroke();
+    }
+    // 站点圆点阴影
+    ctx.fillStyle = 'rgba(20,40,35,0.2)';
+    ctx.beginPath(); ctx.arc(p.x + 0.8, p.y + 1.6, r + 0.8, 0, Math.PI * 2); ctx.fill();
+    // 圆点主体
+    ctx.fillStyle = '#fffdf7';
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    if (inter) {
+      ctx.strokeStyle = '#1a3330'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#1a3330';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); ctx.fill();
+      // 多条线路颜色小点外环
+      activeLines.slice(0, 4).forEach((l, i) => {
+        const a = -Math.PI / 2 + (i - (Math.min(activeLines.length, 4) - 1) / 2) * 0.7;
+        ctx.fillStyle = l.color;
+        ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * (r + 0.2), p.y + Math.sin(a) * (r + 0.2), 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fffdf7'; ctx.lineWidth = 0.8; ctx.stroke();
+      });
+    } else if (served) {
+      ctx.strokeStyle = activeLines[0].color; ctx.lineWidth = 3.1; ctx.stroke();
+      ctx.fillStyle = '#fffdf7';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else if (anyLine) {
+      // 仅停运线路经过
+      ctx.strokeStyle = 'rgba(100,120,114,0.8)'; ctx.lineWidth = 2.2; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = TYPE_META[s.type].color; ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    } else {
+      ctx.strokeStyle = '#6e827d'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = TYPE_META[s.type].color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();
+      if (draftIds.includes(s.id)) {
+        ctx.strokeStyle = draftColor; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    // 候车乘客小点
+    const n = ss.waiting.length;
+    if (n > 0) {
+      const show = Math.min(n, 8);
+      const overCap = n > waitCap(ss.level);
+      for (let k = 0; k < show; k++) {
+        const a = -0.68 + (k - (show - 1) / 2) * 0.155;
+        const dx = p.x + Math.cos(a) * 14.2, dy = p.y + Math.sin(a) * 14.2;
+        ctx.fillStyle = overCap ? '#e4573d' : '#eeb142';
+        ctx.beginPath(); ctx.arc(dx, dy, 2.05, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,253,247,0.9)'; ctx.lineWidth = 0.9; ctx.stroke();
+      }
+    }
+    const ext = (n > 2 || selected) ? 17 : 10;
+    occ.push({ box: [p.x - ext, p.y - ext, p.x + ext, p.y + ext], id: s.id });
+  }
+}
+
+function drawLineBadges(ctx, now, occ) {
+  const city = G.city;
+  for (const line of G.lines) {
+    const seq = line.stationIds;
+    if (seq.length < 2) continue;
+    // 选择最长的一段放线路号牌
+    let best = 0, bl = -1;
+    for (let i = 0; i < seq.length - 1; i++) {
+      const A = city.stationMap[seq[i]], B = city.stationMap[seq[i + 1]];
+      const l = Math.hypot(A.x - B.x, A.y - B.y);
+      if (l > bl) { bl = l; best = i; }
+    }
+    const A = city.stationMap[seq[best]], B = city.stationMap[seq[best + 1]];
+    const a = worldToScreen(A.x, A.y), b = worldToScreen(B.x, B.y);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    // 向屏幕上方一侧偏移
+    let nx = -dy / len, ny = dx / len;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    const ox = mx + nx * 13, oy = my + ny * 13;
+    if (ox < 324 || ox > view.w - 24 || oy < 10 || oy > view.h - 10) continue;
+    if (occ.some(o => { const r = o.box; return ox > r[0] - 8 && ox < r[2] + 8 && oy > r[1] - 8 && oy < r[3] + 8; })) {
+      // 若与站点冲突则不画
+      continue;
+    }
+    ctx.save();
+    ctx.fillStyle = line.active ? line.color : 'rgba(110,128,123,0.75)';
+    ctx.beginPath(); ctx.arc(ox, oy, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fffdf7'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fffdf8'; ctx.font = '800 10.5px "DIN Alternate","Avenir Next",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(line.no), ox, oy + 0.6);
+    ctx.restore();
+    occ.push({ box: [ox - 9, oy - 9, ox + 9, oy + 9], id: null });
+  }
+}
+
+function drawLabels(ctx, now, occ) {
+  const city = G.city;
+  const draftIds = G.draft ? G.draft.ids : [];
+  const hl = (G.highlightPair && now < G.highlightUntil) ? [G.highlightPair.a, G.highlightPair.b] : [];
+  const zoom = cam.zoom;
+  const fontSize = zoom > 1.2 ? 11.8 : 11;
+  const showAll = zoom >= 0.57;
+  const items = [];
+  for (const s of city.stations) {
+    if (G.selectedStation === s.id) continue;
+    const p = worldToScreen(s.x, s.y);
+    const active = stationLines(s.id).filter(l => l.active);
+    const served = active.length > 0;
+    const inter = active.length >= 2;
+    const isDraft = draftIds.includes(s.id);
+    const isHover = hover.type === 'station' && hover.id === s.id;
+    const isHL = hl.includes(s.id);
+    let pr = 10 + s.demand * 0.2;
+    if (served) pr += 8;
+    if (inter) pr += 22;
+    if (isHL) pr += 36;
+    if (isDraft) pr += 40;
+    if (isHover) pr += 32;
+    if (s.type === 'hub') pr += 10;
+    if (!showAll && !(pr >= 30 || isHover || isDraft || isHL || inter)) continue;
+    items.push({ s, p, served, inter, isDraft, isHover, isHL, pr, bold: s.type === 'hub' || inter });
+  }
+  items.sort((a, b) => b.pr - a.pr);
+  const H = 14;
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  for (const it of items) {
+    const name = it.s.name;
+    const fw = it.bold || it.isHover ? 700 : 600;
+    ctx.font = `${fw} ${fontSize}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+    const w = ctx.measureText(name).width;
+    const x = it.p.x, y = it.p.y;
+    const cands = [
+      { box: [x + 10, y - H / 2, x + 10 + w, y + H / 2], tx: x + 10, ty: y, align: 'left' },
+      { box: [x - 10 - w, y - H / 2, x - 10, y + H / 2], tx: x - 10, ty: y, align: 'right' },
+      { box: [x - w / 2, y - 10 - H, x + w / 2, y - 10], tx: x, ty: y - 10 - H / 2, align: 'center' },
+      { box: [x - w / 2, y + 10, x + w / 2, y + 10 + H], tx: x, ty: y + 10 + H / 2, align: 'center' },
+      { box: [x + 8, y - 9 - H, x + 8 + w, y - 9], tx: x + 8, ty: y - 9 - H / 2, align: 'left' },
+      { box: [x + 8, y + 9, x + 8 + w, y + 9 + H], tx: x + 8, ty: y + 9 + H / 2, align: 'left' },
+      { box: [x - 8 - w, y - 9 - H, x - 8, y - 9], tx: x - 8, ty: y - 9 - H / 2, align: 'right' },
+      { box: [x - 8 - w, y + 9, x - 8, y + 9 + H], tx: x - 8, ty: y + 9 + H / 2, align: 'right' }
+    ];
+    let chosen = null;
+    for (const c of cands) {
+      const b = [c.box[0] - 2, c.box[1] - 1.5, c.box[2] + 2, c.box[3] + 1.5];
+      if (occ.some(r => rectsOverlap(b, r))) continue;
+      chosen = { ...c, eb: b };
+      break;
+    }
+    if (!chosen) continue;
+    ctx.textAlign = chosen.align;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = it.isHL ? 'rgba(255,245,214,0.95)' : 'rgba(253,249,241,0.93)';
+    ctx.strokeText(name, chosen.tx, chosen.ty + 0.5);
+    ctx.fillStyle = it.isHover ? '#0f2725' : (it.served || it.isDraft ? 'rgba(22,43,40,0.95)' : 'rgba(52,73,68,0.8)');
+    ctx.fillText(name, chosen.tx, chosen.ty + 0.5);
+    occ.push(chosen.eb);
+  }
+  ctx.restore();
+}
+
+function drawSelectedCallout(ctx, id) {
+  const s = G.city.stationMap[id];
+  if (!s) return;
+  const p = worldToScreen(s.x, s.y);
+  const name = s.name;
+  ctx.save();
+  ctx.font = '700 12px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  const w = ctx.measureText(name).width + 22;
+  const h = 25;
+  let bx = p.x + 14, by = p.y - 35;
+  if (bx + w > view.w - 10) bx = p.x - 14 - w;
+  if (by < 8) by = p.y + 16;
+  if (by + h > view.h - 8) by = view.h - 8 - h;
+  // 小尖角
+  ctx.fillStyle = '#132b2a';
+  ctx.beginPath();
+  ctx.moveTo(p.x + (bx > p.x ? -5 : 5), by + h - 2);
+  ctx.lineTo(p.x + (bx > p.x ? 6 : -6), by + h + (by > p.y ? -4 : 4));
+  ctx.lineTo(p.x + (bx > p.x ? 8 : -8), by + h - 12);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(bx, by, w, h, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(233,174,69,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#f8f1e3'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(name, bx + 11, by + h / 2 + 0.5);
+  ctx.restore();
+}

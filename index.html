@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="川流地铁：在成都与原创山水新城云栖，规划、修建并经营属于你的城市地铁网络。">
+  <title>川流地铁 · 城市轨道规划师</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app is-loading">
+
+  <!-- ======================= 顶部状态栏 ======================= -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="roundel" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="21" fill="#f5eddc"/>
+        <circle cx="22" cy="22" r="19.6" fill="none" stroke="#e4573d" stroke-width="3.2"/>
+        <path d="M14 12c2.4 6.2 2.4 13.6 0 20M22 11c1.4 6.8 1.4 15.2 0 22M30 12c-2.4 6.2-2.4 13.6 0 20" fill="none" stroke="#16302f" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="22" cy="22" r="2.7" fill="#e9ae45" stroke="#16302f" stroke-width="1"/>
+      </svg>
+      <div class="brand-text">
+        <strong>川流地铁</strong>
+        <span>城市轨道规划师</span>
+      </div>
+    </div>
+
+    <button class="city-switch" id="city-switch" type="button" title="切换城市">
+      <span class="city-switch-dot" id="city-switch-dot"></span>
+      <span id="city-switch-label">选择城市</span>
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+
+    <div class="top-stats">
+      <div class="stat">
+        <span class="stat-label">运营资金</span>
+        <div class="stat-value"><strong id="stat-cash">¥0 万</strong><small id="stat-profit"></small></div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">今日客流</span>
+        <div class="stat-value"><strong id="stat-riders">0</strong><small>人次</small></div>
+      </div>
+      <div class="stat stat-avg">
+        <span class="stat-label">日均客流 <em>近3日</em></span>
+        <div class="stat-value"><strong id="stat-avg">0</strong><small>人次</small></div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">市民满意度</span>
+        <div class="stat-value"><strong id="stat-sat">70</strong><small id="stat-sat-note">平稳</small></div>
+      </div>
+    </div>
+
+    <div class="time-box">
+      <div class="time-main"><span id="stat-day">第 1 天</span><i></i><span id="stat-clock">06:00</span></div>
+      <div class="time-sub"><span class="period-dot" id="period-dot"></span><span id="stat-period">清晨首班</span></div>
+    </div>
+
+    <div class="speed-group" id="speed-group" role="group" aria-label="时间流速">
+      <button type="button" data-speed="0" title="暂停 / 继续（空格）">❚❚</button>
+      <button type="button" data-speed="1" class="active" title="正常速度（1）">1×</button>
+      <button type="button" data-speed="2" title="2 倍速（2）">2×</button>
+      <button type="button" data-speed="4" title="4 倍速（3）">4×</button>
+    </div>
+
+    <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
+  </header>
+
+  <!-- ======================= 主舞台 ======================= -->
+  <main class="stage" id="stage">
+    <canvas id="game-canvas" aria-label="城市地铁规划地图"></canvas>
+
+    <div class="map-plaque" id="map-plaque">
+      <div class="plaque-seal" id="plaque-seal">蓉</div>
+      <div class="plaque-text">
+        <strong id="plaque-name">成都 · 公园城市</strong>
+        <span id="plaque-sub">CHENGDU RAIL PLAN</span>
+      </div>
+    </div>
+
+    <div class="tutorial hidden" id="tutorial">
+      <div class="tut-badge"><span>上手</span><b id="tut-num">1/4</b></div>
+      <div class="tut-text" id="tut-text"></div>
+      <div class="tut-dots" id="tut-dots"></div>
+      <button class="tut-skip" id="tut-skip" type="button">跳过</button>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="side-head">
+        <div>
+          <span class="eyebrow">NETWORK</span>
+          <h2>线网运营</h2>
+        </div>
+        <span class="side-count" id="line-count">0 条线</span>
+      </div>
+
+      <div class="line-list" id="line-list"></div>
+
+      <button class="btn-new-line" id="btn-new-line" type="button">
+        <span class="plus-mark">+</span>
+        <span class="btn-new-text">新建线路</span>
+        <span class="btn-new-hint">选站连线</span>
+      </button>
+
+      <section class="side-section">
+        <div class="sec-head">
+          <span><i class="sec-mark gold"></i>城市目标</span>
+          <span class="sec-meta" id="goal-progress">0 / 4</span>
+        </div>
+        <div class="goal-list" id="goal-list"></div>
+        <div class="milestone-hint" id="milestone-hint"></div>
+      </section>
+
+      <section class="side-section">
+        <div class="sec-head">
+          <span><i class="sec-mark coral"></i>城市脉动</span>
+          <span class="live-tag"><i></i>实时</span>
+        </div>
+        <div class="corridor-list" id="corridor-list"></div>
+      </section>
+
+      <div class="side-foot">
+        <button type="button" id="btn-help-side">玩法手册</button>
+        <span>进度自动保存在本机</span>
+      </div>
+    </aside>
+
+    <aside class="detail-panel hidden" id="detail-panel" aria-live="polite"></aside>
+
+    <div class="map-controls">
+      <button type="button" id="zoom-in" title="放大">+</button>
+      <button type="button" id="zoom-out" title="缩小">−</button>
+      <button type="button" id="zoom-fit" title="全景（F）">
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+
+    <div class="map-hint" id="map-hint">拖动平移 · 滚轮缩放 · 点击车站或线路查看详情</div>
+
+    <div class="build-dock hidden" id="build-dock">
+      <div class="dock-head">
+        <span class="dock-dot" id="dock-dot"></span>
+        <strong id="dock-title">规划线路</strong>
+        <span class="dock-hint" id="dock-hint">依次点击车站铺设线路 · 跨江穿山造价更高</span>
+      </div>
+      <div class="dock-body">
+        <div class="dock-cost">
+          <span>预计投资</span>
+          <strong id="dock-cost">¥0 万</strong>
+          <small id="dock-cost-note">含首列车与车站接入费</small>
+        </div>
+        <div class="dock-seg" id="dock-seg">点击任意车站作为起点</div>
+        <div class="dock-actions">
+          <button type="button" class="btn-ghost" id="dock-undo" disabled>撤销一步</button>
+          <button type="button" class="btn-ghost" id="dock-cancel">取消</button>
+          <button type="button" class="btn-gold" id="dock-finish" disabled>
+            <span id="dock-finish-label">通车</span>
+            <kbd>Enter</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ======================= 选城弹窗 ======================= -->
+  <div class="modal-layer city-layer hidden" id="city-modal">
+    <svg class="city-bg-lines" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-40 640 C 240 600, 360 760, 640 720 S 1080 560, 1500 620" stroke="#2a9d8f" stroke-width="10" opacity=".22"/>
+        <path d="M-40 660 C 250 620, 360 780, 640 740 S 1090 585, 1500 645" stroke="#f5eddc" stroke-width="2" opacity=".16"/>
+        <path d="M180 -40 C 300 180, 520 260, 760 300 S 1180 440, 1260 940" stroke="#e4573d" stroke-width="8" opacity=".20"/>
+        <path d="M150 960 C 420 720, 660 560, 900 430 S 1220 200, 1480 120" stroke="#e9ae45" stroke-width="6" opacity=".18"/>
+        <path d="M760 -30 C 740 160, 820 360, 760 520 S 640 760, 820 940" stroke="#5f94c9" stroke-width="5" opacity=".15"/>
+        <g fill="#f5eddc" opacity=".25">
+          <circle cx="300" cy="422" r="6"/><circle cx="520" cy="230" r="6"/><circle cx="760" cy="300" r="6"/><circle cx="900" cy="430" r="6"/><circle cx="1180" cy="270" r="6"/><circle cx="640" cy="720" r="6"/><circle cx="1260" cy="760" r="6"/>
+        </g>
+      </g>
+    </svg>
+    <div class="city-dialog" role="dialog" aria-modal="true" aria-label="选择城市">
+      <button class="modal-x city-close hidden" id="city-close" type="button" aria-label="关闭">×</button>
+      <div class="onboard-head">
+        <span class="eyebrow light">METRO PLANNER · 城市轨道规划师</span>
+        <h1>选一座城，<em>从一条线开始。</em></h1>
+        <p>你被任命为这座城市的地铁总规划师。用有限的资金连接片区、安排列车、读懂早晚高峰，让整座城市因你的线路而流动起来。</p>
+      </div>
+      <div class="city-grid" id="city-grid"></div>
+      <div class="how-strip">
+        <div class="how-step"><b>01</b><div><strong>选站连线</strong><span>点击两座以上车站，修一条属于你的线路</span></div></div>
+        <div class="how-arrow">→</div>
+        <div class="how-step"><b>02</b><div><strong>调度列车</strong><span>增购列车、升级站点，应对早晚高峰</span></div></div>
+        <div class="how-arrow">→</div>
+        <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
+        <div class="how-note">进度自动保存在本机</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= 玩法手册 ======================= -->
+  <div class="modal-layer help-layer hidden" id="help-modal">
+    <div class="help-dialog" role="dialog" aria-modal="true" aria-label="玩法手册">
+      <button class="modal-x" id="help-close" type="button" aria-label="关闭">×</button>
+      <span class="eyebrow">FIELD MANUAL</span>
+      <h2>玩法手册</h2>
+      <p class="help-lead">不必一次规划完美。先修一条能赚钱的线，再让列车和站点跟上城市的需求。</p>
+      <div class="help-grid">
+        <section>
+          <span class="help-num">01</span>
+          <h3>规划线路</h3>
+          <p>点击左侧「新建线路」，依次点击两座以上车站，按 <kbd>Enter</kbd> 或「通车」。跨江造价 ×1.55、穿湖 ×1.70，穿山另加 0.55 倍系数；尽量沿平地走。每条新线含首列车，站点接入费每站 ¥18 万。</p>
+        </section>
+        <section>
+          <span class="help-num">02</span>
+          <h3>运力调度</h3>
+          <p>列车自动往返、上下客。满员时站台上同方向的乘客会被落下，候车超过容量会迅速拉低满意度。点开线路，在详情里增购列车（最多 8 列），让满载率尽量待在绿色区间。</p>
+        </section>
+        <section>
+          <span class="help-num">03</span>
+          <h3>站点升级</h3>
+          <p>标准站可升级为「悦行站」「城市客厅」：进站客流 +28% / +56%，候车容量 +16 / +32，并带来每日商业收入。多条线路交汇的换乘站最适合优先升级。</p>
+        </section>
+        <section>
+          <span class="help-num">04</span>
+          <h3>目标与补贴</h3>
+          <p>左侧四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度。日均客流突破里程碑会触发财政补贴与 TOD 反哺。四项全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。</p>
+        </section>
+        <section>
+          <span class="help-num">05</span>
+          <h3>读懂客流</h3>
+          <p>居住区与近郊早上出城、傍晚回城；商务区正好相反；商业、文旅与休闲在午后和夜晚更旺；周末办公客流下降、休闲客流上升。左侧「城市脉动」会实时提示尚未直达的热门出行方向，点击即可在地图上追踪。</p>
+        </section>
+        <section class="help-keys">
+          <span class="help-num">06</span>
+          <h3>快捷操作</h3>
+          <ul>
+            <li><kbd>拖动</kbd> 平移地图</li>
+            <li><kbd>滚轮</kbd> 以鼠标为中心缩放</li>
+            <li><kbd>F</kbd> 全景显示整座城市</li>
+            <li><kbd>空格</kbd> 暂停 / 继续</li>
+            <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 切换 1× / 2× / 4×</li>
+            <li><kbd>Enter</kbd> 通车 · <kbd>Backspace</kbd> 撤销 · <kbd>Esc</kbd> 取消</li>
+          </ul>
+        </section>
+      </div>
+      <div class="help-foot">
+        <span>换城市或刷新页面后，已开通的线路、站点等级与资金都会保留。</span>
+        <button class="btn-primary" id="help-ok" type="button">知道了，继续规划</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= 通关弹窗 ======================= -->
+  <div class="modal-layer victory-layer hidden" id="victory-modal">
+    <div class="victory-dialog" role="dialog" aria-modal="true" aria-label="金质地铁城市">
+      <div class="confetti" id="confetti"></div>
+      <div class="victory-medal"><span>金</span></div>
+      <span class="eyebrow">GOLD METRO CITY</span>
+      <h2>金质地铁城市</h2>
+      <p class="victory-sub" id="victory-sub">成都 · 公园城市</p>
+      <p class="victory-text" id="victory-text"></p>
+      <div class="victory-stats" id="victory-stats"></div>
+      <div class="victory-actions">
+        <button class="btn-primary" id="victory-continue" type="button">继续自由经营</button>
+        <button class="btn-outline" id="victory-switch" type="button">去另一座城市</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/cities.js"></script>
+<script src="js/fabric.js"></script>
+<script src="js/map-chengdu.js"></script>
+<script src="js/map-yunqi.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

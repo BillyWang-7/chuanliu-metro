@@ -1,0 +1,877 @@
+/* ============================================================
+   川流地铁 · 界面、弹窗与交互
+   ============================================================ */
+'use strict';
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+let canvasEl = null;
+let lastTs = 0;
+let uiAcc = 0;
+let sidebarPointerDown = false;
+let lineStructSig = '';
+let corridorKey = '';
+let goalSig = '';
+let panelSig = '';
+let panelMode = '';
+let lastCityModalRefresh = 0;
+
+const TOAST_ICONS = {
+  success: '<path d="M2.6 6.3l2.2 2.2 4.5-4.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  info: '<circle cx="6" cy="6" r="4.9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 5.4v3.2M6 3.4v.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+  warn: '<path d="M6 2.2l4.4 7.7H1.6L6 2.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 4.8v2.3M6 8.5v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  gold: '<path d="M6 1.8l1.35 2.9 3.15.4-2.35 2.15.62 3.12L6 8.8 3.23 10.37 3.85 7.25 1.5 5.1l3.15-.4L6 1.8z" fill="currentColor"/>'
+};
+
+/* ============================ 通知 ============================ */
+function toast(title, msg, type, dur) {
+  const box = $('#toasts');
+  if (!box) return;
+  type = type || 'info';
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `<span class="toast-icon"><svg viewBox="0 0 12 12" aria-hidden="true">${TOAST_ICONS[type] || TOAST_ICONS.info}</svg></span><div class="toast-content"><strong></strong><p></p></div>`;
+  $('strong', el).textContent = title;
+  $('p', el).textContent = msg || '';
+  box.appendChild(el);
+  while (box.children.length > 4) box.removeChild(box.firstElementChild);
+  const ttl = dur || 3400;
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    el.classList.add('leaving');
+    setTimeout(() => { if (el.isConnected) el.remove(); }, 300);
+  }, ttl);
+}
+
+function overlayOpen() {
+  const ids = ['city-modal', 'help-modal', 'victory-modal'];
+  return ids.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+}
+
+/* ============================ 顶栏 ============================ */
+function updateTopbar() {
+  if (!G) return;
+  $('#stat-cash').textContent = fmtMoney(G.cash);
+  const prof = $('#stat-profit');
+  if (G.lastReport) {
+    const net = G.lastReport.net;
+    prof.textContent = '昨日 ' + fmtSignedWan(net);
+    prof.className = net >= 0 ? 'pos' : 'neg';
+  } else {
+    prof.textContent = '首日运营中';
+    prof.className = '';
+  }
+  $('#stat-riders').textContent = fmtWan(G.today.delivered * RIDERS_PER_TRIP);
+  $('#stat-avg').textContent = fmtWan(G.avgRiders);
+  const sat = Math.round(G.satisfaction);
+  $('#stat-sat').textContent = String(sat);
+  const note = $('#stat-sat-note');
+  note.textContent = sat >= 80 ? '满意' : sat >= 65 ? '平稳' : '偏低';
+  note.className = sat >= 80 ? 'good' : sat >= 65 ? 'mid' : 'bad';
+  $('#stat-day').textContent = `第 ${G.day} 天`;
+  $('#stat-clock').textContent = fmtClock(G.hour);
+  const pi = periodInfo(G.hour);
+  $('#stat-period').textContent = pi.label;
+  $('#period-dot').className = 'period-dot ' + (pi.cls || '');
+  $$('#speed-group button').forEach(b => {
+    const v = +b.dataset.speed;
+    b.classList.toggle('active', v === 0 ? G.paused : (!G.paused && G.speed === v));
+  });
+  $('#city-switch-label').textContent = G.city.fullName;
+  $('#city-switch-dot').style.background = G.city.accent;
+}
+function fmtClock(h) {
+  const hh = Math.floor(h) % 24;
+  let mm = Math.floor((h - Math.floor(h)) * 60);
+  mm = Math.floor(mm / 10) * 10;
+  return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+}
+function periodInfo(h) {
+  if (h < 6.5) return { label: '清晨首班', cls: '' };
+  if (h < 9) return { label: '早高峰', cls: 'peak' };
+  if (h < 11.5) return { label: '上午平峰', cls: '' };
+  if (h < 13.5) return { label: '午间时段', cls: '' };
+  if (h < 16.5) return { label: '午后平峰', cls: '' };
+  if (h < 19.5) return { label: '晚高峰', cls: 'peak' };
+  if (h < 22.5) return { label: '夜间休闲', cls: 'night' };
+  return { label: '收班维护', cls: 'night' };
+}
+
+/* ============================ 左侧栏 ============================ */
+function loadColor(load) {
+  return load >= 0.86 ? '#e4573d' : load >= 0.66 ? '#e6aa3f' : '#49b99b';
+}
+function lineListHTML() {
+  if (!G.lines.length) {
+    return '<div class="line-empty"><b>还没有线路。</b><br>点击下方「新建线路」，连接你的第一对车站。</div>';
+  }
+  return G.lines.map(l => {
+    const load = Math.round(clamp(lineLoad(l), 0, 1) * 100);
+    const rec = recommendedTrains(l);
+    const tight = l.active && l.trains.length < rec;
+    return `<button type="button" class="line-card ${G.selectedLine === l.id ? 'active' : ''} ${l.active ? '' : 'paused'}" data-line="${l.id}">
+      <span class="line-badge" style="background:${l.color}">${l.no}</span>
+      <span class="line-info">
+        <span class="line-name">${l.no} 号线 ${l.active ? '' : '<span class="line-state off">停运</span>'}${tight ? '<span class="line-state">运力偏紧</span>' : ''}</span>
+        <span class="line-meta">${l.stationIds.length} 站 · ${l.trains.length} 列车 · ${lineLengthKm(l).toFixed(1)} km</span>
+      </span>
+      <span class="line-load">
+        <span class="load-track"><i class="load-fill" data-load-fill="${l.id}" style="width:${load}%;background:${loadColor(load / 100)}"></i></span>
+        <span class="load-val" data-load-val="${l.id}">${load}%</span>
+      </span>
+    </button>`;
+  }).join('');
+}
+function updateLineLoads() {
+  for (const l of G.lines) {
+    const load = clamp(lineLoad(l), 0, 1);
+    const pct = l.active ? Math.round(load * 100) : 0;
+    const fill = document.querySelector(`[data-load-fill="${l.id}"]`);
+    const val = document.querySelector(`[data-load-val="${l.id}"]`);
+    if (fill) { fill.style.width = pct + '%'; fill.style.background = loadColor(load); }
+    if (val) val.textContent = l.active ? pct + '%' : '—';
+  }
+}
+function corridorListHTML() {
+  if (!G.hotCorridors.length) {
+    return '<div class="corridor-empty">当前热门方向已全部直达。试试升级站点，或加密列车应对高峰。</div>';
+  }
+  return G.hotCorridors.map((c, i) => {
+    const A = G.city.stationMap[c.a], B = G.city.stationMap[c.b];
+    return `<button type="button" class="corridor-card" data-corridor="${i}">
+      <span class="corridor-top"><span class="corridor-od">${A.name}<i>→</i>${B.name}</span><span class="corridor-tag ${c.tag}">${c.tag === 'unserved' ? '未连通' : '需换乘'}</span></span>
+      <span class="corridor-bar"><i data-cbar="${i}" style="width:50%"></i></span>
+    </button>`;
+  }).join('') + '<div class="corridor-tip">点击方向，可在地图上追踪潜在客流</div>';
+}
+function updateCorridorBars() {
+  if (!G.hotCorridors.length) return;
+  const max = G.hotMax || 1;
+  G.hotCorridors.forEach((c, i) => {
+    const el = document.querySelector(`[data-cbar="${i}"]`);
+    if (el) el.style.width = clamp((c.score / max) * 100, 24, 100).toFixed(0) + '%';
+  });
+}
+function renderSidebar(force) {
+  if (!G) return;
+  $('#line-count').textContent = `${G.lines.length} 条线 · ${G.servedSet.size} 站`;
+
+  // 新建线路按钮
+  const nb = $('#btn-new-line');
+  const isDraft = !!G.draft;
+  nb.classList.toggle('planning', isDraft);
+  $('.btn-new-text', nb).textContent = isDraft ? (G.draft.ids.length >= 2 ? '完成并通车' : '正在选站…') : '新建线路';
+  $('.btn-new-hint', nb).textContent = isDraft ? (G.draft.ids.length >= 2 ? 'Enter' : G.draft.ids.length + ' 站') : '选站连线';
+
+  // 线路列表（结构性重绘 + 动态更新满载率）
+  const lSig = G.lines.map(l => `${l.id}:${l.stationIds.length}:${l.trains.length}:${l.active ? 1 : 0}:${l.trains.length < recommendedTrains(l) ? 1 : 0}`).join('|') + '|' + (G.selectedLine || '') + '|' + (isDraft ? 'd' : '') + '|' + G.lines.length;
+  if ((force || lSig !== lineStructSig) && !sidebarPointerDown) {
+    $('#line-list').innerHTML = lineListHTML();
+    lineStructSig = lSig;
+  }
+  updateLineLoads();
+
+  // 城市目标
+  const gs = getGoalProgress();
+  const gSig = gs.map(g => `${g.id}:${Math.round(g.cur)}:${g.done ? 1 : 0}`).join('|') + '|' + G.claimed.length;
+  if (force || gSig !== goalSig) {
+    goalSig = gSig;
+    $('#goal-progress').textContent = `${gs.filter(g => g.done).length} / ${gs.length}`;
+    $('#goal-list').innerHTML = gs.map(g => {
+      const val = g.type === 'riders' ? `${fmtWan(g.cur)} / ${fmtWan(g.target)}` : `${g.cur} / ${g.target}`;
+      return `<div class="goal-row ${g.done ? 'done' : ''}">
+        <span class="goal-check"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="goal-main"><div class="goal-top"><span>${g.label}</span><b>${val}</b></div><div class="goal-bar"><i style="width:${Math.round(g.pct * 100)}%"></i></div></div>
+      </div>`;
+    }).join('');
+    const m = nextMilestone();
+    $('#milestone-hint').innerHTML = m
+      ? `下一笔补贴 · 近3日日均客流达 <b>${fmtWan(m.riders)} 人次</b> → <b>+${m.cash} 万</b>`
+      : '全部补贴已到账 · 继续冲击「金质地铁城市」';
+  }
+
+  // 城市脉动
+  const cKey = G.hotCorridors.length ? G.hotCorridors.map(c => `${c.a}>${c.b}:${c.tag}`).join('|') : 'empty';
+  if ((force || cKey !== corridorKey) && !sidebarPointerDown) {
+    $('#corridor-list').innerHTML = corridorListHTML();
+    corridorKey = cKey;
+  }
+  updateCorridorBars();
+}
+
+/* ============================ 右侧详情 ============================ */
+function stationPanelHTML(st) {
+  const ss = G.stationState[st.id];
+  const lines = stationLines(st.id);
+  const activeLines = lines.filter(l => l.active);
+  const meta = TYPE_META[st.type];
+  const level = ss.level;
+  const inter = activeLines.length >= 2;
+  const accent = lines.length ? lines[0].color : meta.color;
+  const nextCost = level < 3 ? UPGRADE_COSTS[level - 1] : null;
+  const canUp = nextCost != null && G.cash >= nextCost;
+  const chips = lines.length
+    ? lines.map(l => `<button type="button" class="line-chip" data-jump-line="${l.id}"><i style="background:${l.color}"></i>${l.no} 号线${l.active ? '' : ' · 停运'}</button>`).join('')
+    : '<span style="font-size:11.5px;color:#8b9893;line-height:1.6">暂无线路经过，先为这里修一条线吧。</span>';
+  const upBlock = level < 3
+    ? `<button type="button" class="btn-panel gold" data-action="upgrade-station" ${canUp ? '' : 'disabled'}>升级为${STATION_LEVELS[level]} · ${fmtMoney(nextCost)}<small>进站客流 +28% · 候车容量 +16 · 商业 +0.8 万/日</small></button>`
+    : '<div class="panel-note"><b>已达最高等级「城市客厅」</b>：进站客流 +56%、候车容量 +32、站内商业 +1.6 万/日。</div>';
+  return `<div class="panel-accent" style="background:${accent}"></div>
+    <div class="panel-head">
+      <div><span class="eyebrow">STATION · ${st.district}</span><h3>${st.name}</h3></div>
+      <button type="button" class="panel-close" data-action="close-panel" aria-label="关闭">×</button>
+    </div>
+    <div class="tag-row">
+      <span class="type-chip" style="--c:${meta.color};--c-soft:${meta.color}1f">${meta.label}</span>
+      <span class="level-chip">${STATION_LEVELS[level - 1]} <span class="level-pips">${[1, 2, 3].map(i => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span></span>
+      ${inter ? `<span class="inter-chip">换乘站 · ${activeLines.length} 线交汇</span>` : ''}
+    </div>
+    <p class="panel-desc">${st.desc}</p>
+    <div class="metric-grid">
+      <div><span>今日进站</span><strong data-live="stIn">0 人次</strong></div>
+      <div><span>候车压力</span><strong data-live="stPressure">—</strong><div class="pressure-bar" data-live="stBar"><i style="width:0%"></i></div></div>
+      <div><span>经过线路</span><strong>${lines.length ? lines.length + ' 条' : '尚未通车'}</strong></div>
+      <div><span>站内商业</span><strong>${level > 1 ? '+' + ((level - 1) * 0.8).toFixed(1) + ' 万/日' : '—'}</strong></div>
+    </div>
+    <div class="panel-subhead"><span>停靠线路</span><em>${lines.length ? '点击查看线路' : '等待第一条线路'}</em></div>
+    <div class="line-chips">${chips}</div>
+    <div class="panel-actions">
+      ${upBlock}
+      <button type="button" class="btn-panel outline" data-action="new-line-here">从本站新建线路<small>以「${st.name}」为起点开始选站</small></button>
+    </div>
+    ${!lines.length ? '<div class="panel-note"><b>小提示：</b>车站通车后才会产生进站客流。先把它接入线网，再考虑升级。</div>' : ''}
+    ${nextCost != null && !canUp && lines.length ? `<div class="panel-note">升级还差 <b>${fmtMoney(nextCost - G.cash)}</b>，可以先提高客流与票务收入。</div>` : ''}`;
+}
+function linePanelHTML(line) {
+  const seq = line.stationIds;
+  const len = lineLengthKm(line);
+  const rec = recommendedTrains(line);
+  const maxed = line.trains.length >= MAX_TRAINS;
+  const canBuy = line.active && !maxed && G.cash >= TRAIN_COST;
+  const confirm = G.confirmDemolishLine === line.id;
+  const refund = Math.round(((line.costPaid || 0) + (line.extraSpent || 0)) * 0.35);
+  const tut = currentTutStep() === 2 && !maxed;
+  let buySmall;
+  if (maxed) buySmall = '已配满 8 列列车';
+  else if (!line.active) buySmall = '恢复运营后可增购列车';
+  else if (G.cash < TRAIN_COST) buySmall = `现有 ${line.trains.length} 列 · 建议 ${rec} 列 · 资金不足`;
+  else buySmall = `${tut ? '上手任务 · ' : ''}现有 ${line.trains.length} 列 · 建议 ${rec} 列`;
+  return `<div class="panel-accent" style="background:${line.color}"></div>
+    <div class="panel-head">
+      <div><span class="eyebrow">LINE ${line.no} · ${line.active ? '运营中' : '临时停运'}</span><h3>${line.no} 号线</h3></div>
+      <button type="button" class="panel-close" data-action="close-panel" aria-label="关闭">×</button>
+    </div>
+    <div class="tag-row">
+      <span class="type-chip" style="--c:${line.color};--c-soft:${line.color}1f">${seq.length} 座车站</span>
+      <span class="level-chip">${len.toFixed(1)} km</span>
+      <span class="inter-chip">${line.active ? '正常运营' : '已停运'}</span>
+    </div>
+    <div class="metric-grid">
+      <div><span>今日客流</span><strong data-live="lnRiders">0 人次</strong></div>
+      <div><span>当前满载率</span><strong data-live="lnLoad">0%</strong><div class="pressure-bar" data-live="lnBar"><i style="width:0%"></i></div></div>
+      <div><span>列车数</span><strong>${line.trains.length} 列 <small>/ 最多 ${MAX_TRAINS} 列</small></strong></div>
+      <div><span>建议运力</span><strong>${rec} 列 <small>高峰前补足</small></strong></div>
+    </div>
+    <div class="panel-subhead"><span>停靠站序</span><em>${line.trains.length >= rec ? '运力配置合理' : '高峰可能拥挤'}</em></div>
+    <div class="station-seq">${seq.map((id, i) => `<span class="seq-station">${G.city.stationMap[id].name}</span>${i < seq.length - 1 ? '<span class="seq-arrow">→</span>' : ''}`).join('')}</div>
+    <div class="panel-actions">
+      <button type="button" class="btn-panel gold ${tut ? 'tut-pulse' : ''}" data-action="buy-train" ${canBuy ? '' : 'disabled'}>${maxed ? '已配满 8 列列车' : '增购列车 · ' + fmtMoney(TRAIN_COST)}<small>${buySmall}</small></button>
+      <button type="button" class="btn-panel outline" data-action="toggle-line">${line.active ? '临时停运' : '恢复运营'}<small>${line.active ? '停运后乘客将重新规划路径，列车保留' : '恢复后立即重新接入线网'}</small></button>
+      <button type="button" class="btn-panel danger ${confirm ? 'confirm' : ''}" data-action="demolish-line">${confirm ? '再次点击，确认拆除线路' : '拆除线路 · 返还 ' + fmtMoney(refund)}<small>${confirm ? '拆除后不可恢复，请确认' : '保留约 35% 已投入资产，可重新规划'}</small></button>
+    </div>
+    <div class="panel-note"><b>运营提示：</b>满载率超过 85% 时站台会开始漏客，候车积压会拉低满意度。若列车已达建议值仍然拥挤，可以升级站点，或让线路绕开最堵的区段。</div>`;
+}
+function updatePanelLive() {
+  const panel = $('#detail-panel');
+  if (!G || !panel || panel.classList.contains('hidden')) return;
+  const setLive = (name, text) => { const el = panel.querySelector(`[data-live="${name}"]`); if (el) el.textContent = text; };
+  if (G.selectedStation) {
+    const st = G.city.stationMap[G.selectedStation];
+    if (!st) return;
+    const ss = G.stationState[st.id];
+    setLive('stIn', `${fmtWan(ss.todayIn * RIDERS_PER_TRIP)} 人次`);
+    const cap = waitCap(ss.level), n = ss.waiting.length, ratio = n / cap;
+    let lab = '畅通', cls = '';
+    if (n > 0 && ratio < 0.55) { lab = '舒适'; }
+    else if (ratio >= 0.55 && ratio < 0.95) { lab = '偏挤'; cls = 'mid'; }
+    else if (ratio >= 0.95) { lab = '拥挤'; cls = 'hot'; }
+    const pct = Math.min(999, Math.round(ratio * 100));
+    setLive('stPressure', n > 0 ? `${lab} ${pct}%` : lab);
+    const bar = panel.querySelector('[data-live="stBar"]');
+    if (bar) { bar.className = 'pressure-bar ' + cls; bar.firstElementChild.style.width = clamp(pct, n > 0 ? 8 : 0, 100) + '%'; }
+  } else if (G.selectedLine) {
+    const line = lineById(G.selectedLine);
+    if (!line) return;
+    setLive('lnRiders', `${fmtWan((line.todayRiders || 0) * RIDERS_PER_TRIP)} 人次`);
+    const load = clamp(lineLoad(line), 0, 1), pct = Math.round(load * 100);
+    setLive('lnLoad', line.active ? pct + '%' : '已停运');
+    const bar = panel.querySelector('[data-live="lnBar"]');
+    if (bar) {
+      bar.className = 'pressure-bar ' + (pct >= 85 ? 'hot' : pct >= 66 ? 'mid' : '');
+      bar.firstElementChild.style.width = (line.active ? clamp(pct, 0, 100) : 0) + '%';
+    }
+  }
+}
+function renderDetail(force) {
+  if (!G) return;
+  const panel = $('#detail-panel');
+  if (!panel) return;
+  const st = G.selectedStation ? G.city.stationMap[G.selectedStation] : null;
+  const line = G.selectedLine ? lineById(G.selectedLine) : null;
+  if (!st && !line) {
+    panel.classList.add('hidden');
+    panel.innerHTML = '';
+    panelSig = ''; panelMode = '';
+    document.body.classList.remove('panel-open');
+    return;
+  }
+  let html, sig, mode;
+  if (st) {
+    mode = 'station';
+    html = stationPanelHTML(st);
+    const ss = G.stationState[st.id];
+    const cost = ss.level < 3 ? UPGRADE_COSTS[ss.level - 1] : null;
+    const canUp = cost != null && G.cash >= cost;
+    const lsig = G.lines.filter(l => l.stationIds.includes(st.id)).map(l => l.id + (l.active ? 'a' : 'p')).join(',');
+    sig = ['st', st.id, ss.level, lsig, canUp ? 1 : 0, currentTutStep()].join('|');
+  } else {
+    mode = 'line';
+    html = linePanelHTML(line);
+    const canBuy = line.active && line.trains.length < MAX_TRAINS && G.cash >= TRAIN_COST;
+    sig = ['ln', line.id, line.active ? 1 : 0, line.trains.length, canBuy ? 1 : 0, G.confirmDemolishLine === line.id ? 1 : 0, currentTutStep()].join('|');
+  }
+  if (force || sig !== panelSig || mode !== panelMode) {
+    panel.innerHTML = html;
+    panelSig = sig;
+    panelMode = mode;
+  }
+  panel.classList.remove('hidden');
+  document.body.classList.add('panel-open');
+  updatePanelLive();
+}
+
+/* ============================ 修建工具条 ============================ */
+function updateDock() {
+  if (!G) return;
+  const dock = $('#build-dock'), hint = $('#map-hint');
+  if (!G.draft) {
+    dock.classList.add('hidden');
+    hint.classList.remove('hidden');
+    return;
+  }
+  dock.classList.remove('hidden');
+  hint.classList.add('hidden');
+  const ids = G.draft.ids;
+  const city = G.city;
+  const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
+  $('#dock-dot').style.background = color;
+  $('#dock-title').textContent = `规划 ${G.nextLineNo} 号线 · ${ids.length ? ids.length + ' 站待通车' : '选择起点'}`;
+  const info = lineCostFor(ids, G.cityId);
+  const over = ids.length > 0 && info.total > G.cash + 1e-6;
+  const costEl = $('#dock-cost'), noteEl = $('#dock-cost-note');
+  costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
+  noteEl.classList.toggle('over', over);
+  if (!ids.length) noteEl.textContent = '点击车站后计算造价';
+  else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
+  else noteEl.textContent = `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
+  const segEl = $('#dock-seg');
+  if (!ids.length) {
+    segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55</span>';
+  } else {
+    const names = ids.map(id => city.stationMap[id].name);
+    const shown = names.length > 4 ? names.slice(0, 4).join(' → ') + ` → … 共 ${names.length} 站` : names.join(' → ');
+    let nextLine = '继续点击车站延伸线路<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55</span>';
+    if (G.draft.hover) {
+      const last = ids[ids.length - 1];
+      const si = segmentInfo(last, G.draft.hover, G.cityId);
+      const tags = si.tags.length ? si.tags.map(t => `<span class="seg-tag">${t} ×${si.mult.toFixed(2)}</span>`).join('') : '<span class="seg-tag">平地 ×1.00</span>';
+      nextLine = `点击「${city.stationMap[G.draft.hover].name}」接入 · ${si.km.toFixed(1)} km · +${fmtMoney(si.cost)} ${tags}`;
+    }
+    segEl.innerHTML = `<b>${shown}</b><span class="seg-next">${nextLine}</span>`;
+  }
+  $('#dock-undo').disabled = ids.length === 0;
+  const finish = $('#dock-finish');
+  const disabled = ids.length < 2 || over;
+  finish.disabled = disabled;
+  $('#dock-finish-label').textContent = ids.length >= 2 ? `通车 · ${fmtMoney(info.total)}` : '通车';
+}
+
+/* ============================ 上手引导 ============================ */
+function updateTutorialUI() {
+  const el = $('#tutorial');
+  if (!el) return;
+  if (!G || G.tutorialDone) { el.classList.add('hidden'); return; }
+  const cur = currentTutStep();
+  if (cur < 0) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  $('#tut-num').textContent = `${cur + 1}/${TUT_STEPS.length}`;
+  $('#tut-text').textContent = TUT_STEPS[cur];
+  $('#tut-dots').innerHTML = TUT_STEPS.map((_, i) => `<i class="${G.tutSteps[i] ? 'done' : i === cur ? 'now' : ''}"></i>`).join('');
+}
+function skipTutorial() {
+  if (!G) return;
+  G.tutorialDone = true;
+  G.tutSteps = [true, true, true, true];
+  markTutorialSeen();
+  saveGame();
+  updateTutorialUI();
+  renderDetail(true);
+  toast('已跳过上手引导', '需要时随时点右上角「?」查看玩法手册。', 'info', 3000);
+}
+
+/* ============================ 城市铭牌 ============================ */
+function updatePlaque() {
+  if (!G) return;
+  const c = G.city;
+  $('#plaque-name').textContent = c.fullName;
+  $('#plaque-sub').textContent = c.english + ' RAIL PLAN';
+  const seal = $('#plaque-seal');
+  seal.textContent = G.cityId === 'chengdu' ? '蓉' : '栖';
+  seal.style.background = c.accent;
+}
+
+/* ============================ 游戏载入 ============================ */
+function loadGame(cityId) {
+  const saved = loadSave(cityId);
+  G = freshGame(cityId);
+  if (saved) applySavedGame(saved);
+  rebuildRoutes(true);
+  G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.highlightPair = null; G.draft = null;
+  lineStructSig = ''; corridorKey = ''; goalSig = ''; panelSig = ''; panelMode = '';
+  hover.type = null; hover.id = null;
+  if (!canvasEl) canvasEl = document.getElementById('game-canvas');
+  updatePlaque();
+  resizeCanvas();
+  fitCamera(true);
+  checkTutorial();
+  syncUI(true);
+  return { saved, hadSave: !!saved };
+}
+function syncUI(force) {
+  updateTopbar();
+  renderSidebar(force);
+  renderDetail(force);
+  updateDock();
+  updateTutorialUI();
+}
+function tickUI() {
+  if (!G) return;
+  updateTopbar();
+  if (G.confirmDemolishLine && performance.now() > G.confirmUntil) {
+    G.confirmDemolishLine = null;
+    renderDetail(true);
+  }
+  renderSidebar(false);
+  renderDetail(false);
+  updateDock();
+  updateTutorialUI();
+}
+
+/* ============================ 选城弹窗 ============================ */
+function renderCityCards() {
+  const grid = $('#city-grid');
+  if (!grid) return;
+  const ids = ['chengdu', 'yunqi'];
+  grid.innerHTML = ids.map(id => {
+    const c = CITY_DEFS[id];
+    const saved = loadSave(id);
+    const has = !!saved;
+    const districts = new Set(c.stations.map(s => s.district)).size;
+    const seal = id === 'chengdu' ? '蓉' : '栖';
+    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : 'ORIGINAL CITY';
+    const place = id === 'chengdu' ? '公园城市' : '山水新城';
+    const avg = saved ? (saved.avgRiders || 0) : 0;
+    const lc = saved ? (saved.lines ? saved.lines.length : 0) : 0;
+    return `<article class="city-card" data-city="${id}" style="--accent:${c.accent}">
+      <div class="city-preview">
+        <canvas id="preview-${id}"></canvas>
+        <span class="preview-tag">规划示意</span>
+        <span class="diff-tag">${c.difficulty} · ${c.stations.length} 站</span>
+      </div>
+      <div class="city-body">
+        <div class="city-title-row">
+          <div><span class="eyebrow">${c.english} · ${sub}</span><h2>${c.name} <em>· ${place}</em></h2></div>
+          <span class="city-seal">${seal}</span>
+        </div>
+        <p class="city-tagline">${c.tagline}</p>
+        <p class="city-intro">${c.intro}</p>
+        <ul class="feature-list">${c.features.map(f => `<li>${f}</li>`).join('')}</ul>
+        <div class="city-stats">
+          <div><b>${c.stations.length}</b><span>座车站</span></div>
+          <div><b>${districts}</b><span>个片区</span></div>
+          <div><b>¥${c.startCash.toLocaleString('en-US')}</b><span>起步资金 / 万</span></div>
+        </div>
+        <div class="city-actions">
+          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : '开始规划'}</button>
+          ${has ? `<button type="button" class="btn-text" data-reset="${id}">重新开始</button>` : ''}
+          <span class="save-note">${has ? `已开 <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : '全新开局'}</span>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  renderCityPreview($('#preview-chengdu'), 'chengdu');
+  renderCityPreview($('#preview-yunqi'), 'yunqi');
+  $('#city-close').classList.toggle('hidden', !G);
+}
+function openCityModal() {
+  if (G) saveGame();
+  const modal = $('#city-modal');
+  modal.classList.remove('hidden');
+  renderCityCards();
+}
+function closeCityModal() {
+  if (!G) return;
+  $('#city-modal').classList.add('hidden');
+  tickUI();
+}
+function startCity(cityId) {
+  if (!CITY_DEFS[cityId]) return;
+  $('#city-modal').classList.add('hidden');
+  $('#help-modal').classList.add('hidden');
+  $('#victory-modal').classList.add('hidden');
+  clearConfetti();
+  const info = loadGame(cityId);
+  fitCamera(true);
+  if (info.hadSave) {
+    toast(`欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路 · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
+  } else if (G.tutorialDone) {
+    toast(`欢迎来到${G.city.name}`, '从左侧「新建线路」开始，先连起一条能赚钱的线。', 'info', 3800);
+  }
+  tickUI();
+}
+function handleResetClick(btn, cityId) {
+  if (btn.dataset.armed === '1') {
+    deleteSave(cityId);
+    if (G && G.cityId === cityId) {
+      loadGame(cityId);
+    }
+    renderCityCards();
+    return;
+  }
+  btn.dataset.armed = '1';
+  btn.textContent = '再点一次确认';
+  setTimeout(() => {
+    if (btn.isConnected && btn.dataset.armed === '1') {
+      btn.dataset.armed = '0';
+      btn.textContent = '重新开始';
+    }
+  }, 3200);
+}
+
+/* ============================ 玩法手册 ============================ */
+function openHelp() {
+  $('#help-modal').classList.remove('hidden');
+}
+function closeHelp() {
+  $('#help-modal').classList.add('hidden');
+  if (G) tickUI();
+}
+
+/* ============================ 通关弹窗 ============================ */
+function clearConfetti() {
+  const c = $('#confetti');
+  if (c) c.innerHTML = '';
+}
+function openVictory() {
+  if (!G) return;
+  const c = G.city;
+  const days = G.history.length || (G.day - 1);
+  const stats = [
+    ['运营天数', days + ' 天'],
+    ['开通线路', G.lines.length + ' 条'],
+    ['覆盖车站', G.servedSet.size + ' 座'],
+    ['日均客流', fmtWan(G.avgRiders) + ' 人次'],
+    ['市民满意度', String(Math.round(G.satisfaction))],
+    ['累计客流', fmtWan(G.totalDelivered * RIDERS_PER_TRIP) + ' 人次']
+  ];
+  $('#victory-sub').textContent = `${c.fullName} · ${c.english}`;
+  $('#victory-text').textContent = `${days} 天里，你把 ${G.servedSet.size} 座车站、${G.lines.length} 条线路织成了一张会呼吸的网。${c.name}的地铁，已经成了市民生活的一部分。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`;
+  $('#victory-stats').innerHTML = stats.map(s => `<div><b>${s[1]}</b><span>${s[0]}</span></div>`).join('');
+  const cols = ['#e4573d', '#e9ae45', '#2a9d8f', '#2f72b8', '#d85a8a', '#8b63c7'];
+  let html = '';
+  for (let i = 0; i < 30; i++) {
+    html += `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${cols[i % cols.length]};animation-delay:${(Math.random() * 0.5).toFixed(2)}s;animation-duration:${(1.7 + Math.random() * 1.5).toFixed(2)}s;--dx:${(Math.random() * 150 - 75).toFixed(0)}px;width:${(5 + Math.random() * 3).toFixed(1)}px;height:${(9 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }
+  $('#confetti').innerHTML = html;
+  $('#victory-modal').classList.remove('hidden');
+  $('#toasts').innerHTML = '';
+}
+function closeVictory() {
+  $('#victory-modal').classList.add('hidden');
+  clearConfetti();
+  if (G) { G.pendingVictory = false; saveGame(); tickUI(); }
+}
+
+/* ============================ 画布与输入 ============================ */
+function resizeCanvas() {
+  const stage = $('#stage');
+  if (!stage || !canvasEl) return;
+  const rect = stage.getBoundingClientRect();
+  view.w = Math.max(320, Math.round(rect.width));
+  view.h = Math.max(240, Math.round(rect.height));
+  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvasEl.width = Math.round(view.w * view.dpr);
+  canvasEl.height = Math.round(view.h * view.dpr);
+  if (G) {
+    if (cam.userMoved) clampCam();
+    else fitCamera(true);
+  }
+}
+function relPos(e) {
+  const r = canvasEl.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function handleCanvasClick(sx, sy) {
+  if (!G) return;
+  const sid = stationAt(sx, sy);
+  if (sid) {
+    if (G.draft) draftAddStation(sid);
+    else selectStation(sid);
+    updateHover(sx, sy);
+    return;
+  }
+  if (G.draft) return;
+  const lid = lineAt(sx, sy);
+  if (lid) selectLine(lid);
+  else clearSelection();
+  updateHover(sx, sy);
+}
+
+function bindEvents() {
+  const sidebar = $('#sidebar');
+  const panel = $('#detail-panel');
+  const canvas = canvasEl;
+
+  // 防止侧栏悬停 / 点击时被重绘打断
+  sidebar.addEventListener('pointerdown', () => { sidebarPointerDown = true; });
+  window.addEventListener('pointerup', () => { sidebarPointerDown = false; });
+  window.addEventListener('pointercancel', () => { sidebarPointerDown = false; });
+
+  // 侧栏点击
+  sidebar.addEventListener('click', e => {
+    if (!G) return;
+    const card = e.target.closest('.line-card');
+    if (card) {
+      if (G.draft) {
+        toast('正在规划线路', '请先按 Enter 通车，或点击底部「取消」后再查看其它线路。', 'info', 2800);
+        return;
+      }
+      selectLine(card.dataset.line);
+      return;
+    }
+    const corr = e.target.closest('.corridor-card');
+    if (corr) {
+      const c = G.hotCorridors[+corr.dataset.corridor];
+      if (c) focusPair(c.a, c.b);
+    }
+  });
+  $('#btn-new-line').addEventListener('click', () => {
+    if (!G) return;
+    if (G.draft) {
+      if (G.draft.ids.length >= 2) completeDraft();
+      else toast('继续选站', '点击地图上的车站加入线路；至少 2 站后按 Enter 或再点此按钮通车。', 'info', 2800);
+      return;
+    }
+    startDraft();
+  });
+
+  // 速度按钮
+  $('#speed-group').addEventListener('click', e => {
+    const b = e.target.closest('button[data-speed]');
+    if (!b || !G) return;
+    setSpeed(+b.dataset.speed);
+  });
+  $('#city-switch').addEventListener('click', () => { if (G) openCityModal(); });
+  $('#btn-help').addEventListener('click', openHelp);
+  $('#btn-help-side').addEventListener('click', openHelp);
+  $('#help-close').addEventListener('click', closeHelp);
+  $('#help-ok').addEventListener('click', closeHelp);
+  $('#help-modal').addEventListener('click', e => { if (e.target === $('#help-modal')) closeHelp(); });
+  $('#city-close').addEventListener('click', closeCityModal);
+  $('#city-modal').addEventListener('click', e => { if (e.target === $('#city-modal') && G) closeCityModal(); });
+  $('#tut-skip').addEventListener('click', skipTutorial);
+
+  // 选城卡片
+  $('#city-grid').addEventListener('click', e => {
+    const start = e.target.closest('[data-start]');
+    if (start) { startCity(start.dataset.start); return; }
+    const reset = e.target.closest('[data-reset]');
+    if (reset) { handleResetClick(reset, reset.dataset.reset); return; }
+  });
+
+  // 修建工具条
+  $('#dock-undo').addEventListener('click', draftUndo);
+  $('#dock-cancel').addEventListener('click', cancelDraft);
+  $('#dock-finish').addEventListener('click', completeDraft);
+
+  // 地图控件
+  $('#zoom-in').addEventListener('click', () => { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.25); });
+  $('#zoom-out').addEventListener('click', () => { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 0.8); });
+  $('#zoom-fit').addEventListener('click', () => fitCamera(false));
+
+  // 详情面板操作
+  panel.addEventListener('click', e => {
+    if (!G) return;
+    const jump = e.target.closest('[data-jump-line]');
+    if (jump) { selectLine(jump.dataset.jumpLine); return; }
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    switch (btn.dataset.action) {
+      case 'close-panel': clearSelection(); break;
+      case 'upgrade-station': upgradeStation(G.selectedStation); break;
+      case 'new-line-here': if (G.selectedStation) startDraft(G.selectedStation); break;
+      case 'buy-train': buyTrain(); break;
+      case 'toggle-line': toggleSelectedLine(); break;
+      case 'demolish-line': requestDemolish(G.selectedLine); break;
+    }
+  });
+
+  // 通关弹窗
+  $('#victory-continue').addEventListener('click', closeVictory);
+  $('#victory-switch').addEventListener('click', () => { closeVictory(); openCityModal(); });
+
+  // 画布指针交互
+  canvas.addEventListener('pointerdown', e => {
+    if (!G || overlayOpen()) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const p = relPos(e);
+    drag.active = true; drag.moved = false; drag.pid = e.pointerId;
+    drag.sx = p.x; drag.sy = p.y; drag.lx = p.x; drag.ly = p.y;
+    cam.anim = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!G || overlayOpen()) return;
+    const p = relPos(e);
+    pointerInside = true;
+    pointerWorld = screenToWorld(p.x, p.y);
+    if (drag.active) {
+      const dx = p.x - drag.lx, dy = p.y - drag.ly;
+      if (Math.hypot(p.x - drag.sx, p.y - drag.sy) > 4) drag.moved = true;
+      if (drag.moved) {
+        cam.x -= dx / cam.zoom; cam.y -= dy / cam.zoom;
+        clampCam();
+        cam.tx = cam.x; cam.ty = cam.y; cam.tzoom = cam.zoom;
+        cam.userMoved = true;
+        canvas.classList.add('dragging');
+        hover.type = null; hover.id = null;
+        if (G.draft) { G.draft.hover = null; updateDock(); }
+      }
+      drag.lx = p.x; drag.ly = p.y;
+    } else {
+      updateHover(p.x, p.y);
+    }
+  });
+  const endDrag = e => {
+    if (!drag.active) return;
+    const p = relPos(e);
+    const wasMoved = drag.moved;
+    drag.active = false;
+    canvas.classList.remove('dragging');
+    try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    if (!G || overlayOpen()) return;
+    pointerWorld = screenToWorld(p.x, p.y);
+    if (!wasMoved) handleCanvasClick(p.x, p.y);
+    updateHover(p.x, p.y);
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', e => {
+    drag.active = false; canvas.classList.remove('dragging');
+    try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  canvas.addEventListener('pointerenter', e => {
+    if (!G || overlayOpen()) return;
+    pointerInside = true;
+    const p = relPos(e);
+    pointerWorld = screenToWorld(p.x, p.y);
+    updateHover(p.x, p.y);
+  });
+  canvas.addEventListener('pointerleave', () => {
+    pointerInside = false;
+    if (drag.active) return;
+    hover.type = null; hover.id = null;
+    if (G && G.draft) { G.draft.hover = null; updateDock(); }
+    canvas.classList.remove('pointer', 'crosshair');
+  });
+  canvas.addEventListener('wheel', e => {
+    if (!G || overlayOpen()) return;
+    e.preventDefault();
+    const p = relPos(e);
+    zoomAt(p.x, p.y, e.deltaY < 0 ? 1.14 : 1 / 1.14);
+  }, { passive: false });
+  canvas.addEventListener('dblclick', e => {
+    if (!G || overlayOpen()) return;
+    if (G.draft && G.draft.ids.length >= 2) completeDraft();
+  });
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (G && G.draft) draftUndo();
+  });
+
+  // 键盘
+  window.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+      if (!$('#help-modal').classList.contains('hidden')) { closeHelp(); e.preventDefault(); return; }
+      if (!$('#victory-modal').classList.contains('hidden')) { closeVictory(); e.preventDefault(); return; }
+      if (!$('#city-modal').classList.contains('hidden')) { if (G) closeCityModal(); e.preventDefault(); return; }
+      if (G && G.draft) { cancelDraft(); e.preventDefault(); return; }
+      if (G) clearSelection();
+      return;
+    }
+    if (!G || overlayOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === ' ') { e.preventDefault(); setSpeed(0); }
+    else if (k === '1') setSpeed(1);
+    else if (k === '2') setSpeed(2);
+    else if (k === '3' || k === '4') setSpeed(4);
+    else if (k === 'Enter') { if (G.draft) { e.preventDefault(); completeDraft(); } }
+    else if (k === 'Backspace' || k === 'Delete') { if (G.draft) { e.preventDefault(); draftUndo(); } }
+    else if (k === 'f' || k === 'F') fitCamera(false);
+    else if (k === '+' || k === '=') { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.25); }
+    else if (k === '-') { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 0.8); }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    if (G) { if (!cam.userMoved) fitCamera(true); else clampCam(); }
+  });
+  window.addEventListener('beforeunload', () => { if (G) saveGame(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G) saveGame(); });
+}
+
+/* ============================ 主循环 ============================ */
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min(0.06, Math.max(0.001, (ts - lastTs) / 1000));
+  lastTs = ts;
+  if (!G) return;
+  updateCamera(dt);
+  if (!overlayOpen() && !G.paused) {
+    let total = dt * G.speed, guard = 0;
+    while (total > 1e-6 && guard++ < 16) {
+      const s = Math.min(total, 0.022);
+      simulate(s);
+      total -= s;
+      if (G.pendingVictory) break;
+    }
+  }
+  if (G.pendingVictory) { G.pendingVictory = false; openVictory(); }
+  render(ts);
+  uiAcc += dt;
+  if (uiAcc >= 0.12) { uiAcc = 0; tickUI(); }
+}
+
+function init() {
+  canvasEl = document.getElementById('game-canvas');
+  bindEvents();
+  resizeCanvas();
+  openCityModal();
+  document.getElementById('app').classList.remove('is-loading');
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('DOMContentLoaded', init);
