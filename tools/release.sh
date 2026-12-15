@@ -6,6 +6,7 @@
 #
 # 发版前请先在 js/changelog.js 里改好 APP_VERSION，并在 CHANGELOG 最前面
 # 加上这一版的更新说明，再运行本脚本。
+# 何时才能发版、版本号怎么升：见 docs/versioning.md（本项目强制标准）。
 # 注意：macOS 自带的是旧版 bash，所有变量都写成 ${NAME} 的形式，避免和后面的中文标点粘在一起。
 # ============================================================
 set -euo pipefail
@@ -38,7 +39,7 @@ if [[ "${APP_VER}" != "${VERSION}" ]]; then
   echo "版本号不一致：js/changelog.js 里的 APP_VERSION 是 ${APP_VER}，脚本要发布的是 ${VERSION}。"
   echo "请先把两者改成同一个版本号再发布。"; exit 1
 fi
-if ! grep -q "version: '${VERSION}'" js/changelog.js; then
+if ! grep -qE "['\"]version['\"]: *['\"]${VERSION}['\"]" js/changelog.js; then
   echo "js/changelog.js 的 CHANGELOG 里还没有 ${VERSION} 的记录，请先补上版本日志。"; exit 1
 fi
 
