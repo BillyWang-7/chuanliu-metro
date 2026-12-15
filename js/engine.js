@@ -66,7 +66,7 @@ const bell = (x, c, w) => Math.exp(-0.5 * Math.pow((x - c) / w, 2));
 /* ============================ 地形与区段造价 ============================ */
 const TERRAIN_CACHE = {};
 function terrainFor(cityId) {
-  const key = cityId === 'blank' ? 'yunqi' : cityId;
+  const key = cityId === 'blank' ? 'chengdu' : cityId;
   if (TERRAIN_CACHE[key]) return TERRAIN_CACHE[key];
   let t;
   if (key === 'chengdu') {
@@ -332,8 +332,10 @@ function freshGame(cityId) {
       g.spawnAcc[s.id] = 0;
     });
   } else if (typeof plannerSeedCity === 'function') {
-    // 自由大城开局自带 26 座既有站，其余车站由玩家亲手新建
-    plannerSeedCity(g);
+    // 播种时需要 plannerSiteInfo 看到当前城市（此时 G 还是上一座城），临时切换全局状态
+    const prevG = G;
+    G = g;
+    try { plannerSeedCity(g); } finally { G = prevG; }
   }
   return g;
 }
@@ -407,7 +409,6 @@ function loadSave(cityId) {
     if (!d || d.v !== 2 || d.cityId !== cityId) return null;
     // 云栖从 1600×1040 的山水新城改为 5000×5000 的山海自由城，旧档不兼容，重开避免坐标错乱
     if (cityId === 'yunqi' && (d.modeRev || 0) < 4) return null;
-    if (cityId === 'blank') return null;
     return d;
   } catch (e) { return null; }
 }
@@ -428,8 +429,8 @@ function applySavedGame(saved) {
     let maxNo = 0;
     G.city.stations.forEach(s => { const m = /^P(\d+)$/.exec(s.id); if (m) maxNo = Math.max(maxNo, +m[1]); });
     G.nextStationNo = Math.max(saved.nextStationNo || 1, maxNo + 1);
-    // 旧档迁移：modeRev 3 是成都版自由大城，站点坐标已不适用山海云栖
-    if (saved.modeRev !== 4 && typeof plannerTopUpPresets === 'function') {
+    // 成都自由大城旧档：补齐历史既有站（云栖旧档因世界重做在 loadSave 处已拒绝）
+    if (G.cityId === 'blank' && saved.modeRev !== 4 && typeof plannerTopUpPresets === 'function') {
       plannerTopUpPresets(G);
     }
   }

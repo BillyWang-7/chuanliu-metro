@@ -37,6 +37,11 @@ const PREVIEW_CONFIGS = {
     routeWidth: 3.0, dot: 2.3, isFree: false,
     labels: ['市民中心', '大学城', '东港', '云栖南站', '度假区']
   },
+  blank: {
+    routeWidth: 2.9, dot: 2.2, isFree: true,
+    labels: ['天府广场', '春熙路', '兴隆湖', '天府机场', '淮州新城', '黑龙滩'],
+    buildSpots: [[2058, 660], [150, 1206], [1462, 1212], [944, 1180]]
+  },
 };
 
 const PREVIEW_LINES = {
@@ -63,18 +68,26 @@ const PREVIEW_LINES = {
     { no: '8', color: '#6b8ea8', names: ['离岛机场','月牙岛','珊瑚岛','东海机场','跨海大桥','深水港','滨海CBD'] },
     { no: '9', color: '#8a7a46', names: ['雪山观景台','雪域新城','风吹草原','高原湖城','西部机场','云栖北站','市民中心','高铁枢纽','云湖西岸','云湖度假区'] },
     { no: '10', color: '#4f7f5f', names: ['大学城','师大校区','理工大','科创谷','软件园','云栖南站','会展中心','高铁枢纽','滨江塔'] }
-  ]
+  ],
+  blank: [
+    { no: '1', color: '#c9472f', names: ['火车北站','文殊院','天府广场','春熙路','省体育馆','火车南站','金融城','孵化园','兴隆湖','三岔湖','天府机场北','天府机场','空港南'] },
+    { no: '2', color: '#2b5e8c', names: ['郫都','犀浦','茶店子','宽窄巷子','天府广场','春熙路','成都东客站','成都大学','龙泉驿','简州新城','淮州新城','云顶山','沱江湾'] },
+    { no: '3', color: '#2f7f6d', names: ['温江','新津','天府农博园','黑龙滩','蔡桥','锦里','天府广场','建设路','龙潭寺','东安湖','龙马湖','沱江湾'] },
+    { no: '4', color: '#d98a35', loop: true, names: ['火车北站','建设路','成都东客站','三圣乡','火车南站','金融城','锦城湖','省体育馆','人民公园','宽窄巷子'] },
+    { no: '5', color: '#7a5aa6', names: ['双流机场','怡心湖','视高','天府文创城','柴桑河湿地','丹景台','空港南','养马河','简阳老城','东溪'] },
+    { no: '6', color: '#1f8b8b', names: ['新都','成都医学院','淮州新城','沱江新城','简阳南','简阳老城','东溪'] }
+  ],
 };
 
 /* 把这些线路里的站名换成真实地图坐标；自由大城用既有站 + 补充地名 */
 function previewResolveRoutes(cityId) {
   const selfBuild = !!(CITY_DEFS[cityId] && CITY_DEFS[cityId].selfBuild);
-  const source = selfBuild ? plannerPlaces() : CITY_DEFS[cityId].stations;
+  const source = selfBuild ? plannerPlacesFor(cityId) : CITY_DEFS[cityId].stations;
   const byName = new Map(source.map(p => [p.name, [p.x, p.y]]));
   const lines = PREVIEW_LINES[cityId].map(l => ({ ...l, names: l.names.slice() }));
   // 既有站全部纳入线网：未覆盖的站按地理最近点插入一条线路
   const allStations = selfBuild
-    ? FREE_PRESET_PLACES.map(n => ({ name: n, p: byName.get(n) })).filter(o => o.p)
+    ? plannerPresetsFor(cityId).map(n => ({ name: n, p: byName.get(n) })).filter(o => o.p)
     : CITY_DEFS[cityId].stations.map(s => ({ name: s.name, p: [s.x, s.y] }));
   const covered = new Set(lines.reduce((a, l) => a.concat(l.names), []));
   allStations.forEach(({ name, p }) => {
@@ -152,7 +165,7 @@ function renderCityPreview(canvas, cityId) {
   const addPt = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
   cfg.routes.forEach(r => r.pts.forEach(p => addPt(p[0], p[1])));
   if (cfg.isFree && typeof plannerPlaces === 'function') {
-    plannerPlaces().forEach(p => { if (FREE_PRESET_PLACES.includes(p.name)) addPt(p[0], p[1]); });
+    plannerPlacesFor(cityId).forEach(p => { if (plannerPresetsFor(cityId).includes(p.name)) addPt(p[0], p[1]); });
   }
   const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
   const margin = Math.max(bw, bh) * 0.07;
@@ -190,9 +203,9 @@ function renderCityPreview(canvas, cityId) {
   c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
 
   // 5) 自由大城：淡淡的重点功能区 + 既有站小点
-  if (cfg.isFree && typeof PLANNER_ZONES !== 'undefined') {
+  if (cfg.isFree && typeof plannerZonesFor === 'function') {
     c.save();
-    PLANNER_ZONES.forEach(z => {
+    plannerZonesFor(cityId).forEach(z => {
       if (z.tier !== 1) return;
       const pts = z.poly.map(p => { const q = P(p[0], p[1]); return [q[0], q[1]]; });
       sPath(c, pts, true);
@@ -201,8 +214,8 @@ function renderCityPreview(canvas, cityId) {
     });
     c.restore();
     if (typeof plannerPlaces === 'function') {
-      plannerPlaces().forEach(p => {
-        if (!FREE_PRESET_PLACES.includes(p.name)) return;
+      plannerPlacesFor(cityId).forEach(p => {
+        if (!plannerPresetsFor(cityId).includes(p.name)) return;
         const q = P(p.x, p.y);
         if (q[0] < 6 || q[0] > cw - 6 || q[1] < 6 || q[1] > ch - 6) return;
         const rr = 2.5 * Math.max(0.85, Math.min(1.6, u));
@@ -252,7 +265,7 @@ function renderCityPreview(canvas, cityId) {
 
   // 8a) 重点站名：只标几座地标站，避免小卡片变成字海
   if (cfg.labels && cfg.labels.length) {
-    const byName = new Map(((CITY_DEFS[cityId] && CITY_DEFS[cityId].selfBuild) ? plannerPlaces() : CITY_DEFS[cityId].stations).map(p => [p.name, p]));
+    const byName = new Map(((CITY_DEFS[cityId] && CITY_DEFS[cityId].selfBuild) ? plannerPlacesFor(cityId) : CITY_DEFS[cityId].stations).map(p => [p.name, p]));
     const taken = [];
     ctx_save_label: {
       c.save();

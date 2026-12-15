@@ -173,6 +173,47 @@ const CITY_DEFS = {
     ],
     sampleLines: [],
     stations: []
+  },
+
+  blank: {
+    id: 'blank',
+    baseCity: 'chengdu',
+    selfBuild: true,
+    name: '成都',
+    fullName: '成都 · 自由大城',
+    modeName: '自由大城',
+    english: 'OPEN CITY',
+    tagline: '一座 2400×1500 的大成都：既有车站已经亮灯，剩下的线网与新城由你亲手补完。',
+    intro: '从龙泉山、沱江到三岔湖与黑龙滩，从春熙路到淮州、简州、新津与视高——这座大城把山地、江河、湖泊、田园、机场与新城都装进同一张图。26 座既有站免费接入，你也可以在 66 片功能区里任意选址新建车站，用 ¥1.2 亿起步资金规划属于你的大都市圈。',
+    difficulty: '自由',
+    stars: 2,
+    accent: '#2f6f63',
+    accentSoft: '#dcebe5',
+    startCash: 12000,
+    startDay: 1,
+    startHour: 6,
+    seed: 20260618,
+    features: ['2400×1500 大成都 · 山地 / 江河 / 湖泊 / 田园 / 空港 / 新城', '26 座既有站免费接入 + 可亲手新建车站，9 类功能区共 66 片', '98 处地名 · 19 个片区 · 缩放分层阅读', '¥1.2 亿起步资金，自由经营大都市圈'],
+    cardStats: [
+      { num: '26', label: '座既有站' },
+      { num: '98', label: '处地名' },
+      { num: '¥12,000', label: '起步资金 / 万' }
+    ],
+    completionBonus: 2000,
+    milestones: [
+      { id: 'm1', riders: 120000, cash: 600, title: '首航补贴到账', note: '自由大城日均客流突破 12 万，市财政拨付首批运营补贴。' },
+      { id: 'm2', riders: 300000, cash: 1200, title: 'TOD 开发反哺', note: '既有站与新建站共同带动沿线地块升值，获得综合开发收益。' },
+      { id: 'm3', riders: 520000, cash: 2000, title: '绿色出行示范城市', note: '客流突破 52 万，省级奖励资金已到账。' }
+    ],
+    goals: [
+      { id: 'lines', type: 'lines', label: '开通 4 条地铁线路', target: 4, unit: '条' },
+      { id: 'custom', type: 'custom', label: '亲手新建 10 座车站', target: 10, unit: '座' },
+      { id: 'variety', type: 'variety', label: '线网覆盖 7 种功能区类型', target: 7, unit: '种' },
+      { id: 'riders', type: 'riders', label: '近 3 日日均客流 48 万', target: 480000, unit: '人次' },
+      { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 80', target: 80, unit: '' }
+    ],
+    sampleLines: [],
+    stations: []
   }
 };
 

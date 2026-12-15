@@ -184,6 +184,20 @@ const PLANNER_ZONES = PLANNER_ZONE_DEFS.map((z, i) => Object.assign({}, z, {
   poly: plannerZonePoly(z, i)
 }));
 
+/* 两张自由地图各有自己的功能区 / 地名 / 既有站数据 */
+const YQ_DATA = {
+  world: 'yunqi', terrain: 'yunqi',
+  zones: PLANNER_ZONES, freePlaces: PLANNER_FREE_PLACES, extraPlaces: PLANNER_EXTRA_PLACES,
+  presets: FREE_PRESET_PLACES, districts: PLANNER_DISTRICTS
+};
+function plannerData(cityId) {
+  const cid = cityId || (G && G.cityId) || 'yunqi';
+  return cid === 'blank' && typeof CD_DATA !== 'undefined' ? CD_DATA : YQ_DATA;
+}
+function plannerZonesFor(cityId) { return plannerData(cityId).zones; }
+function plannerDistrictsFor(cityId) { return plannerData(cityId).districts; }
+function plannerPresetsFor(cityId) { return plannerData(cityId).presets; }
+
 function plannerZoneNorm(z, x, y) {
   const dx = x - z.cx, dy = y - z.cy;
   const c = Math.cos(-(z.rot || 0)), s = Math.sin(-(z.rot || 0));
@@ -193,9 +207,9 @@ function plannerZoneNorm(z, x, y) {
 }
 
 /* 返回点位命中的功能区（重叠时取更靠近中心的功能区，核心区略有加成） */
-function plannerZoneAt(x, y) {
+function plannerZoneAtFor(cityId, x, y) {
   let best = null, bestScore = Infinity;
-  for (const z of PLANNER_ZONES) {
+  for (const z of plannerZonesFor(cityId)) {
     const q = plannerZoneNorm(z, x, y);
     if (!q.inside) continue;
     const score = q.t - (z.tier === 1 ? 0.07 : 0);
@@ -203,25 +217,31 @@ function plannerZoneAt(x, y) {
   }
   return best;
 }
+function plannerZoneAt(x, y) { return plannerZoneAtFor((G && G.cityId) || 'yunqi', x, y); }
 
-let _plannerPlaces = null;
-function plannerPlaces() {
-  if (_plannerPlaces) return _plannerPlaces;
-  const cd = CITY_DEFS.yunqi;
-  const list = (cd.stations || []).map(s => ({
+const _plannerPlaces = {};
+function plannerPlacesFor(cityId) {
+  const cid = cityId || (G && G.cityId) || 'yunqi';
+  if (_plannerPlaces[cid]) return _plannerPlaces[cid];
+  const d = plannerData(cid);
+  // 成都自由大城沿用经典成都的地名坐标做命名基准；云栖自由城用云栖自己的功能区的地名
+  const def = cid === 'blank' ? CITY_DEFS.chengdu : (CITY_DEFS[cid] || CITY_DEFS.yunqi);
+  const list = (def.stations || []).map(s => ({
     name: s.name, x: s.x, y: s.y, type: s.type, demand: s.demand, minor: false
   }));
-  PLANNER_FREE_PLACES.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: 'residential', demand: 11, minor: false }));
-  PLANNER_EXTRA_PLACES.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: 'leisure', demand: 4, minor: true }));
-  _plannerPlaces = list;
+  d.freePlaces.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: p.type || 'residential', demand: p.demand || 11, minor: false }));
+  d.extraPlaces.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: 'leisure', demand: p.demand || 4, minor: true }));
+  _plannerPlaces[cid] = list;
   return list;
 }
+function plannerPlaces() { return plannerPlacesFor(); }
 
 /* 点位是否不可建站：河流 / 湖泊 / 出界 */
 function plannerTerrainBlock(x, y) {
-  const world = worldOf('yunqi');
+  const d = plannerData();
+  const world = worldOf(d.world);
   if (x < 26 || y < 26 || x > world.w - 26 || y > world.h - 26) return true;
-  const ter = terrainFor('yunqi');
+  const ter = terrainFor(d.terrain);
   // 已知地名点（如火车南站、锦里）本身就在江岸，允许贴岸设站，只拦截真正落水的点位
   let onNamedPlace = false;
   for (const p of plannerPlaces()) {
@@ -250,7 +270,7 @@ function plannerDirName(base, dx, dy) {
    cityOverride 用于开局播种既有站（此时全局 G 尚未建立） */
 let _siteCache = { key: '', info: null };
 function plannerSiteInfo(wx, wy, cityOverride) {
-  const city = cityOverride || (G && G.city ? G.city : CITY_DEFS.yunqi);
+  const city = cityOverride || (G && G.city ? G.city : CITY_DEFS[plannerData().world] || CITY_DEFS.yunqi);
   const useCache = !cityOverride;
   const cacheKey = useCache
     ? `${G && G.cityId}|${city.stations.length}|${G ? G.nextStationNo : 0}|${Math.round(wx * 2)}|${Math.round(wy * 2)}`
@@ -293,7 +313,7 @@ function plannerSiteInfo(wx, wy, cityOverride) {
     } else {
       // 既不在功能区、也不靠地名：按最近片区题字 + 方位命名
       let d0 = null, dd = Infinity;
-      for (const d of PLANNER_DISTRICTS) {
+      for (const d of plannerDistrictsFor()) {
         const k = dist(wx, wy, d.x, d.y);
         if (k < dd) { dd = k; d0 = d; }
       }
@@ -363,7 +383,7 @@ function plannerSeedCity(g) {
   const city = g.city;
   const byName = {};
   plannerPlaces().forEach(p => { if (!p.minor) byName[p.name] = p; });
-  FREE_PRESET_PLACES.forEach((name, idx) => {
+  plannerPresetsFor().forEach((name, idx) => {
     const pl = byName[name];
     if (!pl) return;
     const info = plannerSiteInfo(pl.x, pl.y, city);
@@ -389,7 +409,7 @@ function plannerTopUpPresets(g) {
   const byName = {};
   plannerPlaces().forEach(p => { if (!p.minor) byName[p.name] = p; });
   let added = 0;
-  FREE_PRESET_PLACES.forEach(name => {
+  plannerPresetsFor().forEach(name => {
     if (usedNames.has(name)) return;
     const pl = byName[name];
     if (!pl) return;
@@ -425,7 +445,7 @@ function drawPlannerZones(ctx, now, nf) {
     if (hz) hoverZoneId = hz.id;
   }
   ctx.save();
-  for (const z of PLANNER_ZONES) {
+  for (const z of plannerZonesFor()) {
     // 视口裁剪：页面放大后只绘制屏幕内的功能区，减少大城 66 片区域的重复路径开销
     const sc = worldToScreen(z.cx, z.cy);
     const reach = Math.max(z.rx, z.ry) * zoom * 1.22;
@@ -473,7 +493,7 @@ function plannerDrawDistrictLabels(ctx, zoom) {
   ctx.textBaseline = 'middle';
   ctx.font = font;
   ctx.lineJoin = 'round';
-  for (const d of PLANNER_DISTRICTS) {
+  for (const d of plannerDistrictsFor()) {
     const p = worldToScreen(d.x, d.y);
     if (p.x < 335 || p.x > view.w - 24 || p.y < 18 || p.y > view.h - 18) continue;
     const chars = Array.from(d.name);
@@ -503,7 +523,7 @@ function plannerDrawZoneLabels(ctx, zoom, taken, occ) {
     if (hz) hoverZoneId = hz.id;
   }
   const list = [];
-  for (const z of PLANNER_ZONES) {
+  for (const z of plannerZonesFor()) {
     const hot = z.id === siteZoneId || z.id === hoverZoneId;
     const focused = focus === z.type;
     if (focus && !focused && !hot) continue;
@@ -705,7 +725,8 @@ function plannerDrawBubble(ctx, px, py, info, pending) {
 
 function drawPlannerSitePreview(ctx, now) {
   if (!G || !G.planSite) return;
-  const world = worldOf('yunqi');
+  const d = plannerData();
+  const world = worldOf(d.world);
   // 待建站标记 + 信息气泡
   if (G.site) {
     const info = plannerSiteInfo(G.site.x, G.site.y);

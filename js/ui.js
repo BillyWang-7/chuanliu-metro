@@ -601,7 +601,7 @@ function updatePlaque() {
   if (!G) return;
   const c = G.city;
   $('#plaque-name').textContent = c.fullName;
-  $('#plaque-sub').textContent = c.selfBuild ? 'YUNQI · NATION RAIL PLAN' : c.english + ' RAIL PLAN';
+  $('#plaque-sub').textContent = G.cityId === 'blank' ? 'CHENGDU · OPEN CITY' : c.selfBuild ? 'YUNQI · NATION RAIL PLAN' : c.english + ' RAIL PLAN';
   const seal = $('#plaque-seal');
   seal.textContent = G.cityId === 'yunqi' ? '栖' : '蓉';
   seal.style.background = c.accent;
@@ -739,16 +739,17 @@ function updateHoverTip() {
 function renderCityCards() {
   const grid = $('#city-grid');
   if (!grid) return;
-  const ids = ['chengdu', 'yunqi'];
+  const ids = ['chengdu', 'blank', 'yunqi'];
   grid.innerHTML = ids.map(id => {
     const c = CITY_DEFS[id];
-    const isBlank = !!CITY_DEFS[id].selfBuild;
+    const isBlank = id === 'blank';
+    const isFree = !!CITY_DEFS[id].selfBuild;
     const saved = loadSave(id);
     const has = !!saved;
     const districts = new Set(CITIES_DISTRICTS(id)).size;
     const seal = id === 'yunqi' ? '栖' : '蓉';
-    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : isBlank ? '山海自由城' : 'ORIGINAL CITY';
-    const place = id === 'chengdu' ? '公园城市' : isBlank ? '山海自由城' : '山水新城';
+    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : isBlank ? '自由模式' : isFree ? '山海自由城' : 'ORIGINAL CITY';
+    const place = id === 'chengdu' ? '公园城市' : isBlank ? '自由大城' : isFree ? '山海自由城' : '山水新城';
     const avg = saved ? (saved.avgRiders || 0) : 0;
     const lc = saved && saved.lines ? saved.lines.length : 0;
     const sc = saved && saved.stations ? saved.stations.length : 0;
@@ -764,9 +765,9 @@ function renderCityCards() {
     return `<article class="city-card ${isBlank ? 'new-mode' : ''}" data-city="${id}" style="--accent:${c.accent}">
       <div class="city-preview">
         <canvas id="preview-${id}"></canvas>
-        <span class="preview-tag">${isBlank ? '山海自由城 · 线网示意' : '线网规划 · 示意'}</span>
+        <span class="preview-tag">${isBlank ? '自由大城 · 线网示意' : isFree ? '山海自由城 · 线网示意' : '线网规划 · 示意'}</span>
         ${isBlank ? '<span class="mode-ribbon">自由模式</span>' : ''}
-        <span class="diff-tag">${c.difficulty} · ${isBlank ? '既有 + 自建' : c.stations.length + ' 站'}</span>
+        <span class="diff-tag">${c.difficulty} · ${isBlank ? '既有 + 自建' : isFree ? '既有 + 自建' : c.stations.length + ' 站'}</span>
       </div>
       <div class="city-body">
         <div class="city-title-row">
@@ -780,7 +781,7 @@ function renderCityCards() {
           ${stats.map(st => `<div><b>${st.num}</b><span>${st.label}</span></div>`).join('')}
         </div>
         <div class="city-actions">
-          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : (isBlank ? '进入山海自由城' : '开始规划')}</button>
+          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : (isBlank ? '进入自由大城' : isFree ? '进入山海自由城' : '开始规划')}</button>
           ${has ? `<button type="button" class="btn-text" data-reset="${id}">重新开始</button>` : ''}
           <span class="save-note">${saveNote}</span>
         </div>
@@ -788,6 +789,7 @@ function renderCityCards() {
     </article>`;
   }).join('');
   renderCityPreview($('#preview-chengdu'), 'chengdu');
+  renderCityPreview($('#preview-blank'), 'blank');
   renderCityPreview($('#preview-yunqi'), 'yunqi');
   watchCityPreviews();
   $('#city-close').classList.toggle('hidden', !G);
@@ -798,7 +800,7 @@ let previewObserver = null, previewRaf = 0;
 function rerenderCityPreviews() {
   const modal = $('#city-modal');
   if (!modal || modal.classList.contains('hidden')) return;
-  ['chengdu', 'yunqi'].forEach(id => renderCityPreview($('#preview-' + id), id));
+  ['chengdu', 'blank', 'yunqi'].forEach(id => renderCityPreview($('#preview-' + id), id));
 }
 function watchCityPreviews() {
   if (typeof ResizeObserver === 'undefined') return;
@@ -812,7 +814,7 @@ function watchCityPreviews() {
   document.querySelectorAll('.city-preview').forEach(el => previewObserver.observe(el));
 }
 function CITIES_DISTRICTS(id) {
-  if (CITY_DEFS[id].selfBuild) return PLANNER_ZONES.map(z => z.name);
+  if (CITY_DEFS[id].selfBuild) return plannerDistrictsFor(id).map(d => d.name);
   return CITY_DEFS[id].stations.map(s => s.district);
 }
 function openCityModal() {
@@ -840,9 +842,10 @@ function startCity(cityId) {
   const sm = $('#speed-menu'); if (sm) sm.classList.add('hidden');
   fitCamera(true);
   if (info.hadSave) {
-    toast(G.city.selfBuild ? '欢迎回到山海自由城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座车站（自建 ' + G.city.stations.filter(s => s.custom).length + '）' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
+    toast(G.cityId === 'blank' ? '欢迎回到成都自由大城' : G.city.selfBuild ? '欢迎回到山海自由城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座车站（自建 ' + G.city.stations.filter(s => s.custom).length + '）' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
   } else if (G.tutorialDone) {
-    if (G.city.selfBuild) toast('山海云栖 · 既有站 + 自建站', `5000×5000 的山海国土已就绪：${G.city.stations.length} 座既有站从雪域亮到东海，79 片功能区等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
+    if (G.cityId === 'blank') toast('成都 · 自由大城', `2400×1500 的大成都已就绪：${G.city.stations.length} 座既有站已亮灯，66 片功能区等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
+    else if (G.city.selfBuild) toast('山海云栖 · 既有站 + 自建站', `5000×5000 的山海国土已就绪：${G.city.stations.length} 座既有站从雪域亮到东海，79 片功能区等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
     else toast(`欢迎来到${G.city.name}`, '从左侧「新建线路」开始，先连起一条能赚钱的线。', 'info', 3800);
   }
   tickUI();

@@ -11,15 +11,15 @@ const BG_SCALE = 2;
 const CITY_WORLD = {
   chengdu: { w: 2400, h: 1500 },
   yunqi: { w: 5000, h: 5000 },
-  blank: { w: 5000, h: 5000 }   // 旧存档标识：现在同样指向山海云栖
+  blank: { w: 2400, h: 1500 }   // 成都 · 自由大城
 };
-const BG_SCALES = { chengdu: 2, yunqi: 0.72, blank: 0.72 };
+const BG_SCALES = { chengdu: 2, yunqi: 0.72, blank: 2 };
 function bgScaleFor(cityId) { return BG_SCALES[cityId] || 1; }
 function worldOf(cityId) {
   return CITY_WORLD[cityId] || CITY_WORLD.chengdu;
 }
 function bgKeyFor(cityId) {
-  return cityId === 'blank' ? 'yunqi' : cityId;
+  return cityId === 'blank' ? 'chengdu' : cityId;
 }
 /* 山海云栖的东海海岸线：底图、地形判定与选址共用同一条曲线 */
 function coastX(y) {
