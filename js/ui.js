@@ -108,7 +108,7 @@ function loadColor(load) {
 function lineListHTML() {
   if (!G.lines.length) {
     return G.city.selfBuild
-      ? '<div class="line-empty"><b>还没有线路。</b><br>先点「选址建站」建两座以上车站，再点「新建线路」把它们连起来。</div>'
+      ? '<div class="line-empty"><b>还没有线路。</b><br>点击「新建线路」把既有站连成第一条线，也可以先用「选址建站」亲手加一座新站。</div>'
       : '<div class="line-empty"><b>还没有线路。</b><br>点击下方「新建线路」，连接你的第一对车站。</div>';
   }
   return G.lines.map(l => {
@@ -186,7 +186,7 @@ function renderSidebar(force) {
       const zSig = (G.zoneFocus || '') + '|' + PLANNER_LEGEND.map(l => counts[l.type] || 0).join(',') + '|' + currentTutStep();
       if (force || zSig !== zoneLegendSig) {
         zoneLegendSig = zSig;
-        $('#zone-legend-meta').textContent = `已建 ${G.city.stations.length} 站`;
+        $('#zone-legend-meta').textContent = `共 ${G.city.stations.length} 站`;
         $('#zone-legend').innerHTML = PLANNER_LEGEND.map(l => {
           const n = counts[l.type] || 0;
           const meta = TYPE_META[l.type];
@@ -258,6 +258,7 @@ function stationPanelHTML(st) {
   const activeLines = lines.filter(l => l.active);
   const meta = TYPE_META[st.type];
   const isCustom = !!st.custom;
+  const isPreset = !!st.preset;
   const rmConfirm = G.confirmRemoveStation === st.id;
   const level = ss.level;
   const inter = activeLines.length >= 2;
@@ -275,13 +276,13 @@ function stationPanelHTML(st) {
     : '';
   return `<div class="panel-accent" style="background:${accent}"></div>
     <div class="panel-head">
-      <div><span class="eyebrow">${isCustom ? '自建站 · 潜力 ' + '★'.repeat(st.rating || 3) : 'STATION'} · ${st.district}</span><h3>${st.name}</h3></div>
+      <div><span class="eyebrow">${isCustom ? '自建站 · 潜力 ' + '★'.repeat(st.rating || 3) : (isPreset ? '既有站 · 潜力 ' + '★'.repeat(st.rating || 3) : 'STATION')} · ${st.district}</span><h3>${st.name}</h3></div>
       <button type="button" class="panel-close" data-action="close-panel" aria-label="关闭">×</button>
     </div>
     <div class="tag-row">
       <span class="type-chip" style="--c:${meta.color};--c-soft:${meta.color}1f">${meta.label}</span>
       <span class="level-chip">${STATION_LEVELS[level - 1]} <span class="level-pips">${[1, 2, 3].map(i => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span></span>
-      ${isCustom ? `<span class="inter-chip self-chip">自建站 · ${fmtMoney(st.buildCost || 0)}</span>` : ''}
+      ${isCustom ? `<span class="inter-chip self-chip">自建站 · ${fmtMoney(st.buildCost || 0)}</span>` : (isPreset ? '<span class="inter-chip preset-chip">既有站 · 免费接入</span>' : '')}
       ${inter ? `<span class="inter-chip">换乘站 · ${activeLines.length} 线交汇</span>` : ''}
     </div>
     <p class="panel-desc">${st.desc}</p>
@@ -586,7 +587,7 @@ function updatePlaque() {
   if (!G) return;
   const c = G.city;
   $('#plaque-name').textContent = c.fullName;
-  $('#plaque-sub').textContent = G.cityId === 'blank' ? 'CHENGDU · BLANK CANVAS' : c.english + ' RAIL PLAN';
+  $('#plaque-sub').textContent = G.cityId === 'blank' ? 'CHENGDU · OPEN CITY' : c.english + ' RAIL PLAN';
   const seal = $('#plaque-seal');
   seal.textContent = G.cityId === 'yunqi' ? '栖' : '蓉';
   seal.style.background = c.accent;
@@ -623,7 +624,7 @@ function updateZoomChip() {
   if (!G || !G.city.selfBuild) { chip.classList.add('hidden'); return; }
   chip.classList.remove('hidden');
   const z = cam.zoom;
-  const txt = z < 0.62 ? '片区总览 · 滚轮放大看地名' : z < 0.95 ? '功能区与地名 · 继续放大看街区' : '街区详图 · 全部地名已显示';
+  const txt = z < 0.52 ? '片区总览 · 滚轮放大看地名' : z < 0.9 ? '功能区与地名 · 继续放大看街区' : '街区详图 · 全部地名已显示';
   if (chip.textContent !== txt) chip.textContent = txt;
 }
 function tickUI() {
@@ -656,8 +657,8 @@ function renderCityCards() {
     const has = !!saved;
     const districts = new Set(CITIES_DISTRICTS(id)).size;
     const seal = id === 'yunqi' ? '栖' : '蓉';
-    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : isBlank ? '自建站点模式' : 'ORIGINAL CITY';
-    const place = id === 'chengdu' ? '公园城市' : isBlank ? '白纸锦城' : '山水新城';
+    const sub = id === 'chengdu' ? 'SICHUAN · CHINA' : isBlank ? '自由模式' : 'ORIGINAL CITY';
+    const place = id === 'chengdu' ? '公园城市' : isBlank ? '自由大城' : '山水新城';
     const avg = saved ? (saved.avgRiders || 0) : 0;
     const lc = saved && saved.lines ? saved.lines.length : 0;
     const sc = saved && saved.stations ? saved.stations.length : 0;
@@ -668,14 +669,14 @@ function renderCityCards() {
     ];
     let saveNote;
     if (!has) saveNote = '全新开局';
-    else if (isBlank) saveNote = avg > 0 ? `已建 <b>${sc}</b> 站 · <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `已建 <b>${sc}</b> 站 · <b>${lc}</b> 条线`;
+    else if (isBlank) saveNote = avg > 0 ? `共 <b>${sc}</b> 站 · <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `共 <b>${sc}</b> 站 · <b>${lc}</b> 条线`;
     else saveNote = avg > 0 ? `已开 <b>${lc}</b> 条线 · 日均 <b>${fmtWan(avg)}</b>` : `已开 <b>${lc}</b> 条线 · 运营中`;
     return `<article class="city-card ${isBlank ? 'new-mode' : ''}" data-city="${id}" style="--accent:${c.accent}">
       <div class="city-preview">
         <canvas id="preview-${id}"></canvas>
-        <span class="preview-tag">${isBlank ? '自建站点 · 自由选址' : '规划示意'}</span>
-        ${isBlank ? '<span class="mode-ribbon">新模式</span>' : ''}
-        <span class="diff-tag">${c.difficulty} · ${isBlank ? '74 处地名' : c.stations.length + ' 站'}</span>
+        <span class="preview-tag">${isBlank ? '自由大城 · 线网示意' : '线网规划 · 示意'}</span>
+        ${isBlank ? '<span class="mode-ribbon">自由模式</span>' : ''}
+        <span class="diff-tag">${c.difficulty} · ${isBlank ? '既有 + 自建' : c.stations.length + ' 站'}</span>
       </div>
       <div class="city-body">
         <div class="city-title-row">
@@ -689,7 +690,7 @@ function renderCityCards() {
           ${stats.map(st => `<div><b>${st.num}</b><span>${st.label}</span></div>`).join('')}
         </div>
         <div class="city-actions">
-          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : (isBlank ? '亲手建第一座站' : '开始规划')}</button>
+          <button type="button" class="btn-primary" data-start="${id}">${has ? `继续经营 · 第 ${saved.day} 天` : (isBlank ? '进入自由大城' : '开始规划')}</button>
           ${has ? `<button type="button" class="btn-text" data-reset="${id}">重新开始</button>` : ''}
           <span class="save-note">${saveNote}</span>
         </div>
@@ -726,9 +727,9 @@ function startCity(cityId) {
   const info = loadGame(cityId);
   fitCamera(true);
   if (info.hadSave) {
-    toast(G.city.selfBuild ? '欢迎回到白纸锦城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座自建站' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
+    toast(G.city.selfBuild ? '欢迎回到自由大城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座车站（自建 ' + G.city.stations.filter(s => s.custom).length + '）' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
   } else if (G.tutorialDone) {
-    if (G.city.selfBuild) toast('白纸锦城 · 自建站点', '整座成都只有山川、地名与功能区，还没有一座车站。点击左侧「选址建站」，把第一座车站放进你看好的功能区。', 'gold', 5600);
+    if (G.city.selfBuild) toast('自由大城 · 既有站 + 自建站', `2400×1500 的大成都已就绪：${G.city.stations.length} 座既有站已亮灯，66 片功能区等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
     else toast(`欢迎来到${G.city.name}`, '从左侧「新建线路」开始，先连起一条能赚钱的线。', 'info', 3800);
   }
   tickUI();
@@ -839,7 +840,7 @@ function openVictory() {
   ];
   $('#victory-sub').textContent = `${c.fullName} · ${c.english}`;
   $('#victory-text').textContent = G.city.selfBuild
-    ? `${days} 天里，你亲手选点建起 ${G.city.stations.length} 座车站，用 ${G.lines.length} 条线路把${c.name}连成了一张会呼吸的网。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`
+    ? `${days} 天里，你从 ${G.city.stations.filter(s => !s.custom).length} 座既有站出发，亲手新建了 ${G.city.stations.filter(s => s.custom).length} 座车站，用 ${G.lines.length} 条线路把${c.name}连成了一张会呼吸的网。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`
     : `${days} 天里，你把 ${G.servedSet.size} 座车站、${G.lines.length} 条线路织成了一张会呼吸的网。${c.name}的地铁，已经成了市民生活的一部分。达成奖励 ${fmtMoney(c.completionBonus || 0)} 已计入运营资金，你可以继续自由经营。`;
   $('#victory-stats').innerHTML = stats.map(s => `<div><b>${s[1]}</b><span>${s[0]}</span></div>`).join('');
   const cols = ['#e4573d', '#e9ae45', '#2a9d8f', '#2f72b8', '#d85a8a', '#8b63c7'];

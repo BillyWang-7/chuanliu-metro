@@ -1,10 +1,10 @@
 /* ============================================================
-   白纸锦城 · 自建站点模式：功能区 / 地名 / 片区 / 选址判定
+   自由大城（既有站 + 自建站）：功能区 / 地名 / 片区 / 选址判定
    ============================================================ */
 'use strict';
 
 const PLANNER_STATION_BASE = 46;   // 万元：自建站基础土地与建设费
-const PLANNER_MAX_STATIONS = 46;   // 自建站上限（防止地图与存档无限膨胀）
+const PLANNER_MAX_STATIONS = 64;   // 车站总数上限（含既有站，防止地图与存档无限膨胀）
 const PLANNER_MIN_SPACING = 34;    // 世界像素：最近站距（约 1.3 km）
 
 const PLANNER_LEGEND = [
@@ -86,7 +86,26 @@ const PLANNER_ZONE_DEFS = [
   { id: 'konggang', name: '空港新城·临空经济区', type: 'office', cx: 1420, cy: 930, rx: 94, ry: 58, rot: 0.02, tier: 2, demand: 11, cost: 0.82, short: '空港新城', places: ['空港新城', '天府机场北'] },
   { id: 'tianfujichang', name: '天府机场·国际空港', type: 'airport', cx: 1602, cy: 1010, rx: 98, ry: 60, rot: -0.06, tier: 1, demand: 20, cost: 1.15, short: '天府机场', places: ['天府机场'] },
   { id: 'sancha', name: '三岔湖·山水度假圈', type: 'leisure', cx: 1362, cy: 1012, rx: 58, ry: 44, rot: 0.03, tier: 2, demand: 11, cost: 0.75, short: '三岔湖', places: ['三岔湖'] },
-  { id: 'jianyang', name: '简阳·东部门户', type: 'hub', cx: 1722, cy: 898, rx: 60, ry: 46, rot: -0.03, tier: 2, demand: 12, cost: 0.75, short: '简阳', places: ['简阳南'] }
+  { id: 'jianyang', name: '简阳·东部门户', type: 'hub', cx: 1722, cy: 898, rx: 60, ry: 46, rot: -0.03, tier: 2, demand: 12, cost: 0.75, short: '简阳', places: ['简阳南'] },
+  // —— 大成都扩展区（2400×1500）：东部新城与南部新城 ——
+  { id: 'yunding', name: '云顶山·龙泉山文旅圈', type: 'tourism', cx: 1868, cy: 232, rx: 56, ry: 42, rot: -0.04, tier: 2, demand: 10, cost: 0.78, short: '云顶山', places: ['云顶山'] },
+  { id: 'huaizhou', name: '淮州新城·东进门户', type: 'hub', cx: 2040, cy: 310, rx: 60, ry: 46, rot: 0.03, tier: 1, demand: 14, cost: 0.95, short: '淮州', places: ['淮州新城'] },
+  { id: 'tuojiangwan', name: '沱江湾·淮州住区', type: 'residential', cx: 2228, cy: 304, rx: 54, ry: 44, rot: 0.02, tier: 2, demand: 11, cost: 0.82, short: '沱江湾', places: ['沱江湾'] },
+  { id: 'jianzhou', name: '简州新城·智造园', type: 'office', cx: 1936, cy: 662, rx: 72, ry: 54, rot: -0.03, tier: 1, demand: 13, cost: 0.95, short: '简州', places: ['简州新城'] },
+  { id: 'longmahu', name: '龙马湖·生态休闲圈', type: 'leisure', cx: 2058, cy: 672, rx: 62, ry: 48, rot: 0.0, tier: 2, demand: 11, cost: 0.78, short: '龙马湖', places: ['龙马湖'] },
+  { id: 'tuojiangxincheng', name: '沱江新城·东岸住区', type: 'residential', cx: 2280, cy: 772, rx: 54, ry: 58, rot: 0.03, tier: 2, demand: 12, cost: 0.85, short: '沱江新城', places: ['沱江新城'] },
+  { id: 'yangmahe', name: '养马河·滨江住区', type: 'residential', cx: 2140, cy: 892, rx: 52, ry: 42, rot: -0.02, tier: 2, demand: 10, cost: 0.78, short: '养马河', places: ['养马河'] },
+  { id: 'jianyanglaocheng', name: '简阳老城·沱江住区', type: 'residential', cx: 2036, cy: 1040, rx: 66, ry: 52, rot: 0.02, tier: 2, demand: 12, cost: 0.82, short: '简阳', places: ['简阳老城'] },
+  { id: 'dongxi', name: '东溪·沱江新城', type: 'residential', cx: 2212, cy: 1148, rx: 52, ry: 44, rot: 0.02, tier: 2, demand: 11, cost: 0.78, short: '东溪', places: ['东溪'] },
+  { id: 'lihuaxi', name: '梨花溪·田园文旅圈', type: 'tourism', cx: 148, cy: 1206, rx: 58, ry: 46, rot: -0.04, tier: 2, demand: 10, cost: 0.72, short: '梨花溪', places: ['梨花溪'] },
+  { id: 'xinjin', name: '新津·山水宜居区', type: 'residential', cx: 340, cy: 1266, rx: 64, ry: 48, rot: 0.03, tier: 2, demand: 12, cost: 0.80, short: '新津', places: ['新津'] },
+  { id: 'nongboyuan', name: '天府农博园·田园休闲圈', type: 'leisure', cx: 486, cy: 1200, rx: 56, ry: 42, rot: 0.02, tier: 2, demand: 10, cost: 0.72, short: '农博园', places: ['天府农博园'] },
+  { id: 'heilongtan', name: '黑龙滩·湖岛度假圈', type: 'leisure', cx: 620, cy: 1362, rx: 84, ry: 52, rot: 0.02, tier: 2, demand: 12, cost: 0.78, short: '黑龙滩', places: ['黑龙滩'] },
+  { id: 'wenchuang', name: '天府文创城·数字艺术圈', type: 'commercial', cx: 842, cy: 1232, rx: 64, ry: 46, rot: -0.03, tier: 2, demand: 13, cost: 0.95, short: '文创城', places: ['天府文创城'] },
+  { id: 'chaisanghe', name: '柴桑河湿地·生态休闲圈', type: 'leisure', cx: 944, cy: 1180, rx: 54, ry: 36, rot: 0.02, tier: 2, demand: 10, cost: 0.72, short: '柴桑河', places: ['柴桑河湿地'] },
+  { id: 'shigao', name: '视高·南部新城', type: 'office', cx: 1060, cy: 1332, rx: 66, ry: 50, rot: 0.03, tier: 2, demand: 13, cost: 0.90, short: '视高', places: ['视高'] },
+  { id: 'danjingtai', name: '丹景台·城市之眼', type: 'leisure', cx: 1462, cy: 1212, rx: 56, ry: 42, rot: -0.03, tier: 2, demand: 11, cost: 0.78, short: '丹景台', places: ['丹景台'] },
+  { id: 'konggangnan', name: '空港南·临空住区', type: 'residential', cx: 1580, cy: 1264, rx: 62, ry: 46, rot: 0.02, tier: 2, demand: 12, cost: 0.88, short: '空港南', places: ['空港南'] }
 ];
 
 /* 不是车站地名的补充地名（放大后出现，供选址参考） */
@@ -102,7 +121,43 @@ const PLANNER_EXTRA_PLACES = [
   { name: '龙泉山', x: 1502, y: 560, minor: true },
   { name: '环球中心', x: 892, y: 806, minor: true },
   { name: '棠湖公园', x: 374, y: 696, minor: true },
-  { name: '云顶山', x: 1642, y: 792, minor: true }
+  { name: '桃花沟', x: 1642, y: 792, minor: true },
+  // 大成都扩展区补充地名（放大后显示）
+  { name: '鳌山', x: 2100, y: 998, minor: true },
+  { name: '湖心岛', x: 620, y: 1394, minor: true },
+  { name: '沱江湿地', x: 2332, y: 1312, minor: true },
+  { name: '牧马山', x: 330, y: 1432, minor: true },
+  { name: '龙泉山南段', x: 1320, y: 1436, minor: true },
+  { name: '新津渡', x: 258, y: 1252, minor: true }
+];
+
+/* 大成都扩展区新增的可作站名地名（共 18 处，位于 2400×1500 底图的东侧与南侧） */
+const PLANNER_FREE_PLACES = [
+  { name: '云顶山', x: 1868, y: 236 },
+  { name: '淮州新城', x: 2040, y: 310 },
+  { name: '沱江湾', x: 2238, y: 300 },
+  { name: '简州新城', x: 1938, y: 660 },
+  { name: '龙马湖', x: 2058, y: 660 },
+  { name: '沱江新城', x: 2280, y: 770 },
+  { name: '养马河', x: 2140, y: 892 },
+  { name: '简阳老城', x: 2040, y: 1040 },
+  { name: '东溪', x: 2212, y: 1150 },
+  { name: '梨花溪', x: 150, y: 1206 },
+  { name: '新津', x: 340, y: 1264 },
+  { name: '天府农博园', x: 486, y: 1200 },
+  { name: '黑龙滩', x: 620, y: 1336 },
+  { name: '天府文创城', x: 842, y: 1232 },
+  { name: '柴桑河湿地', x: 944, y: 1180 },
+  { name: '视高', x: 1060, y: 1332 },
+  { name: '丹景台', x: 1462, y: 1212 },
+  { name: '空港南', x: 1580, y: 1264 }
+];
+
+/* 自由大城的 26 座既有站：开局即已建成，可免费接入线路，也可继续在别处新建车站 */
+const FREE_PRESET_PLACES = [
+  '天府广场', '春熙路', '宽窄巷子', '建设路', '成都东客站', '火车北站', '火车南站', '金融城', '锦里',
+  '成都大学', '兴隆湖', '双流机场', '天府机场', '三岔湖', '犀浦', '温江', '新都', '郫都', '龙泉驿',
+  '简阳南', '简州新城', '淮州新城', '新津', '黑龙滩', '天府文创城', '视高'
 ];
 
 /* 缩小地图时的片区题字（与底图题字同位置，缩小时加深加粗、放大后渐隐） */
@@ -119,7 +174,13 @@ const PLANNER_DISTRICTS = [
   { name: '新都', x: 722, y: 104 },
   { name: '龙泉驿', x: 1272, y: 506 },
   { name: '双流', x: 300, y: 882 },
-  { name: '东部新区', x: 1520, y: 838 }
+  { name: '东部新区', x: 1520, y: 838 },
+  { name: '淮州新城', x: 2060, y: 118 },
+  { name: '简州新城', x: 1912, y: 566 },
+  { name: '新津', x: 272, y: 1182 },
+  { name: '黑龙滩', x: 620, y: 1466 },
+  { name: '视高', x: 1156, y: 1414 },
+  { name: '空港南', x: 1702, y: 1338 }
 ];
 
 /* ------------------------- 预计算几何 ------------------------- */
@@ -167,6 +228,7 @@ function plannerPlaces() {
   const list = cd.stations.map(s => ({
     name: s.name, x: s.x, y: s.y, type: s.type, demand: s.demand, minor: false
   }));
+  PLANNER_FREE_PLACES.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: 'residential', demand: 11, minor: false }));
   PLANNER_EXTRA_PLACES.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: 'leisure', demand: 4, minor: true }));
   _plannerPlaces = list;
   return list;
@@ -200,9 +262,16 @@ function plannerDirName(base, dx, dy) {
   return base + PLANNER_DIRS[Math.round(a / 45) % 8];
 }
 
-/* 给定坐标，推算可建车站的名称 / 类型 / 需求 / 造价 / 潜力 */
-function plannerSiteInfo(wx, wy) {
-  const city = G && G.city ? G.city : CITY_DEFS.blank;
+/* 给定坐标，推算可建车站的名称 / 类型 / 需求 / 造价 / 潜力
+   cityOverride 用于开局播种既有站（此时全局 G 尚未建立） */
+let _siteCache = { key: '', info: null };
+function plannerSiteInfo(wx, wy, cityOverride) {
+  const city = cityOverride || (G && G.city ? G.city : CITY_DEFS.blank);
+  const useCache = !cityOverride;
+  const cacheKey = useCache
+    ? `${G && G.cityId}|${city.stations.length}|${G ? G.nextStationNo : 0}|${Math.round(wx * 2)}|${Math.round(wy * 2)}`
+    : '';
+  if (useCache && _siteCache.key === cacheKey && _siteCache.info) return _siteCache.info;
   const existing = city.stations || [];
   const used = new Set(existing.map(s => s.name));
   const terrainBlock = plannerTerrainBlock(wx, wy);
@@ -275,17 +344,19 @@ function plannerSiteInfo(wx, wy) {
   else if (!zone) reason = '功能区之外：仅作城郊站，客流潜力较低';
 
   const valid = !terrainBlock && !tooClose && !maxed;
-  return {
+  const result = {
     x: wx, y: wy, valid, terrainBlock, water: terrainBlock, tooClose, maxed,
     nearName: near ? near.name : '', nearDist: nd, reason,
     zone, zoneId: zone ? zone.id : null, zoneName: zone ? zone.name : (terrainBlock ? '—' : '城郊地区'),
     inZone: !!zone, type, meta, name, demand, cost, rating, placeBonus,
     place: nameFromPlace, placeDist: pd, usedName: used.has(name)
   };
+  if (useCache) _siteCache = { key: cacheKey, info: result };
+  return result;
 }
 
-/* 把一次选址结果转为站点记录（由引擎调用） */
-function plannerMakeStationRecord(info, id) {
+/* 把一次选址结果转为站点记录（由引擎或开局播种调用） */
+function plannerMakeStationRecord(info, id, day) {
   const meta = info.meta;
   const profile = PLANNER_TYPE_PROFILE[info.type] || PLANNER_TYPE_PROFILE.suburb;
   const where = info.zone
@@ -296,62 +367,68 @@ function plannerMakeStationRecord(info, id) {
     id, name: info.name, x: info.x, y: info.y,
     district: info.zone ? info.zone.name : '城郊地区',
     type: info.type, demand: info.demand, desc,
-    custom: true, zoneId: info.zoneId, zoneName: info.zoneName,
-    buildCost: info.cost, builtDay: G ? G.day : 1,
+    custom: true, preset: false, zoneId: info.zoneId, zoneName: info.zoneName,
+    buildCost: info.cost, builtDay: day != null ? day : (G ? G.day : 1),
     baseName: info.name, rating: info.rating
   };
 }
 
-/* ------------------------- 选城卡片预览 ------------------------- */
-function paintPlannerPreview(c, viewInfo) {
-  const { sx, sy, scale } = viewInfo;
-  const P = (x, y) => [(x - sx) * scale, (y - sy) * scale];
-  c.save();
-  // 功能区色块
-  PLANNER_ZONES.forEach(z => {
-    const pts = z.poly.map(p => P(p[0], p[1]));
-    sPath(c, pts, true);
-    c.fillStyle = hexToRgba(z.meta.color, z.tier === 1 ? 0.24 : 0.15);
-    c.fill();
+/* 开局播种：把 FREE_PRESET_PLACES 中的地名直接建成「既有站」（免费、不可拆除） */
+function plannerSeedCity(g) {
+  if (!g || !g.city || !g.city.selfBuild) return;
+  const city = g.city;
+  const byName = {};
+  plannerPlaces().forEach(p => { if (!p.minor) byName[p.name] = p; });
+  FREE_PRESET_PLACES.forEach((name, idx) => {
+    const pl = byName[name];
+    if (!pl) return;
+    const info = plannerSiteInfo(pl.x, pl.y, city);
+    const id = 'P' + (g.nextStationNo++);
+    const rec = plannerMakeStationRecord(info, id, g.day || 1);
+    rec.custom = false;
+    rec.preset = true;
+    rec.buildCost = 0;
+    rec.rating = info.rating;
+    rec.desc = `既有站 · ${info.zone ? '位于「' + info.zone.name + '」' + (info.zone.tier === 1 ? '核心区' : '片区') : '城郊地区'}，周边以${info.meta.label}功能为主，${PLANNER_TYPE_PROFILE[info.type] || ''}。`;
+    city.stations.push(rec);
+    city.stationMap[id] = rec;
+    g.stationState[id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
+    g.spawnAcc[id] = 0;
   });
-  // 示意自建线网
-  const demo = [
-    { color: '#E4573D', pts: [[488, 488], [624, 566], [688, 522], [760, 435], [826, 422], [900, 480], [1022, 436]] },
-    { color: '#2F72B8', pts: [[528, 788], [712, 582], [772, 680], [832, 770], [866, 806], [850, 900], [890, 940], [1016, 866]] },
-    { color: '#E3A63A', pts: [[342, 352], [492, 352], [536, 422], [658, 404], [760, 435]] }
-  ];
-  c.lineJoin = 'round'; c.lineCap = 'round';
-  const lw = Math.max(2.2, Math.min(5.2, scale * 300));
-  demo.forEach(l => {
-    const pts = l.pts.map(p => P(p[0], p[1]));
-    [['rgba(255,252,244,0.95)', lw + 2.2], [l.color, lw]].forEach(([col, w]) => {
-      c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
-      c.strokeStyle = col; c.lineWidth = w; c.stroke();
-    });
+}
+
+/* 旧版自由模式存档升级：保留玩家原有车站与线路，补齐尚未拥有的既有站 */
+function plannerTopUpPresets(g) {
+  if (!g || !g.city || !g.city.selfBuild) return 0;
+  const city = g.city;
+  const usedNames = new Set(city.stations.map(s => s.name));
+  const byName = {};
+  plannerPlaces().forEach(p => { if (!p.minor) byName[p.name] = p; });
+  let added = 0;
+  FREE_PRESET_PLACES.forEach(name => {
+    if (usedNames.has(name)) return;
+    const pl = byName[name];
+    if (!pl) return;
+    const info = plannerSiteInfo(pl.x, pl.y, city);
+    const id = 'P' + (g.nextStationNo++);
+    const rec = plannerMakeStationRecord(info, id, g.day || 1);
+    rec.custom = false;
+    rec.preset = true;
+    rec.buildCost = 0;
+    rec.rating = info.rating;
+    rec.desc = `既有站 · ${info.zone ? '位于「' + info.zone.name + '」' + (info.zone.tier === 1 ? '核心区' : '片区') : '城郊地区'}，周边以${info.meta.label}功能为主，${PLANNER_TYPE_PROFILE[info.type] || ''}。`;
+    city.stations.push(rec);
+    city.stationMap[id] = rec;
+    g.stationState[id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
+    g.spawnAcc[id] = 0;
+    usedNames.add(name);
+    added++;
   });
-  const drawn = new Set();
-  demo.forEach(l => l.pts.forEach(([x, y]) => {
-    const key = Math.round(x) + ',' + Math.round(y);
-    const p = P(x, y), r = Math.max(2.1, scale * 22);
-    c.beginPath(); c.arc(p[0], p[1], r, 0, Math.PI * 2);
-    c.fillStyle = '#fffdf7'; c.fill();
-    c.lineWidth = drawn.has(key) ? 2 : 1.6; c.strokeStyle = drawn.has(key) ? '#1b3533' : l.color; c.stroke();
-    drawn.add(key);
-  }));
-  // 一个待建的定位标记，暗示「自己选点」
-  const sp = P(628, 452);
-  const rr = Math.max(4.5, scale * 46);
-  c.strokeStyle = '#fffdf7'; c.lineWidth = 2.6;
-  c.beginPath(); c.arc(sp[0], sp[1], rr, 0, Math.PI * 2); c.stroke();
-  c.strokeStyle = '#2f8f84'; c.lineWidth = 2;
-  c.beginPath(); c.arc(sp[0], sp[1], rr, 0, Math.PI * 2); c.stroke();
-  c.beginPath(); c.moveTo(sp[0] - rr * 0.42, sp[1]); c.lineTo(sp[0] + rr * 0.42, sp[1]);
-  c.moveTo(sp[0], sp[1] - rr * 0.42); c.lineTo(sp[0], sp[1] + rr * 0.42); c.stroke();
-  c.restore();
+  return added;
 }
 
 /* ============================================================
-   白纸锦城 · 地图图层（功能区 / 分层标签 / 选址预览）
+   自由大城 · 地图图层（功能区 / 分层标签 / 选址预览）
    ============================================================ */
 function drawPlannerZones(ctx, now, nf) {
   if (!G || !G.city.selfBuild) return;
@@ -365,6 +442,10 @@ function drawPlannerZones(ctx, now, nf) {
   }
   ctx.save();
   for (const z of PLANNER_ZONES) {
+    // 视口裁剪：页面放大后只绘制屏幕内的功能区，减少大城 66 片区域的重复路径开销
+    const sc = worldToScreen(z.cx, z.cy);
+    const reach = Math.max(z.rx, z.ry) * zoom * 1.22;
+    if (sc.x + reach < 310 || sc.x - reach > view.w + 20 || sc.y + reach < -20 || sc.y - reach > view.h + 20) continue;
     const pts = z.poly.map(p => worldToScreen(p[0], p[1]));
     const focused = focus === z.type;
     const dimmed = !!focus && !focused;
@@ -451,7 +532,11 @@ function plannerDrawZoneLabels(ctx, zoom, taken, occ) {
   ctx.textBaseline = 'middle';
   for (const it of list) {
     const z = it.z, meta = z.meta;
-    const p = worldToScreen(z.cx, z.cy - z.ry * 0.34);
+    // 视口裁剪：屏幕外的功能区不必参与标签排版与碰撞测试
+    const sc0 = worldToScreen(z.cx, z.cy);
+    const reach0 = Math.max(z.rx, z.ry) * zoom + 40;
+    if (sc0.x + reach0 < 322 || sc0.x - reach0 > view.w + 10 || sc0.y + reach0 < -10 || sc0.y - reach0 > view.h + 10) continue;
+    const p = worldToScreen(z.cx, z.cy - z.ry * 0.56);
     if (p.x < 332 || p.x > view.w - 12 || p.y < 12 || p.y > view.h - 12) continue;
     const mainFont = `700 10.5px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
     const typeFont = `600 8.5px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
@@ -684,7 +769,7 @@ function drawPlannerSitePreview(ctx, now) {
 }
 
 /* ============================================================
-   白纸锦城 · 选址 / 拆除交互
+   自由大城 · 选址 / 拆除交互
    ============================================================ */
 function exitPlanSite(silent) {
   if (!G) return;

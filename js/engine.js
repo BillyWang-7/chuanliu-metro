@@ -26,9 +26,9 @@ const TUT_STEPS = [
   '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
 ];
 const TUT_STEPS_PLAN = [
-  '点击左侧「选址建站」，在彩色功能区里选一块地建第一座车站',
-  '再建至少一座车站，然后点「新建线路」把车站连起来',
-  '通车后打开线路详情，增购列车并留意「建议运力」',
+  '点击左侧「新建线路」，先把两座既有站连成第一条线',
+  '点击「选址建站」，在彩色功能区里亲手新建一座车站',
+  '在线路详情增购列车，并留意「建议运力」',
   '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
 ];
 function tutStepsFor(city) { return city && city.selfBuild ? TUT_STEPS_PLAN : TUT_STEPS; }
@@ -74,7 +74,9 @@ function terrainFor(cityId) {
       rivers: [
         [[752, 64], [776, 165], [810, 265], [852, 350], [880, 425], [872, 495], [842, 552], [808, 598]],
         [[350, 505], [430, 478], [510, 512], [585, 560], [660, 590], [735, 604], [808, 598]],
-        [[808, 598], [776, 650], [762, 720], [756, 790], [738, 860], [716, 935], [694, 1015]]
+        [[808, 598], [776, 650], [762, 720], [756, 790], [738, 860], [716, 935], [694, 1015]],
+        [[2078, -20], [2060, 84], [2042, 164], [2066, 238], [2090, 312], [2124, 388], [2160, 472], [2196, 550], [2214, 642], [2200, 730], [2204, 820], [2228, 922], [2266, 1022], [2288, 1110], [2312, 1210], [2342, 1322], [2364, 1424], [2392, 1520]],
+        [[-20, 1118], [84, 1140], [170, 1178], [248, 1240], [292, 1320], [286, 1405], [318, 1520]]
       ],
       lakes: [
         { cx: 1020, cy: 910, rx: 54, ry: 30 },
@@ -82,7 +84,9 @@ function terrainFor(cityId) {
         { cx: 950, cy: 752, rx: 23, ry: 14 },
         { cx: 1238, cy: 660, rx: 25, ry: 14 },
         { cx: 1172, cy: 900, rx: 24, ry: 14 },
-        { cx: 1330, cy: 1072, rx: 68, ry: 30 }
+        { cx: 1330, cy: 1072, rx: 68, ry: 30 },
+        { cx: 2058, cy: 704, rx: 54, ry: 28 },
+        { cx: 620, cy: 1392, rx: 96, ry: 42 }
       ],
       mountains: false
     };
@@ -253,7 +257,7 @@ function markTutorialSeen() {
 function freshGame(cityId) {
   const def = CITY_DEFS[cityId];
   const selfBuild = !!def.selfBuild;
-  // 自建站点模式每次开局都使用独立的运行时城市对象，避免不同存档之间互相污染
+  // 自由大城每次开局都使用独立的运行时城市对象，避免不同存档之间互相污染
   const city = selfBuild ? Object.assign({}, def, { stations: [], stationMap: {} }) : def;
   const seen = hasSeenTutorial();
   const g = {
@@ -310,6 +314,9 @@ function freshGame(cityId) {
       g.stationState[s.id] = { level: 1, waiting: [], todayIn: 0, todayOut: 0 };
       g.spawnAcc[s.id] = 0;
     });
+  } else if (typeof plannerSeedCity === 'function') {
+    // 自由大城开局自带 26 座既有站，其余车站由玩家亲手新建
+    plannerSeedCity(g);
   }
   return g;
 }
@@ -341,6 +348,7 @@ function serializeGame() {
   if (!G) return null;
   return {
     v: 2,
+    modeRev: 3,
     cityId: G.cityId,
     cash: Math.round(G.cash * 10) / 10,
     day: G.day,
@@ -364,8 +372,8 @@ function serializeGame() {
     })),
     stations: G.city.selfBuild ? G.city.stations.map(s => ({
       id: s.id, name: s.name, x: s.x, y: s.y, district: s.district, type: s.type, demand: s.demand,
-      desc: s.desc, custom: true, zoneId: s.zoneId, zoneName: s.zoneName, buildCost: s.buildCost,
-      builtDay: s.builtDay, rating: s.rating
+      desc: s.desc, custom: !!s.custom, preset: !!s.preset, zoneId: s.zoneId, zoneName: s.zoneName,
+      buildCost: s.buildCost, builtDay: s.builtDay, rating: s.rating
     })) : undefined,
     nextStationNo: G.nextStationNo || 1
   };
@@ -386,19 +394,23 @@ function deleteSave(cityId) {
   try { localStorage.removeItem(SAVE_PREFIX + cityId); } catch (e) { /* ignore */ }
 }
 function applySavedGame(saved) {
-  // 自建站点模式：先恢复玩家亲手建的车站，再恢复站点等级与线路
+  // 自由大城：先恢复既有站与玩家亲手新建的车站，再恢复站点等级与线路
   if (G.city.selfBuild) {
     G.city.stations.length = 0; G.city.stationMap = {};
     G.stationState = {}; G.spawnAcc = {};
     if (Array.isArray(saved.stations)) {
       saved.stations.forEach(sr => {
         if (!sr || !sr.id || !sr.name || !Number.isFinite(sr.x) || !Number.isFinite(sr.y)) return;
-        addStationRecord(Object.assign({}, sr, { custom: true }));
+        addStationRecord(Object.assign({}, sr, { custom: !!sr.custom, preset: !!sr.preset }));
       });
     }
     let maxNo = 0;
     G.city.stations.forEach(s => { const m = /^P(\d+)$/.exec(s.id); if (m) maxNo = Math.max(maxNo, +m[1]); });
     G.nextStationNo = Math.max(saved.nextStationNo || 1, maxNo + 1);
+    // 旧版自由模式（白纸锦城）存档迁移：补齐 26 座既有站，原有自建站与线路保持不变
+    if (saved.modeRev !== 3 && typeof plannerTopUpPresets === 'function') {
+      plannerTopUpPresets(G);
+    }
   }
   G.cash = saved.cash != null ? saved.cash : G.cash;
   G.day = saved.day || 1;
@@ -766,7 +778,8 @@ function getGoalProgress() {
       case 'riders': cur = G.avgRiders; break;
       case 'satisfaction': cur = sat; break;
       case 'stations': cur = G.city.stations.length; break;
-      case 'variety': cur = stationTypeVariety(); break;
+      case 'custom': cur = G.city.stations.filter(s => s.custom).length; break;
+      case 'variety': cur = new Set(servedList().map(s => s.type)).size; break;
       default: cur = 0;
     }
     return { id: g.id, type: g.type, label: g.label, target: g.target, unit: g.unit, cur, pct: clamp(cur / g.target, 0, 1), done: cur >= g.target };
@@ -895,8 +908,9 @@ function checkTutorial() {
   const totalExtra = G.lines.reduce((a, l) => a + Math.max(0, l.trains.length - 1), 0);
   let flags;
   if (G.city.selfBuild) {
-    const stN = G.city.stations.length;
-    flags = [stN >= 1, stN >= 2, G.lines.length >= 1, totalExtra >= 1 || G.tutorialSped];
+    const customN = G.city.stations.filter(s => s.custom).length;
+    // ① 开始连线 ② 亲手新建一座车站 ③ 已有线路且增购过列车 ④ 提速观察过高峰
+    flags = [G.lines.length > 0 || !!G.draft, customN >= 1, G.lines.length >= 1 && totalExtra >= 1, G.tutorialSped];
   } else {
     flags = [G.lines.length > 0 || !!G.draft, G.lines.length >= 1, totalExtra >= 1, G.tutorialSped];
   }
@@ -908,7 +922,7 @@ function checkTutorial() {
     G.tutorialDone = true;
     markTutorialSeen();
     if (newlyDone) toast('上手完成', G.city.selfBuild
-      ? '接下来把这座城连成一张网：用功能区的潮汐互补安排线路，让各线列车数达到「建议运力」，再按「城市脉动」补齐热门方向。'
+      ? '接下来把这座大城连成一张网：既有站与自建站一起用，按功能区的潮汐互补安排线路，让各线列车数达到「建议运力」，再按「城市脉动」补齐热门方向。'
       : '接下来把整座城市连成一张网：让各线列车数达到「建议运力」，并按「城市脉动」补齐热门方向。', 'success', 4800);
     saveGame();
   }
@@ -1371,26 +1385,36 @@ function camBounds() {
   const mx = Math.min(180, world.w * 0.125), my = Math.min(120, world.h * 0.115);
   return { x0: mx, x1: world.w - mx, y0: my, y1: world.h - my, cx: world.w / 2, cy: world.h / 2, w: world.w, h: world.h };
 }
-function clampCam() {
+/* 依据当前缩放动态限制取景中心：放大后不允许把地图边缘拖进画面留白 */
+function camLimitsFor(zoom) {
   const b = camBounds();
-  cam.zoom = clamp(cam.zoom, 0.42, 2.6);
-  cam.x = clamp(cam.x, b.x0, b.x1);
-  cam.y = clamp(cam.y, b.y0, b.y1);
+  const f = freeRect();
+  const hw = f.w / 2 / zoom, hh = f.h / 2 / zoom;
+  const x0 = Math.min(b.cx, hw), x1 = Math.max(b.cx, b.w - hw);
+  const y0 = Math.min(b.cy, hh), y1 = Math.max(b.cy, b.h - hh);
+  return { x0, x1, y0, y1, cx: b.cx, cy: b.cy, w: b.w, h: b.h };
+}
+function clampCam() {
+  cam.zoom = clamp(cam.zoom, 0.34, 2.6);
+  const lim = camLimitsFor(cam.zoom);
+  cam.x = clamp(cam.x, lim.x0, lim.x1);
+  cam.y = clamp(cam.y, lim.y0, lim.y1);
 }
 function fitCamera(instant) {
   const f = freeRect();
   const b = camBounds();
-  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.44, 2.6);
+  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.34, 2.6);
   cam.tzoom = z; cam.tx = b.cx; cam.ty = b.cy;
   cam.userMoved = false;
   if (instant) { cam.zoom = z; cam.x = b.cx; cam.y = b.cy; cam.anim = false; }
   else cam.anim = true;
 }
 function focusWorld(wx, wy, zoom) {
-  const b = camBounds();
-  cam.tzoom = clamp(zoom, 0.42, 2.6);
-  cam.tx = clamp(wx, b.x0, b.x1);
-  cam.ty = clamp(wy, b.y0, b.y1);
+  const z = clamp(zoom, 0.34, 2.6);
+  const lim = camLimitsFor(z);
+  cam.tzoom = z;
+  cam.tx = clamp(wx, lim.x0, lim.x1);
+  cam.ty = clamp(wy, lim.y0, lim.y1);
   cam.anim = true;
   cam.userMoved = true;
 }
@@ -1409,7 +1433,7 @@ function zoomAt(sx, sy, factor) {
   const f = freeRect();
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
   const wx = cam.x + (sx - cx) / cam.zoom, wy = cam.y + (sy - cy) / cam.zoom;
-  const nz = clamp(cam.zoom * factor, 0.42, 2.6);
+  const nz = clamp(cam.zoom * factor, 0.34, 2.6);
   cam.zoom = nz;
   cam.x = wx - (sx - cx) / nz;
   cam.y = wy - (sy - cy) / nz;
@@ -1944,6 +1968,11 @@ function drawStationsBase(ctx, now, nf, occ) {
       ctx.strokeStyle = 'rgba(100,120,114,0.8)'; ctx.lineWidth = 2.2; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = TYPE_META[s.type].color; ctx.globalAlpha = 0.55;
       ctx.beginPath(); ctx.arc(p.x, p.y, 1.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (s.custom) {
+      // 玩家亲手新建、尚未接入线路的车站：虚线外圈 + 功能区色心
+      ctx.strokeStyle = TYPE_META[s.type].color; ctx.lineWidth = 2; ctx.setLineDash([2.4, 2]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = TYPE_META[s.type].color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.strokeStyle = '#6e827d'; ctx.lineWidth = 1.8; ctx.stroke();
       ctx.fillStyle = TYPE_META[s.type].color;

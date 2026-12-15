@@ -63,7 +63,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">v2.1.0</span>
+      <span class="version-dot"></span><span id="version-label">v3.0.0</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -140,7 +140,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">v2.1.0 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">v3.0.0 日志</button>
       </div>
     </aside>
 
@@ -198,10 +198,22 @@
     </svg>
     <div class="city-dialog" role="dialog" aria-modal="true" aria-label="选择城市">
       <button class="modal-x city-close hidden" id="city-close" type="button" aria-label="关闭">×</button>
+      <div class="onboard-top">
+        <div class="onboard-logo">
+          <svg class="roundel" viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="21" fill="#f5eddc"/>
+            <circle cx="22" cy="22" r="19.6" fill="none" stroke="#c9472f" stroke-width="3.2"/>
+            <path d="M14 12c2.4 6.2 2.4 13.6 0 20M22 11c1.4 6.8 1.4 15.2 0 22M30 12c-2.4 6.2-2.4 13.6 0 20" fill="none" stroke="#16302f" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="22" cy="22" r="2.7" fill="#c7912f" stroke="#16302f" stroke-width="1"/>
+          </svg>
+          <div><strong>川流地铁</strong><span>CITY RAIL ATLAS · 城市轨道图集</span></div>
+        </div>
+        <div class="onboard-meta"><span>三幅地图</span><i></i><span>三种节奏</span><i></i><span>离线可玩</span></div>
+      </div>
       <div class="onboard-head">
-        <span class="eyebrow light">METRO PLANNER · 城市轨道规划师</span>
+        <span class="eyebrow">CHOOSE A MAP · 选择地图</span>
         <h1>选一座城，<em>从一条线开始。</em></h1>
-        <p>你被任命为这座城市的地铁总规划师。用有限的资金连接片区、安排列车、读懂早晚高峰，让整座城市因你的线路而流动起来；也可以选择全新模式「白纸锦城」，在一张没有预设车站的成都地图上亲手选点建站。</p>
+        <p>你被任命为这座城市的地铁总规划师：用有限的资金连接片区、安排列车、读懂早晚高峰。也可以走进 2400×1500 的「自由大城」，在 26 座既有站之上继续亲手建站，规划一整座大都市圈。</p>
       </div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
@@ -211,7 +223,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">v2.1.0</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">v3.0.0</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -242,7 +254,7 @@
         <section>
           <span class="help-num">04</span>
           <h3>目标与补贴</h3>
-          <p>经典城市有四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度；「白纸锦城」另有自建车站数与功能区类型两项。日均客流突破里程碑会触发财政补贴与 TOD 反哺。全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。运营时段约为 05:30–23:40，夜间是维护天窗，不再产生新的出行需求。</p>
+          <p>经典城市有四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度；「自由大城」另有自建车站数与功能区类型两项。日均客流突破里程碑会触发财政补贴与 TOD 反哺。全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。运营时段约为 05:30–23:40，夜间是维护天窗，不再产生新的出行需求。</p>
         </section>
         <section>
           <span class="help-num">05</span>
@@ -263,8 +275,8 @@
         </section>
         <section class="help-wide">
           <span class="help-num">07</span>
-          <h3>白纸锦城 · 自建站点模式</h3>
-          <p>以扩展后的成都地图为底（1800×1140），地图上只有 13 个片区题字、74 处地名（含 62 处可作站名的地标）与 48 片彩色功能区，没有任何预设车站。缩小看片区，放大会依次出现更多地名、功能区名称与边界。点击左侧「选址建站」后在地图上选点：站点类型、客流基数与土地造价由所在功能区决定（商业圈、居住社区、商务办公、科教高校、文旅景区、休闲生态、交通门户、航空门户、近郊新城），紧邻地名会获得客流加成；功能区之外只能建潜力较低的城郊站。按 <kbd>Enter</kbd> 或「确认建站」落地，可连续建站；车站未接入线路前可二次确认拆除并返还 50% 建站费。自建站不收站点接入费，建站费单独计；其余列车、扩编、站点升级、环线与延伸规则与其它城市一致。点击功能区图例可高亮同类功能区。</p>
+          <h3>自由大城 · 既有站 + 自建站</h3>
+          <p>以 2400×1500 的大成都为底：东至龙泉山、沱江、淮州与简州，南至新津、黑龙滩、天府文创城、视高与空港南，共 19 个片区、98 处地名与 66 片彩色功能区（9 类用地）。开局即有 26 座既有站免费接入，无需建站费；你也可以随时点击「选址建站」亲手新建车站：类型、客流基数与土地造价由所在功能区决定（基础 ¥46 万 × 地价系数），紧邻地名有客流加成，功能区之外只能建潜力较低的城郊站。按 <kbd>Enter</kbd> 或「确认建站」落地，可连续建站；自建站未接入线路前可二次确认拆除并返还 50% 建站费，既有站不可拆除。缩小地图看 19 个片区题字，放大依次出现功能区名称、类型与更多地名，点击图例可高亮同类功能区。自由大城起步资金 ¥1.2 亿，目标为 4 条线路、亲手新建 10 座车站、线网覆盖 7 种功能区类型、日均客流 48 万与满意度 80。</p>
         </section>
       </div>
       <div class="help-foot">
@@ -281,7 +293,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">v2.1.0</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">v3.0.0</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>

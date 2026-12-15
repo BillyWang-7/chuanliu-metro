@@ -1,0 +1,13 @@
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# WorkBuddy 的项目内部记录，不属于游戏代码
+.workbuddy/
+
+# 本地导出的版本压缩包（git 标签才是版本的正本）
+releases/
+node_modules/
+*.log
