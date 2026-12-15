@@ -1,7 +1,7 @@
 /* ============================================================
    川流地铁 · 地图绘制基础库
-   成都底图共用 2400 × 1500 的离屏画布（2 倍缓存）：
-   经典成都只取左上 1800 × 1140，自由大城使用完整 2400 × 1500；云栖仍为 1600 × 1040
+   成都：2400 × 1500（2 倍缓存的经典成都底图，含完整大成都地理）
+   云栖：5000 × 5000 的「山海自由城」国家级地图（降采样缓存，兼顾内存）
    ============================================================ */
 'use strict';
 
@@ -9,16 +9,23 @@ const WORLD_W = 2400;
 const WORLD_H = 1500;
 const BG_SCALE = 2;
 const CITY_WORLD = {
-  chengdu: { w: 1800, h: 1140 },
-  blank: { w: 2400, h: 1500 },
-  yunqi: { w: 1600, h: 1040 }
+  chengdu: { w: 2400, h: 1500 },
+  yunqi: { w: 5000, h: 5000 },
+  blank: { w: 5000, h: 5000 }   // 旧存档标识：现在同样指向山海云栖
 };
+const BG_SCALES = { chengdu: 2, yunqi: 0.72, blank: 0.72 };
+function bgScaleFor(cityId) { return BG_SCALES[cityId] || 1; }
 function worldOf(cityId) {
   return CITY_WORLD[cityId] || CITY_WORLD.chengdu;
 }
 function bgKeyFor(cityId) {
-  return cityId === 'blank' ? 'chengdu' : cityId;
+  return cityId === 'blank' ? 'yunqi' : cityId;
 }
+/* 山海云栖的东海海岸线：底图、地形判定与选址共用同一条曲线 */
+function coastX(y) {
+  return 4390 + 175 * Math.sin(y / 610) + 62 * Math.sin(y / 185 + 0.7);
+}
+function isOcean(x, y) { return x > coastX(y) + 8; }
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -581,12 +588,13 @@ function drawTinyLabel(ctx, text, x, y, opt) {
   ctx.restore();
 }
 
-function createBackgroundCanvas() {
+function createBackgroundCanvas(w, h, scale) {
+  const ww = w || WORLD_W, hh = h || WORLD_H, sc = scale || BG_SCALE;
   const c = document.createElement('canvas');
-  c.width = WORLD_W * BG_SCALE;
-  c.height = WORLD_H * BG_SCALE;
+  c.width = Math.round(ww * sc);
+  c.height = Math.round(hh * sc);
   const ctx = c.getContext('2d');
-  ctx.scale(BG_SCALE, BG_SCALE);
+  ctx.scale(sc, sc);
   return { canvas: c, ctx };
 }
 

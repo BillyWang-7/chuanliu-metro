@@ -56,10 +56,20 @@
     </div>
 
     <div class="speed-group" id="speed-group" role="group" aria-label="时间流速">
-      <button type="button" data-speed="0" title="暂停 / 继续（空格）">❚❚</button>
-      <button type="button" data-speed="1" class="active" title="正常速度（1）">1×</button>
-      <button type="button" data-speed="2" title="2 倍速（2）">2×</button>
-      <button type="button" data-speed="4" title="4 倍速（3）">4×</button>
+      <button type="button" class="speed-play" id="speed-play" title="播放 / 暂停（空格）">▶</button>
+      <button type="button" class="speed-current" id="speed-current" title="选择倍速（数字键 1～7）">
+        <span id="speed-current-label">1×</span><span class="speed-caret">▾</span>
+      </button>
+      <div class="speed-menu hidden" id="speed-menu" role="menu">
+        <div class="speed-menu-head">运营倍速 <small>数字键 1–7</small></div>
+        <button type="button" data-speed="1" role="menuitem"><b>1×</b><small>实时</small><kbd>1</kbd></button>
+        <button type="button" data-speed="2" role="menuitem"><b>2×</b><small>常速</small><kbd>2</kbd></button>
+        <button type="button" data-speed="4" role="menuitem"><b>4×</b><small>快进</small><kbd>3</kbd></button>
+        <button type="button" data-speed="8" role="menuitem"><b>8×</b><small>加速</small><kbd>4</kbd></button>
+        <button type="button" data-speed="16" role="menuitem"><b>16×</b><small>高速</small><kbd>5</kbd></button>
+        <button type="button" data-speed="32" role="menuitem"><b>32×</b><small>极快</small><kbd>6</kbd></button>
+        <button type="button" data-speed="64" role="menuitem"><b>64×</b><small>冲刺</small><kbd>7</kbd></button>
+      </div>
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
@@ -154,6 +164,9 @@
       </button>
     </div>
 
+    <div class="paused-banner hidden" id="paused-banner" role="status">
+      <b>已暂停</b><span>点击顶栏 ▶ 或按空格开始运营 · 数字键 1–7 选倍速</span>
+    </div>
     <div class="map-hint" id="map-hint">拖动平移 · 滚轮缩放 · 点击车站或线路查看详情</div>
     <div class="zoom-chip hidden" id="zoom-chip">片区总览</div>
 
@@ -181,7 +194,7 @@
       </div>
     </div>
 
-    <!-- 自由大城：待建站标记旁的确认浮卡（不用键盘也能完成建站） -->
+    <!-- 山海自由城：待建站标记旁的确认浮卡（不用键盘也能完成建站） -->
     <div class="site-card hidden" id="site-card" role="dialog" aria-label="确认建站">
       <div class="site-card-head">
         <span class="site-card-dot" id="site-card-dot"></span>
@@ -231,7 +244,7 @@
       <div class="onboard-head">
         <span class="eyebrow">CHOOSE A MAP · 选择地图</span>
         <h1>选一座城，<em>从一条线开始。</em></h1>
-        <p>你被任命为这座城市的地铁总规划师：用有限的资金连接片区、安排列车、读懂早晚高峰。也可以走进 2400×1500 的「自由大城」，在 26 座既有站之上继续亲手建站，规划一整座大都市圈。</p>
+        <p>你被任命为这座城市的地铁总规划师：用有限的资金连接片区、安排列车、读懂早晚高峰。也可以走进 5000×5000 的「山海自由城」，在 53 座既有站之上继续亲手建站，规划连接雪域、水乡与东海的轨道网络。</p>
       </div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
@@ -272,7 +285,7 @@
         <section>
           <span class="help-num">04</span>
           <h3>目标与补贴</h3>
-          <p>经典城市有四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度；「自由大城」另有自建车站数与功能区类型两项。日均客流突破里程碑会触发财政补贴与 TOD 反哺。全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。运营时段约为 05:30–23:40，夜间是维护天窗，不再产生新的出行需求。</p>
+          <p>经典城市有四项考核：线路数、覆盖车站、近 3 日日均客流、市民满意度；山海自由城另有自建车站数与功能区类型两项。日均客流突破里程碑会触发财政补贴与 TOD 反哺。全部达标即可获得「金质地铁城市」认证，之后可以继续自由经营。运营时段约为 05:30–23:40，夜间是维护天窗，不再产生新的出行需求。</p>
         </section>
         <section>
           <span class="help-num">05</span>
@@ -286,15 +299,15 @@
             <li><kbd>拖动</kbd> 平移地图</li>
             <li><kbd>滚轮</kbd> 以鼠标为中心缩放</li>
             <li><kbd>F</kbd> 全景显示整座城市</li>
-            <li><kbd>空格</kbd> 暂停 / 继续</li>
+            <li><kbd>空格</kbd> 暂停 / 继续 · <kbd>1</kbd>–<kbd>7</kbd> 选择 1× 至 64×（进入游戏默认暂停）</li>
             <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 切换 1× / 2× / 4×</li>
             <li><kbd>Enter</kbd> 通车 / 确认延伸 / 确认建站 · <kbd>Backspace</kbd> 撤销 · <kbd>Esc</kbd> 取消</li>
           </ul>
         </section>
         <section class="help-wide">
           <span class="help-num">07</span>
-          <h3>自由大城 · 既有站 + 自建站</h3>
-          <p>以 2400×1500 的大成都为底：东至龙泉山、沱江、淮州与简州，南至新津、黑龙滩、天府文创城、视高与空港南，共 19 个片区、98 处地名与 66 片彩色功能区（9 类用地）。开局即有 26 座既有站免费接入，无需建站费；你也可以随时点击「选址建站」亲手新建车站：类型、客流基数与土地造价由所在功能区决定（基础 ¥46 万 × 地价系数），紧邻地名有客流加成，功能区之外只能建潜力较低的城郊站。按 <kbd>Enter</kbd> 或「确认建站」落地，可连续建站；自建站未接入线路前可二次确认拆除并返还 50% 建站费，既有站不可拆除。缩小地图看 19 个片区题字，放大依次出现功能区名称、类型与更多地名，点击图例可高亮同类功能区。自由大城起步资金 ¥1.2 亿，目标为 4 条线路、亲手新建 10 座车站、线网覆盖 7 种功能区类型、日均客流 48 万与满意度 80。</p>
+          <h3>云栖 · 山海自由城：既有站 + 自建站</h3>
+          <p>以 5000×5000 的山海云栖为底：西部雪域与高原湖、北部草原林海、河西戈壁绿洲、中部云栖老城与科创谷、江南水乡与湿地、南境热带雨林与边疆口岸、东部海港群岛尽在一张图。开局即有 53 座既有站免费接入；你也可以在 79 片彩色功能区（9 类用地）里任意选址新建车站，类型、客流与土地造价由功能区决定，跨江 ×1.55、穿湖 ×1.70、穿山 +0.55、跨海 ×1.85。按 <kbd>Enter</kbd> 或标记旁的「确认建站」落地，可连续建站；既有站不可拆除。缩小看片区题字，放大依次出现功能区与更多地名。起步资金 ¥3 亿，目标为 6 条线路、亲手新建 20 座车站、覆盖 9 类功能区、日均客流 120 万与满意度 82。</p>
         </section>
       </div>
       <div class="help-foot">
@@ -349,6 +362,7 @@
 <script src="js/map-chengdu.js"></script>
 <script src="js/map-yunqi.js"></script>
 <script src="js/planner.js"></script>
+<script src="js/map-national.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/changelog.js"></script>

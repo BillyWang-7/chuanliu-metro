@@ -66,7 +66,7 @@ const bell = (x, c, w) => Math.exp(-0.5 * Math.pow((x - c) / w, 2));
 /* ============================ 地形与区段造价 ============================ */
 const TERRAIN_CACHE = {};
 function terrainFor(cityId) {
-  const key = cityId === 'blank' ? 'chengdu' : cityId;
+  const key = cityId === 'blank' ? 'yunqi' : cityId;
   if (TERRAIN_CACHE[key]) return TERRAIN_CACHE[key];
   let t;
   if (key === 'chengdu') {
@@ -91,15 +91,24 @@ function terrainFor(cityId) {
       mountains: false
     };
   } else {
+    // 山海云栖：西高东低，栖江东流入海；雪山、高原湖、江南水网与海岸并存
     t = {
       rivers: [
-        [[760, 140], [735, 235], [752, 320], [790, 380], [840, 420], [872, 462], [900, 505], [930, 548], [958, 610], [995, 668], [1065, 718], [1130, 745], [1180, 775], [1215, 812], [1248, 846]]
+        [[880, 90], [910, 420], [965, 760], [1050, 1120], [1220, 1480], [1500, 1820], [1880, 2150], [2250, 2420], [2620, 2660], [3050, 2920], [3480, 3180], [3820, 3400], [4200, 3560], [4520, 3620]],
+        [[1180, 230], [1390, 520], [1560, 880], [1710, 1260], [1880, 2150]],
+        [[1780, 4820], [2020, 4470], [2290, 4040], [2620, 2660]],
+        [[3160, 1080], [3340, 1560], [3530, 2200], [3820, 3400]]
       ],
       lakes: [
-        { cx: 1365, cy: 865, rx: 200, ry: 105 },
-        { cx: 505, cy: 842, rx: 29, ry: 17 }
+        { cx: 3000, cy: 2900, rx: 240, ry: 155 },
+        { cx: 1880, cy: 3690, rx: 175, ry: 112 },
+        { cx: 3920, cy: 2130, rx: 132, ry: 78 },
+        { cx: 1210, cy: 880, rx: 86, ry: 52 },
+        { cx: 3300, cy: 4120, rx: 118, ry: 70 }
       ],
-      mountains: true
+      mountains: true,
+      mountainAt: (x, y) => (x < 1450 && y < 2380 - 0.48 * x) || (x < 2650 && y < 1500 - 0.34 * x) || (x < 820 && y > 2850),
+      oceanAt: isOcean
     };
   }
   TERRAIN_CACHE[key] = t;
@@ -132,7 +141,14 @@ function segmentInfo(aId, bId, cityId) {
       }
     }
     if (!mountain && ter.mountains) {
-      if ((x < 585 && y < 410 - 0.22 * x) || (x > 1235 && y < 385 - 0.28 * (x - 1235))) mountain = true;
+      if (ter.mountainAt ? ter.mountainAt(x, y) : ((x < 585 && y < 410 - 0.22 * x) || (x > 1235 && y < 385 - 0.28 * (x - 1235)))) mountain = true;
+    }
+  }
+  let ocean = false;
+  if (ter.oceanAt) {
+    for (let i = 1; i < N; i++) {
+      const t = i / N, x = A.x + (B.x - A.x) * t, y = A.y + (B.y - A.y) * t;
+      if (ter.oceanAt(x, y)) { ocean = true; break; }
     }
   }
   let mult = 1;
@@ -140,9 +156,10 @@ function segmentInfo(aId, bId, cityId) {
   if (river) { mult = 1.55; tags.push('跨江'); }
   if (lake) { mult = Math.max(mult, 1.70); tags.push('穿湖'); }
   if (mountain) { mult += 0.55; tags.push('穿山'); }
+  if (ocean) { mult = Math.max(mult, 1.85); tags.push('跨海'); }
   const fee = city.selfBuild ? 0 : STATION_FEE;
   const cost = fee + Math.round(km * COST_PER_KM * mult);
-  const info = { a: aId, b: bId, km, mult, tags, river, lake, mountain, cost };
+  const info = { a: aId, b: bId, km, mult, tags, river, lake, mountain, ocean, cost };
   cache.set(key, info);
   cache.set(bId + '>' + aId, info);
   return info;
@@ -348,7 +365,7 @@ function serializeGame() {
   if (!G) return null;
   return {
     v: 2,
-    modeRev: 3,
+    modeRev: 4,
     cityId: G.cityId,
     cash: Math.round(G.cash * 10) / 10,
     day: G.day,
@@ -387,7 +404,11 @@ function loadSave(cityId) {
     const raw = localStorage.getItem(SAVE_PREFIX + cityId);
     if (!raw) return null;
     const d = JSON.parse(raw);
-    return d && d.v === 2 && d.cityId === cityId ? d : null;
+    if (!d || d.v !== 2 || d.cityId !== cityId) return null;
+    // 云栖从 1600×1040 的山水新城改为 5000×5000 的山海自由城，旧档不兼容，重开避免坐标错乱
+    if (cityId === 'yunqi' && (d.modeRev || 0) < 4) return null;
+    if (cityId === 'blank') return null;
+    return d;
   } catch (e) { return null; }
 }
 function deleteSave(cityId) {
@@ -407,8 +428,8 @@ function applySavedGame(saved) {
     let maxNo = 0;
     G.city.stations.forEach(s => { const m = /^P(\d+)$/.exec(s.id); if (m) maxNo = Math.max(maxNo, +m[1]); });
     G.nextStationNo = Math.max(saved.nextStationNo || 1, maxNo + 1);
-    // 旧版自由模式（白纸锦城）存档迁移：补齐 26 座既有站，原有自建站与线路保持不变
-    if (saved.modeRev !== 3 && typeof plannerTopUpPresets === 'function') {
+    // 旧档迁移：modeRev 3 是成都版自由大城，站点坐标已不适用山海云栖
+    if (saved.modeRev !== 4 && typeof plannerTopUpPresets === 'function') {
       plannerTopUpPresets(G);
     }
   }
@@ -1395,7 +1416,7 @@ function camLimitsFor(zoom) {
   return { x0, x1, y0, y1, cx: b.cx, cy: b.cy, w: b.w, h: b.h };
 }
 function clampCam() {
-  cam.zoom = clamp(cam.zoom, 0.34, 2.6);
+  cam.zoom = clamp(cam.zoom, 0.12, 2.6);
   const lim = camLimitsFor(cam.zoom);
   cam.x = clamp(cam.x, lim.x0, lim.x1);
   cam.y = clamp(cam.y, lim.y0, lim.y1);
@@ -1403,14 +1424,14 @@ function clampCam() {
 function fitCamera(instant) {
   const f = freeRect();
   const b = camBounds();
-  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.34, 2.6);
+  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.12, 2.6);
   cam.tzoom = z; cam.tx = b.cx; cam.ty = b.cy;
   cam.userMoved = false;
   if (instant) { cam.zoom = z; cam.x = b.cx; cam.y = b.cy; cam.anim = false; }
   else cam.anim = true;
 }
 function focusWorld(wx, wy, zoom) {
-  const z = clamp(zoom, 0.34, 2.6);
+  const z = clamp(zoom, 0.12, 2.6);
   const lim = camLimitsFor(z);
   cam.tzoom = z;
   cam.tx = clamp(wx, lim.x0, lim.x1);
@@ -1433,7 +1454,7 @@ function zoomAt(sx, sy, factor) {
   const f = freeRect();
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
   const wx = cam.x + (sx - cx) / cam.zoom, wy = cam.y + (sy - cy) / cam.zoom;
-  const nz = clamp(cam.zoom * factor, 0.34, 2.6);
+  const nz = clamp(cam.zoom * factor, 0.12, 2.6);
   cam.zoom = nz;
   cam.x = wx - (sx - cx) / nz;
   cam.y = wy - (sy - cy) / nz;
@@ -1554,7 +1575,8 @@ function render(now) {
   ctx.restore();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bg, 0, 0, Math.round(world.w * BG_SCALE), Math.round(world.h * BG_SCALE), tl.x, tl.y, mw, mh);
+  const bs = bgScaleFor(G.cityId);
+  ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
 
   // 昼夜光影只压暗底图，线路与站点保持通明
   const nf = nightFactor(G.hour), df = duskFactor(G.hour);

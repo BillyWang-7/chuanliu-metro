@@ -4,7 +4,7 @@
 'use strict';
 
 const PLANNER_STATION_BASE = 46;   // 万元：自建站基础土地与建设费
-const PLANNER_MAX_STATIONS = 64;   // 车站总数上限（含既有站，防止地图与存档无限膨胀）
+const PLANNER_MAX_STATIONS = 160;   // 车站总数上限（含既有站，防止地图与存档无限膨胀）
 const PLANNER_MIN_SPACING = 34;    // 世界像素：最近站距（约 1.3 km）
 
 const PLANNER_LEGEND = [
@@ -33,157 +33,140 @@ const PLANNER_TYPE_PROFILE = {
 
 /* ------------------------- 功能区定义 -------------------------
    cx/cy/rx/ry 为世界坐标；tier 1 = 城市级核心功能区，2 = 片区级 */
+/* 山海云栖的功能区：从西部雪域到东海群岛，覆盖一整片虚构国土。
+   Z(id, 名称, 类型, x, y, 半径x, 半径y, 级别, 客流基数, 地价系数, 简称) */
+const Z = (id, name, type, cx, cy, rx, ry, tier, demand, cost, short) => ({
+  id, name, type, cx, cy, rx, ry, tier, demand, cost, short,
+  rot: ((id.length % 5) - 2) * 0.02, places: [short]
+});
 const PLANNER_ZONE_DEFS = [
-  // 市中心
-  { id: 'chunxi', name: '春熙路商圈', type: 'commercial', cx: 800, cy: 432, rx: 88, ry: 60, rot: -0.08, tier: 1, demand: 17, cost: 1.35, short: '春熙', places: ['春熙路', '天府广场'] },
-  { id: 'kuanzhai', name: '宽窄巷子文旅圈', type: 'tourism', cx: 650, cy: 438, rx: 82, ry: 60, rot: 0.04, tier: 1, demand: 13, cost: 1.12, short: '宽窄', places: ['宽窄巷子', '人民公园', '青羊宫'] },
-  { id: 'wenshu', name: '文殊院·北门文旅圈', type: 'tourism', cx: 744, cy: 368, rx: 50, ry: 36, rot: -0.04, tier: 2, demand: 10, cost: 1.05, short: '文殊院', places: ['文殊院'] },
-  { id: 'cbd', name: '金融城·大源商务圈', type: 'office', cx: 812, cy: 786, rx: 76, ry: 78, rot: 0.04, tier: 1, demand: 16, cost: 1.30, short: '金融城', places: ['金融城', '孵化园', '高新', '锦城广场', '世纪城'] },
-  { id: 'softpark', name: '天府软件园', type: 'office', cx: 872, cy: 920, rx: 58, ry: 44, rot: 0.05, tier: 2, demand: 14, cost: 1.12, short: '软件园', places: ['天府三街', '天府五街'] },
-  { id: 'nanzhan', name: '火车南站·城南门户', type: 'hub', cx: 772, cy: 682, rx: 46, ry: 38, rot: 0.03, tier: 1, demand: 17, cost: 1.20, short: '火车南站', places: ['火车南站'] },
-  { id: 'tongzilin', name: '桐梓林·玉林生活圈', type: 'residential', cx: 728, cy: 630, rx: 96, ry: 58, rot: 0.0, tier: 1, demand: 13, cost: 1.15, short: '桐梓林', places: ['桐梓林', '倪家桥', '三瓦窑'] },
-  { id: 'chuanda', name: '川大·望江人文圈', type: 'university', cx: 794, cy: 552, rx: 60, ry: 40, rot: -0.03, tier: 1, demand: 13, cost: 1.10, short: '川大', places: ['川大望江校区'] },
-  { id: 'jiuyanqiao', name: '九眼桥·夜经济圈', type: 'commercial', cx: 860, cy: 602, rx: 50, ry: 38, rot: 0.05, tier: 2, demand: 13, cost: 1.20, short: '九眼桥', places: ['九眼桥'] },
-  { id: 'niuwangmiao', name: '东大街·牛王庙商务圈', type: 'office', cx: 898, cy: 476, rx: 46, ry: 38, rot: 0.02, tier: 2, demand: 12, cost: 1.22, short: '牛王庙', places: ['牛王庙'] },
-  { id: 'jianshe', name: '建设路·成华烟火圈', type: 'commercial', cx: 906, cy: 372, rx: 58, ry: 42, rot: -0.05, tier: 1, demand: 13, cost: 1.15, short: '建设路', places: ['建设路'] },
-  { id: 'dongjiao', name: '东郊记忆文创圈', type: 'tourism', cx: 952, cy: 418, rx: 46, ry: 34, rot: -0.03, tier: 2, demand: 10, cost: 1.05, short: '东郊记忆', places: ['东郊记忆'] },
-  { id: 'dongzhan', name: '成都东客站门户', type: 'hub', cx: 1022, cy: 436, rx: 54, ry: 42, rot: 0.03, tier: 1, demand: 17, cost: 1.20, short: '东客站', places: ['成都东客站'] },
-  // 城南 · 天府新区
-  { id: 'jinchenghu', name: '锦城湖·琉璃场住区', type: 'residential', cx: 898, cy: 712, rx: 86, ry: 62, rot: -0.04, tier: 2, demand: 12, cost: 1.00, short: '锦城湖', places: ['锦城湖', '琉璃场'] },
-  { id: 'zhonghe', name: '中和·新川居住圈', type: 'residential', cx: 908, cy: 870, rx: 48, ry: 36, rot: 0.03, tier: 2, demand: 11, cost: 0.92, short: '中和', places: ['中和'] },
-  { id: 'wanan', name: '万安·天府住区', type: 'residential', cx: 1014, cy: 806, rx: 48, ry: 38, rot: -0.03, tier: 2, demand: 10, cost: 0.90, short: '万安', places: ['万安'] },
-  { id: 'xinglong', name: '兴隆湖·科学城', type: 'office', cx: 1024, cy: 898, rx: 84, ry: 68, rot: -0.05, tier: 1, demand: 13, cost: 1.05, short: '兴隆湖', places: ['兴隆湖', '科学城'] },
-  { id: 'luhu', name: '麓湖·天府艺展圈', type: 'residential', cx: 1134, cy: 894, rx: 48, ry: 38, rot: 0.02, tier: 2, demand: 11, cost: 1.00, short: '麓湖', places: ['麓湖'] },
-  { id: 'xibocheng', name: '西博城·会展商务圈', type: 'commercial', cx: 946, cy: 956, rx: 52, ry: 38, rot: -0.03, tier: 2, demand: 11, cost: 1.00, short: '西博城', places: ['西博城'] },
-  // 城东
-  { id: 'donganhu', name: '东安湖·赛事休闲圈', type: 'leisure', cx: 1216, cy: 646, rx: 64, ry: 48, rot: 0.03, tier: 2, demand: 11, cost: 0.88, short: '东安湖', places: ['东安湖'] },
-  { id: 'longquan', name: '龙泉驿·汽车城', type: 'residential', cx: 1280, cy: 562, rx: 60, ry: 44, rot: 0.06, tier: 2, demand: 9, cost: 0.78, short: '龙泉驿', places: ['龙泉驿'] },
-  { id: 'sansheng', name: '三圣乡·花卉休闲圈', type: 'leisure', cx: 1086, cy: 514, rx: 58, ry: 42, rot: -0.02, tier: 2, demand: 10, cost: 0.85, short: '三圣乡', places: ['三圣乡'] },
-  { id: 'longtansi', name: '龙潭寺·成华新城', type: 'residential', cx: 1010, cy: 332, rx: 58, ry: 36, rot: -0.03, tier: 2, demand: 9, cost: 0.85, short: '龙潭寺', places: ['龙潭寺'] },
-  { id: 'qinglonghu', name: '青龙湖·大学城', type: 'university', cx: 1080, cy: 330, rx: 46, ry: 32, rot: 0.02, tier: 2, demand: 11, cost: 0.90, short: '成都大学', places: ['成都大学'] },
-  { id: 'dongwuyuan', name: '动物园·熊猫基地文旅圈', type: 'leisure', cx: 858, cy: 262, rx: 62, ry: 42, rot: -0.03, tier: 1, demand: 11, cost: 0.92, short: '动物园', places: ['动物园'] },
-  // 城北 · 城西
-  { id: 'beizhan', name: '火车北站·金牛门户', type: 'hub', cx: 736, cy: 302, rx: 50, ry: 38, rot: 0.02, tier: 1, demand: 17, cost: 1.15, short: '火车北站', places: ['火车北站'] },
-  { id: 'jiulidi', name: '九里堤·交大科教圈', type: 'university', cx: 604, cy: 298, rx: 46, ry: 30, rot: 0.02, tier: 2, demand: 11, cost: 0.90, short: '九里堤', places: ['九里堤'] },
-  { id: 'yipin', name: '一品天下·美食圈', type: 'commercial', cx: 536, cy: 424, rx: 46, ry: 36, rot: -0.02, tier: 2, demand: 10, cost: 1.05, short: '一品天下', places: ['一品天下'] },
-  { id: 'chadianzi', name: '茶店子·城西居住圈', type: 'residential', cx: 492, cy: 352, rx: 58, ry: 42, rot: -0.04, tier: 2, demand: 10, cost: 0.95, short: '茶店子', places: ['茶店子'] },
-  { id: 'jinsha', name: '金沙·草堂文旅圈', type: 'tourism', cx: 532, cy: 528, rx: 76, ry: 62, rot: 0.03, tier: 1, demand: 12, cost: 1.00, short: '金沙', places: ['金沙遗址', '杜甫草堂'] },
-  { id: 'jinli', name: '锦里·武侯祠文旅圈', type: 'tourism', cx: 632, cy: 568, rx: 54, ry: 42, rot: 0.02, tier: 1, demand: 13, cost: 1.10, short: '锦里', places: ['锦里'] },
-  { id: 'tiyu', name: '省体育馆·文体圈', type: 'hub', cx: 690, cy: 524, rx: 40, ry: 36, rot: 0.0, tier: 2, demand: 12, cost: 1.05, short: '体育馆', places: ['省体育馆'] },
-  { id: 'xizhan', name: '成都西站·西门门户', type: 'hub', cx: 414, cy: 440, rx: 46, ry: 38, rot: 0.02, tier: 2, demand: 14, cost: 1.05, short: '成都西站', places: ['成都西站'] },
-  { id: 'caiqiao', name: '蔡桥·青羊新城', type: 'residential', cx: 452, cy: 600, rx: 46, ry: 38, rot: 0.03, tier: 2, demand: 10, cost: 0.86, short: '蔡桥', places: ['蔡桥'] },
-  { id: 'shuangliuair', name: '双流机场·空港经济圈', type: 'airport', cx: 410, cy: 724, rx: 64, ry: 48, rot: 0.02, tier: 1, demand: 15, cost: 1.10, short: '双流机场', places: ['双流机场'] },
-  { id: 'shuangliuguangchang', name: '双流老城·棠湖住区', type: 'residential', cx: 356, cy: 684, rx: 52, ry: 38, rot: 0.03, tier: 2, demand: 11, cost: 0.85, short: '双流', places: ['双流广场'] },
-  { id: 'yongquan', name: '涌泉·温江生活圈', type: 'residential', cx: 246, cy: 622, rx: 46, ry: 38, rot: -0.05, tier: 2, demand: 9, cost: 0.76, short: '涌泉', places: ['涌泉'] },
-  { id: 'wenjiang', name: '温江·花木休闲圈', type: 'leisure', cx: 170, cy: 574, rx: 56, ry: 42, rot: -0.06, tier: 2, demand: 8, cost: 0.72, short: '温江', places: ['温江'] },
-  { id: 'xipu', name: '犀浦·郫都大学城', type: 'university', cx: 338, cy: 346, rx: 60, ry: 44, rot: -0.04, tier: 1, demand: 11, cost: 0.86, short: '犀浦', places: ['犀浦'] },
-  { id: 'hongguang', name: '红光·电子信息圈', type: 'office', cx: 394, cy: 284, rx: 46, ry: 32, rot: 0.04, tier: 2, demand: 10, cost: 0.80, short: '红光', places: ['红光'] },
-  { id: 'pidou', name: '郫都·近郊新城', type: 'suburb', cx: 300, cy: 242, rx: 58, ry: 40, rot: 0.05, tier: 2, demand: 9, cost: 0.70, short: '郫都', places: ['郫都'] },
-  { id: 'xindu', name: '新都·城北副中心', type: 'residential', cx: 716, cy: 164, rx: 58, ry: 40, rot: 0.0, tier: 2, demand: 8, cost: 0.72, short: '新都', places: ['新都'] },
-  { id: 'chengdumc', name: '成都医学院·新都科教圈', type: 'university', cx: 808, cy: 190, rx: 44, ry: 30, rot: 0.02, tier: 2, demand: 10, cost: 0.80, short: '成都医学院', places: ['成都医学院'] },
-  { id: 'yixinhu', name: '怡心湖·公园住区', type: 'residential', cx: 528, cy: 788, rx: 56, ry: 44, rot: 0.0, tier: 2, demand: 10, cost: 0.86, short: '怡心湖', places: ['怡心湖'] },
-  // 东部新区
-  { id: 'konggang', name: '空港新城·临空经济区', type: 'office', cx: 1420, cy: 930, rx: 94, ry: 58, rot: 0.02, tier: 2, demand: 11, cost: 0.82, short: '空港新城', places: ['空港新城', '天府机场北'] },
-  { id: 'tianfujichang', name: '天府机场·国际空港', type: 'airport', cx: 1602, cy: 1010, rx: 98, ry: 60, rot: -0.06, tier: 1, demand: 20, cost: 1.15, short: '天府机场', places: ['天府机场'] },
-  { id: 'sancha', name: '三岔湖·山水度假圈', type: 'leisure', cx: 1362, cy: 1012, rx: 58, ry: 44, rot: 0.03, tier: 2, demand: 11, cost: 0.75, short: '三岔湖', places: ['三岔湖'] },
-  { id: 'jianyang', name: '简阳·东部门户', type: 'hub', cx: 1722, cy: 898, rx: 60, ry: 46, rot: -0.03, tier: 2, demand: 12, cost: 0.75, short: '简阳', places: ['简阳南'] },
-  // —— 大成都扩展区（2400×1500）：东部新城与南部新城 ——
-  { id: 'yunding', name: '云顶山·龙泉山文旅圈', type: 'tourism', cx: 1868, cy: 232, rx: 56, ry: 42, rot: -0.04, tier: 2, demand: 10, cost: 0.78, short: '云顶山', places: ['云顶山'] },
-  { id: 'huaizhou', name: '淮州新城·东进门户', type: 'hub', cx: 2040, cy: 310, rx: 60, ry: 46, rot: 0.03, tier: 1, demand: 14, cost: 0.95, short: '淮州', places: ['淮州新城'] },
-  { id: 'tuojiangwan', name: '沱江湾·淮州住区', type: 'residential', cx: 2228, cy: 304, rx: 54, ry: 44, rot: 0.02, tier: 2, demand: 11, cost: 0.82, short: '沱江湾', places: ['沱江湾'] },
-  { id: 'jianzhou', name: '简州新城·智造园', type: 'office', cx: 1936, cy: 662, rx: 72, ry: 54, rot: -0.03, tier: 1, demand: 13, cost: 0.95, short: '简州', places: ['简州新城'] },
-  { id: 'longmahu', name: '龙马湖·生态休闲圈', type: 'leisure', cx: 2058, cy: 672, rx: 62, ry: 48, rot: 0.0, tier: 2, demand: 11, cost: 0.78, short: '龙马湖', places: ['龙马湖'] },
-  { id: 'tuojiangxincheng', name: '沱江新城·东岸住区', type: 'residential', cx: 2280, cy: 772, rx: 54, ry: 58, rot: 0.03, tier: 2, demand: 12, cost: 0.85, short: '沱江新城', places: ['沱江新城'] },
-  { id: 'yangmahe', name: '养马河·滨江住区', type: 'residential', cx: 2140, cy: 892, rx: 52, ry: 42, rot: -0.02, tier: 2, demand: 10, cost: 0.78, short: '养马河', places: ['养马河'] },
-  { id: 'jianyanglaocheng', name: '简阳老城·沱江住区', type: 'residential', cx: 2036, cy: 1040, rx: 66, ry: 52, rot: 0.02, tier: 2, demand: 12, cost: 0.82, short: '简阳', places: ['简阳老城'] },
-  { id: 'dongxi', name: '东溪·沱江新城', type: 'residential', cx: 2212, cy: 1148, rx: 52, ry: 44, rot: 0.02, tier: 2, demand: 11, cost: 0.78, short: '东溪', places: ['东溪'] },
-  { id: 'lihuaxi', name: '梨花溪·田园文旅圈', type: 'tourism', cx: 148, cy: 1206, rx: 58, ry: 46, rot: -0.04, tier: 2, demand: 10, cost: 0.72, short: '梨花溪', places: ['梨花溪'] },
-  { id: 'xinjin', name: '新津·山水宜居区', type: 'residential', cx: 340, cy: 1266, rx: 64, ry: 48, rot: 0.03, tier: 2, demand: 12, cost: 0.80, short: '新津', places: ['新津'] },
-  { id: 'nongboyuan', name: '天府农博园·田园休闲圈', type: 'leisure', cx: 486, cy: 1200, rx: 56, ry: 42, rot: 0.02, tier: 2, demand: 10, cost: 0.72, short: '农博园', places: ['天府农博园'] },
-  { id: 'heilongtan', name: '黑龙滩·湖岛度假圈', type: 'leisure', cx: 620, cy: 1362, rx: 84, ry: 52, rot: 0.02, tier: 2, demand: 12, cost: 0.78, short: '黑龙滩', places: ['黑龙滩'] },
-  { id: 'wenchuang', name: '天府文创城·数字艺术圈', type: 'commercial', cx: 842, cy: 1232, rx: 64, ry: 46, rot: -0.03, tier: 2, demand: 13, cost: 0.95, short: '文创城', places: ['天府文创城'] },
-  { id: 'chaisanghe', name: '柴桑河湿地·生态休闲圈', type: 'leisure', cx: 944, cy: 1180, rx: 54, ry: 36, rot: 0.02, tier: 2, demand: 10, cost: 0.72, short: '柴桑河', places: ['柴桑河湿地'] },
-  { id: 'shigao', name: '视高·南部新城', type: 'office', cx: 1060, cy: 1332, rx: 66, ry: 50, rot: 0.03, tier: 2, demand: 13, cost: 0.90, short: '视高', places: ['视高'] },
-  { id: 'danjingtai', name: '丹景台·城市之眼', type: 'leisure', cx: 1462, cy: 1212, rx: 56, ry: 42, rot: -0.03, tier: 2, demand: 11, cost: 0.78, short: '丹景台', places: ['丹景台'] },
-  { id: 'konggangnan', name: '空港南·临空住区', type: 'residential', cx: 1580, cy: 1264, rx: 62, ry: 46, rot: 0.02, tier: 2, demand: 12, cost: 0.88, short: '空港南', places: ['空港南'] }
+  // 西部雪域 · 高原
+  Z('bingchuan','冰川之门','tourism',320,430,88,62,2,12,0.95,'冰川门'),
+  Z('xueyu','雪域新城','residential',540,650,100,72,1,15,1.05,'雪域城'),
+  Z('muchang','高原牧场','leisure',800,430,92,64,2,9,0.78,'牧场'),
+  Z('yanchi','镜像盐湖','leisure',450,1080,96,58,2,10,0.85,'盐湖'),
+  Z('xueling','雪岭口岸','hub',270,890,76,56,2,11,0.92,'雪岭关'),
+  Z('guangfu','高原光伏城','office',880,1200,88,60,2,10,0.88,'光伏城'),
+  Z('xiagu','峡谷温泉','leisure',1130,570,78,56,2,11,0.92,'峡谷泉'),
+  Z('xueshan','雪山观景台','tourism',650,270,84,56,1,13,1.00,'雪山顶'),
+  // 北部草原 · 森林
+  Z('youshan','云杉林海','leisure',1370,350,94,66,2,10,0.82,'林海'),
+  Z('caoyuan','风吹草原','leisure',1780,540,110,74,1,11,0.80,'草原'),
+  Z('fengdian','北岭风电场','office',2180,340,90,62,2,10,0.90,'风电城'),
+  Z('mudu','牧都新城','residential',1990,900,96,68,2,11,0.86,'牧都'),
+  Z('senlinhu','森林湖','tourism',1520,1120,88,60,2,10,0.84,'森林湖'),
+  Z('beijiang','北疆门户','hub',2520,640,82,58,2,12,1.00,'北疆关'),
+  Z('baihua','白桦林','leisure',1690,1260,86,58,2,9,0.80,'白桦林'),
+  Z('machang','马场小镇','tourism',2310,1070,78,54,2,10,0.85,'马场'),
+  // 戈壁 · 绿洲
+  Z('luzhou','沙海绿洲','residential',960,3250,92,64,2,11,0.86,'绿洲城'),
+  Z('gobi','戈壁光伏港','office',1280,3720,94,64,2,11,0.90,'光伏港'),
+  Z('shamo','沙漠公园','tourism',800,3930,100,66,2,10,0.82,'沙海'),
+  Z('huyang','胡杨林','leisure',1480,4160,86,58,2,9,0.80,'胡杨林'),
+  Z('silu','丝路驿站','tourism',1060,2910,80,56,2,11,0.88,'驿站'),
+  Z('kuangye','矿产新城','office',1630,3310,90,62,2,12,0.98,'矿业城'),
+  // 云栖核心 · 老城与滨江
+  Z('zhonglou','老城钟楼','commercial',2390,2050,86,62,1,18,1.35,'钟楼'),
+  Z('chenghuang','城隍庙市','tourism',2260,2210,72,52,2,13,1.08,'城隍庙'),
+  Z('xidajie','西大街','residential',2190,1980,72,52,2,11,1.00,'西大街'),
+  Z('wangjiang','望江门','residential',2490,1930,72,52,2,12,1.05,'望江门'),
+  Z('shimin','市民中心','hub',2680,2020,88,64,1,18,1.32,'市民中心'),
+  Z('binjiang','滨江塔','office',2760,2110,80,58,1,17,1.30,'滨江塔'),
+  Z('jinrongjie','金融街','office',2650,1880,76,54,2,16,1.25,'金融街'),
+  Z('yishu','艺术中心','commercial',2820,2000,76,54,2,14,1.18,'艺术中心'),
+  Z('jiangdong','江东嘴','office',2900,1980,82,58,2,17,1.22,'江东嘴'),
+  Z('daxue','大学城','university',2060,2350,104,74,1,16,1.12,'大学城'),
+  Z('shida','师大校区','university',1950,2460,76,54,2,12,1.02,'师大'),
+  Z('ligong','理工大','university',2130,2530,76,54,2,12,1.02,'理工大'),
+  Z('xuezi','学子路','residential',2190,2320,70,50,2,10,0.98,'学子路'),
+  Z('kechuang','科创谷','office',2430,2560,100,70,1,17,1.20,'科创谷'),
+  Z('ruanjian','软件园','office',2320,2660,80,56,2,15,1.14,'软件园'),
+  Z('jinghu','镜湖','leisure',2210,2730,78,54,2,10,0.94,'镜湖'),
+  Z('zhizao','智造大街','office',2530,2630,80,56,2,13,1.08,'智造大街'),
+  Z('nanzhan','云栖南站','hub',2510,2860,88,62,1,18,1.25,'云栖南站'),
+  Z('huizhan','会展中心','commercial',2750,2770,80,56,2,13,1.10,'会展中心'),
+  Z('beizhan','云栖北站','hub',2560,1460,86,60,1,17,1.22,'云栖北站'),
+  Z('gaotie','高铁枢纽','hub',2930,2510,84,58,1,16,1.20,'高铁城'),
+  // 江南水乡 · 云湖
+  Z('yunhuxi','云湖西岸','residential',3020,2760,88,60,2,11,1.05,'湖西'),
+  Z('hupan','湖畔广场','commercial',3210,2820,82,58,2,15,1.16,'湖畔'),
+  Z('yunhudong','云湖东岸','residential',3360,2910,88,60,2,10,1.02,'湖东'),
+  Z('dujia','云湖度假区','leisure',3230,3200,100,70,1,14,1.10,'度假区'),
+  Z('shuixiang','水乡古镇','tourism',3520,3460,98,68,1,15,1.14,'水乡'),
+  Z('chaxiang','江南茶乡','leisure',3330,3720,86,58,2,10,0.90,'茶乡'),
+  Z('shidi','湿地公园','leisure',3010,3610,90,62,2,10,0.88,'湿地'),
+  Z('jiangnan','江南新城','residential',3730,3330,92,64,2,12,1.00,'江南城'),
+  Z('yunhe','运河码头','hub',3620,3060,84,58,2,13,1.06,'码头'),
+  Z('sichou','丝绸工坊','commercial',3460,3860,78,54,2,11,0.98,'丝绸城'),
+  // 南部雨林 · 边疆
+  Z('yulin','热带雨林','leisure',2120,4410,108,74,1,13,0.96,'雨林'),
+  Z('zhiwu','植物园','tourism',2360,4310,86,60,2,11,0.94,'植物园'),
+  Z('biangjing','边疆口岸','hub',2620,4660,90,62,1,16,1.16,'口岸'),
+  Z('yulincheng','雨林新城','residential',2870,4510,92,64,2,11,0.90,'雨林城'),
+  Z('xiangjiao','橡胶产业园','office',3060,4760,84,58,2,11,0.92,'橡胶园'),
+  Z('daizhai','傣族村寨','tourism',2260,4660,82,56,2,10,0.88,'村寨'),
+  Z('nanji','南境机场','airport',3220,4410,96,66,1,15,1.18,'南境空港'),
+  // 东海沿海 · 港口
+  Z('haigang','海港新城','residential',4050,1810,96,68,1,14,1.16,'海港城'),
+  Z('matou','集装箱码头','hub',4160,2060,88,60,1,16,1.20,'码头'),
+  Z('binhai','滨海CBD','office',4010,2360,96,68,1,17,1.28,'滨海CBD'),
+  Z('yugang','渔港小镇','tourism',4110,2900,80,56,2,10,0.94,'渔港'),
+  Z('haixian','海鲜市场','commercial',4220,3160,74,52,2,11,1.00,'海鲜城'),
+  Z('haibin','滨海度假区','leisure',4160,3620,98,68,1,14,1.12,'海滨'),
+  Z('shengang','深水港','hub',4260,2510,86,60,2,15,1.18,'深水港'),
+  Z('fenghai','海上风电','office',4310,1510,80,56,2,10,0.94,'海电城'),
+  Z('qiaodao','跨海大桥','hub',4350,2210,76,54,2,13,1.10,'跨海桥'),
+  Z('donggang','东港枢纽','hub',3910,2210,90,62,1,17,1.22,'东港'),
+  Z('donghai','东海机场','airport',4330,3310,92,62,1,15,1.20,'东海空港'),
+  // 离岛群
+  Z('yueya','月牙岛','tourism',4610,930,76,52,1,12,1.05,'月牙岛'),
+  Z('shanhu','珊瑚岛','leisure',4720,1240,74,50,2,10,0.98,'珊瑚岛'),
+  Z('dengta','灯塔岛','hub',4680,2630,72,50,2,11,1.02,'灯塔岛'),
+  Z('nanhai','南海诸岛','tourism',4760,4210,86,58,2,10,1.00,'南海岛'),
+  Z('lijian','离岛机场','airport',4830,3040,78,54,1,13,1.12,'离岛空港'),
+  // 支线机场 / 区域枢纽
+  Z('xibuair','西部机场','airport',1120,1520,90,62,1,14,1.10,'西部空港'),
+  Z('gaoyuanhu','高原湖城','leisure',1900,3700,88,60,2,10,0.88,'湖城'),
+  Z('nanjiang','南疆新城','residential',2560,4820,86,58,2,10,0.86,'南疆城')
 ];
 
-/* 不是车站地名的补充地名（放大后出现，供选址参考） */
-const PLANNER_EXTRA_PLACES = [
-  { name: '人民南路', x: 790, y: 612, minor: true },
-  { name: '天府大道', x: 848, y: 726, minor: true },
-  { name: '合江亭', x: 812, y: 594, minor: true },
-  { name: '浣花溪', x: 512, y: 548, minor: true },
-  { name: '熊猫基地', x: 886, y: 250, minor: true },
-  { name: '东安湖体育公园', x: 1276, y: 680, minor: true },
-  { name: '锦城绿道', x: 592, y: 760, minor: true },
-  { name: '青龙湖', x: 1132, y: 336, minor: true },
-  { name: '龙泉山', x: 1502, y: 560, minor: true },
-  { name: '环球中心', x: 892, y: 806, minor: true },
-  { name: '棠湖公园', x: 374, y: 696, minor: true },
-  { name: '桃花沟', x: 1642, y: 792, minor: true },
-  // 大成都扩展区补充地名（放大后显示）
-  { name: '鳌山', x: 2100, y: 998, minor: true },
-  { name: '湖心岛', x: 620, y: 1394, minor: true },
-  { name: '沱江湿地', x: 2332, y: 1312, minor: true },
-  { name: '牧马山', x: 330, y: 1432, minor: true },
-  { name: '龙泉山南段', x: 1320, y: 1436, minor: true },
-  { name: '新津渡', x: 258, y: 1252, minor: true }
+const PLANNER_FREE_PLACES = PLANNER_ZONE_DEFS.map(z => ({
+  name: z.name, x: z.cx, y: z.cy, type: z.type, demand: z.demand, minor: false
+}));
+const PLANNER_EXTRA_NAMES = [
+  ['雪线营地',360,360],['冰川裂缝',250,560],['高原星空',700,820],['盐湖栈道',520,1180],
+  ['牧场集市',900,510],['白桦溪',1600,1180],['风车谷',2080,430],['草原那达慕',1850,680],
+  ['胡杨古道',1180,4020],['沙漠月牙泉',880,3650],['丝路烽燧',960,3060],['绿洲果园',1120,3390],
+  ['钟楼夜市',2420,2120],['望江码头',2520,1870],['书院街',2330,2140],['大学城东门',2160,2260],
+  ['科创之环',2490,2490],['云栖剧院',2790,1940],['南站商圈',2460,2930],['水乡廊桥',3580,3520],
+  ['茶山步道',3260,3810],['云湖灯塔',3120,3000],['湿地观鸟台',2950,3560],['运河集市',3690,3120],
+  ['雨林瀑布',2180,4480],['热带果园',2460,4380],['边民互市',2580,4730],['海岛渔村',4650,1080],
+  ['跨海观景台',4380,2360],['滨海栈道',4080,2630],['海鲜夜市',4260,3200],['灯塔守望',4700,2700],
+  ['月牙沙滩',4590,860],['珊瑚礁',4770,1300],['海港机场快线',4000,1910],['深水集装箱区',4280,2600]
 ];
+const PLANNER_EXTRA_PLACES = PLANNER_EXTRA_NAMES.map(([name, x, y]) => ({ name, x, y, type: 'leisure', demand: 4, minor: true }));
 
-/* 大成都扩展区新增的可作站名地名（共 18 处，位于 2400×1500 底图的东侧与南侧） */
-const PLANNER_FREE_PLACES = [
-  { name: '云顶山', x: 1868, y: 236 },
-  { name: '淮州新城', x: 2040, y: 310 },
-  { name: '沱江湾', x: 2238, y: 300 },
-  { name: '简州新城', x: 1938, y: 660 },
-  { name: '龙马湖', x: 2058, y: 660 },
-  { name: '沱江新城', x: 2280, y: 770 },
-  { name: '养马河', x: 2140, y: 892 },
-  { name: '简阳老城', x: 2040, y: 1040 },
-  { name: '东溪', x: 2212, y: 1150 },
-  { name: '梨花溪', x: 150, y: 1206 },
-  { name: '新津', x: 340, y: 1264 },
-  { name: '天府农博园', x: 486, y: 1200 },
-  { name: '黑龙滩', x: 620, y: 1336 },
-  { name: '天府文创城', x: 842, y: 1232 },
-  { name: '柴桑河湿地', x: 944, y: 1180 },
-  { name: '视高', x: 1060, y: 1332 },
-  { name: '丹景台', x: 1462, y: 1212 },
-  { name: '空港南', x: 1580, y: 1264 }
-];
-
-/* 自由大城的 26 座既有站：开局即已建成，可免费接入线路，也可继续在别处新建车站 */
+/* 已有车站：跨越雪域、核心城、江南、雨林、沿海与群岛的 48 座种子站 */
 const FREE_PRESET_PLACES = [
-  '天府广场', '春熙路', '宽窄巷子', '建设路', '成都东客站', '火车北站', '火车南站', '金融城', '锦里',
-  '成都大学', '兴隆湖', '双流机场', '天府机场', '三岔湖', '犀浦', '温江', '新都', '郫都', '龙泉驿',
-  '简阳南', '简州新城', '淮州新城', '新津', '黑龙滩', '天府文创城', '视高'
+  '雪域新城','雪山观景台','雪岭口岸','镜像盐湖','高原光伏城','峡谷温泉',
+  '风吹草原','北岭风电场','牧都新城','森林湖','北疆门户','云杉林海',
+  '沙海绿洲','戈壁光伏港','沙漠公园','丝路驿站','矿产新城',
+  '老城钟楼','城隍庙市','市民中心','滨江塔','金融街','艺术中心','江东嘴',
+  '大学城','师大校区','理工大','科创谷','软件园','云栖南站','云栖北站','高铁枢纽',
+  '云湖西岸','湖畔广场','云湖度假区','水乡古镇','江南新城','运河码头','湿地公园',
+  '热带雨林','植物园','边疆口岸','南境机场','雨林新城',
+  '海港新城','集装箱码头','滨海CBD','东港枢纽','跨海大桥','东海机场','月牙岛','离岛机场',
+  '西部机场'
 ];
 
-/* 缩小地图时的片区题字（与底图题字同位置，缩小时加深加粗、放大后渐隐） */
 const PLANNER_DISTRICTS = [
-  { name: '青羊', x: 575, y: 365 },
-  { name: '锦江', x: 835, y: 388 },
-  { name: '武侯', x: 655, y: 645 },
-  { name: '成华', x: 905, y: 318 },
-  { name: '金牛', x: 590, y: 296 },
-  { name: '高新', x: 806, y: 700 },
-  { name: '天府新区', x: 1002, y: 862 },
-  { name: '温江', x: 192, y: 494 },
-  { name: '郫都', x: 300, y: 190 },
-  { name: '新都', x: 722, y: 104 },
-  { name: '龙泉驿', x: 1272, y: 506 },
-  { name: '双流', x: 300, y: 882 },
-  { name: '东部新区', x: 1520, y: 838 },
-  { name: '淮州新城', x: 2060, y: 118 },
-  { name: '简州新城', x: 1912, y: 566 },
-  { name: '新津', x: 272, y: 1182 },
-  { name: '黑龙滩', x: 620, y: 1466 },
-  { name: '视高', x: 1156, y: 1414 },
-  { name: '空港南', x: 1702, y: 1338 }
+  { name: '西部雪域', x: 700, y: 780 }, { name: '北疆草原', x: 2050, y: 640 },
+  { name: '河西戈壁', x: 1280, y: 3600 }, { name: '云栖核心', x: 2600, y: 2280 },
+  { name: '江南水乡', x: 3450, y: 3450 }, { name: '南境雨林', x: 2520, y: 4520 },
+  { name: '东海沿岸', x: 4080, y: 2480 }, { name: '南海诸岛', x: 4700, y: 2300 },
+  { name: '高原湖区', x: 1880, y: 3760 }, { name: '北岭林海', x: 1700, y: 1180 }
 ];
 
-/* ------------------------- 预计算几何 ------------------------- */
 function plannerZonePoly(z, idx) {
   const rng = mulberry32(9071 + idx * 131);
   const n = 26, pts = [];
@@ -224,8 +207,8 @@ function plannerZoneAt(x, y) {
 let _plannerPlaces = null;
 function plannerPlaces() {
   if (_plannerPlaces) return _plannerPlaces;
-  const cd = CITY_DEFS.chengdu;
-  const list = cd.stations.map(s => ({
+  const cd = CITY_DEFS.yunqi;
+  const list = (cd.stations || []).map(s => ({
     name: s.name, x: s.x, y: s.y, type: s.type, demand: s.demand, minor: false
   }));
   PLANNER_FREE_PLACES.forEach(p => list.push({ name: p.name, x: p.x, y: p.y, type: 'residential', demand: 11, minor: false }));
@@ -236,14 +219,15 @@ function plannerPlaces() {
 
 /* 点位是否不可建站：河流 / 湖泊 / 出界 */
 function plannerTerrainBlock(x, y) {
-  const world = worldOf('blank');
+  const world = worldOf('yunqi');
   if (x < 26 || y < 26 || x > world.w - 26 || y > world.h - 26) return true;
-  const ter = terrainFor('chengdu');
+  const ter = terrainFor('yunqi');
   // 已知地名点（如火车南站、锦里）本身就在江岸，允许贴岸设站，只拦截真正落水的点位
   let onNamedPlace = false;
   for (const p of plannerPlaces()) {
     if (!p.minor && dist(x, y, p.x, p.y) < 18) { onNamedPlace = true; break; }
   }
+  if (ter.oceanAt && ter.oceanAt(x, y)) return true;
   if (!onNamedPlace) {
     for (const r of ter.rivers) if (distToPolyline(x, y, r) < 15) return true;
   }
@@ -266,7 +250,7 @@ function plannerDirName(base, dx, dy) {
    cityOverride 用于开局播种既有站（此时全局 G 尚未建立） */
 let _siteCache = { key: '', info: null };
 function plannerSiteInfo(wx, wy, cityOverride) {
-  const city = cityOverride || (G && G.city ? G.city : CITY_DEFS.blank);
+  const city = cityOverride || (G && G.city ? G.city : CITY_DEFS.yunqi);
   const useCache = !cityOverride;
   const cacheKey = useCache
     ? `${G && G.cityId}|${city.stations.length}|${G ? G.nextStationNo : 0}|${Math.round(wx * 2)}|${Math.round(wy * 2)}`
@@ -721,7 +705,7 @@ function plannerDrawBubble(ctx, px, py, info, pending) {
 
 function drawPlannerSitePreview(ctx, now) {
   if (!G || !G.planSite) return;
-  const world = worldOf('blank');
+  const world = worldOf('yunqi');
   // 待建站标记 + 信息气泡
   if (G.site) {
     const info = plannerSiteInfo(G.site.x, G.site.y);

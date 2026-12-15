@@ -1994,3 +1994,49 @@ body { background: #ece5d6; }
 .hover-tip b { font-size: 12.5px; color: #fff; }
 .hover-tip i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 0 0; vertical-align: 1px; }
 .hover-tip small { display: block; margin-top: 2px; color: #c3d2cc; font-size: 10px; }
+
+/* ============================================================
+   v3.2 · 默认暂停 + 1×～64× 倍速菜单
+   ============================================================ */
+.speed-group { position: relative; }
+.speed-group button.speed-play,
+.speed-group button.speed-current {
+  min-width: 0; height: 28px; border-radius: 6px; font-weight: 700;
+}
+.speed-group button.speed-play { width: 30px; font-size: 12px; background: #1c2f2c; color: #f6f0e3; }
+.speed-group button.speed-play:hover { background: #2c4741; }
+.speed-group button.speed-current { min-width: 52px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; }
+.speed-group button.speed-current .speed-caret { font-size: 8px; color: #7e8b85; }
+.speed-group.paused button.speed-current { background: #e8dfce; color: #8a6a3a; }
+.speed-menu {
+  position: absolute; right: 0; top: calc(100% + 7px); z-index: 60;
+  width: 186px; padding: 6px; border-radius: 9px;
+  background: #fdf9f0; border: 1px solid #d2c5b1;
+  box-shadow: 0 12px 28px rgba(25, 35, 28, .22);
+}
+.speed-menu.hidden { display: none; }
+.speed-menu-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 7px 6px; color: #1b2b28; font-size: 11px; font-weight: 700; }
+.speed-menu-head small { color: #8b978f; font-size: 9px; font-weight: 500; }
+.speed-menu button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+  height: 29px; padding: 0 8px; border-radius: 6px; border: none;
+  background: transparent; color: #33443f; font-size: 11px; text-align: left;
+}
+.speed-menu button:hover { background: #eee5d5; }
+.speed-menu button.active { background: #1c2f2c; color: #f6f0e3; }
+.speed-menu button b { font-family: var(--font-num); font-size: 12px; min-width: 28px; }
+.speed-menu button small { flex: 1; color: #8b978f; font-size: 9.5px; }
+.speed-menu button.active small { color: #b7c9c2; }
+.speed-menu button kbd { font: 9px var(--font-num); padding: 1px 4px; border-radius: 3px; background: #ece3d3; color: #6d7a74; }
+.speed-menu button.active kbd { background: rgba(255,255,255,.16); color: #f6f0e3; }
+
+.paused-banner {
+  position: absolute; top: 62px; left: calc(50% + 148px); transform: translateX(-50%);
+  z-index: 24; display: flex; align-items: center; gap: 9px;
+  padding: 7px 14px; border-radius: 8px;
+  background: rgba(253,249,240,.96); border: 1px solid #cfc2ad;
+  box-shadow: 0 8px 20px rgba(25,35,28,.16);
+  font-size: 11px; color: #55645e; white-space: nowrap; pointer-events: none;
+}
+.paused-banner.hidden { display: none; }
+.paused-banner b { color: #a53d29; font-size: 12px; letter-spacing: .5px; }

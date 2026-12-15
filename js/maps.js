@@ -8,13 +8,15 @@ const CITY_BACKGROUNDS = {};
 function getCityBackground(cityId) {
   const key = bgKeyFor(cityId);
   if (!CITY_BACKGROUNDS[key]) {
-    const { canvas, ctx } = createBackgroundCanvas();
+    const world = worldOf(cityId), scale = bgScaleFor(cityId);
+    const { canvas, ctx } = createBackgroundCanvas(world.w, world.h, scale);
     if (key === 'chengdu') paintChengdu(ctx);
+    else if (key === 'yunqi') paintNational(ctx);
     else paintYunqi(ctx);
     // 统一加一层极淡的暖色罩，保证叠加线路后仍然柔和
     ctx.save();
     ctx.fillStyle = 'rgba(255,250,240,0.025)';
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.fillRect(0, 0, world.w, world.h);
     ctx.restore();
     CITY_BACKGROUNDS[key] = canvas;
   }
@@ -24,49 +26,101 @@ function getCityBackground(cityId) {
 /* ------------------------- 三张图的示意线网配置 -------------------------
    预览不是把整座城的线路硬画上去：每张图只挑 2~3 条最具辨识度的走廊，
    用平滑曲线与少量站点构成海报式示意图。 */
+/* 选城预览的示意线网：以真实成都地铁的骨架为参照，把城市里的站点
+   按 1～10 号线、环线等脉络全部串起来；云栖与自由大城也按各自地形编成线网。 */
 const PREVIEW_CONFIGS = {
   chengdu: {
-    routeWidth: 4.4,
-    dot: 3.1,
-    isFree: false,
-    routes: [
-      { color: '#c9472f', pts: [[342, 352], [536, 422], [760, 435], [826, 422], [905, 366], [1022, 436]] },
-      { color: '#2b5e8c', pts: [[736, 300], [760, 435], [688, 522], [772, 682], [832, 770], [1016, 866]] }
-    ],
-    extras: []
+    routeWidth: 3.2, dot: 2.5, isFree: false,
+    labels: ['天府广场', '春熙路', '火车北站', '火车南站', '双流机场', '天府机场']
   },
   yunqi: {
-    routeWidth: 4.2,
-    dot: 3.0,
-    isFree: false,
-    routes: [
-      { color: '#1f6f66', pts: [[300, 565], [388, 560], [612, 490], [808, 470], [908, 478], [982, 462], [1165, 520]] },
-      { color: '#c16a35', pts: [[660, 195], [555, 250], [565, 450], [808, 470], [675, 735], [805, 885], [1110, 830]] }
-    ],
-    extras: []
+    routeWidth: 3.0, dot: 2.3, isFree: false,
+    labels: ['市民中心', '大学城', '东港', '云栖南站', '度假区']
   },
-  blank: {
-    routeWidth: 3.6,
-    dot: 2.7,
-    isFree: true,
-    routes: [
-      { color: '#c9472f', pts: [[342, 352], [760, 435], [1022, 436], [1284, 556], [1938, 660], [2040, 310]] },
-      { color: '#2b5e8c', pts: [[736, 300], [760, 435], [772, 682], [832, 770], [1016, 866]] },
-      { color: '#2f7f6d', pts: [[340, 1264], [620, 1334], [842, 1232], [1060, 1332], [1580, 1264], [1590, 1010]] }
-    ],
-    // 可亲手新建车站的示意点位（虚线圆环）
-    buildSpots: [[2058, 660], [150, 1206], [1462, 1212], [944, 1180]]
-  }
 };
 
+const PREVIEW_LINES = {
+  chengdu: [
+    { no: '1', color: '#c9472f', names: ['火车北站','文殊院','天府广场','省体育馆','倪家桥','桐梓林','火车南站','高新','金融城','孵化园','锦城广场','世纪城','天府三街','天府五街','西博城','科学城'] },
+    { no: '2', color: '#2b5e8c', names: ['犀浦','茶店子','一品天下','金沙遗址','人民公园','天府广场','春熙路','牛王庙','成都东客站','东安湖','龙泉驿'] },
+    { no: '3', color: '#2f7f6d', names: ['新都','成都医学院','动物园','建设路','春熙路','省体育馆','川大望江校区','三瓦窑','锦里','杜甫草堂','蔡桥','温江'] },
+    { no: '4', color: '#7a5aa6', names: ['温江','涌泉','蔡桥','金沙遗址','宽窄巷子','天府广场','春熙路','东郊记忆','三圣乡','东安湖','龙泉驿'] },
+    { no: '5', color: '#1f8b8b', names: ['郫都','红光','九里堤','火车北站','文殊院','天府广场','省体育馆','倪家桥','桐梓林','火车南站','锦城湖','万安','中和','麓湖'] },
+    { no: '6', color: '#d98a35', loop: true, names: ['火车北站','建设路','成都东客站','九眼桥','火车南站','桐梓林','省体育馆','人民公园','宽窄巷子'] },
+    { no: '7', color: '#3d6c9b', names: ['成都西站','茶店子','一品天下','青羊宫','人民公园','天府广场','春熙路','九眼桥','琉璃场','火车南站','孵化园','西博城','空港新城','天府机场北','天府机场'] },
+    { no: '8', color: '#b5658a', names: ['双流机场','怡心湖','双流广场','杜甫草堂','锦里','川大望江校区','九眼桥','建设路','龙潭寺','成都大学','东安湖','简阳南'] },
+    { no: '9', color: '#6b8ea8', names: ['双流机场','怡心湖','科学城','兴隆湖','麓湖','万安','中和','锦城湖','金融城','孵化园','世纪城','西博城','三岔湖','天府机场'] },
+    { no: '10', color: '#8a7a46', names: ['郫都','犀浦','红光','九里堤','新都','成都医学院','龙潭寺','动物园','成都大学','龙泉驿'] }
+  ],
+  yunqi: [
+    { no: '1', color: '#c9472f', names: ['雪域新城','峡谷温泉','西部机场','风吹草原','云杉林海','云栖北站','老城钟楼','市民中心','滨江塔','江东嘴','高铁枢纽','湖畔广场','水乡古镇','东港枢纽','海港新城','滨海CBD','跨海大桥','离岛机场'] },
+    { no: '2', color: '#2b5e8c', names: ['北疆门户','牧都新城','云栖北站','大学城','科创谷','云栖南站','湿地公园','水乡古镇','植物园','热带雨林','边疆口岸','南境机场','南疆新城'] },
+    { no: '3', color: '#d98a35', loop: true, names: ['老城钟楼','城隍庙市','市民中心','滨江塔','艺术中心','金融街'] },
+    { no: '4', color: '#7a5aa6', names: ['雪岭口岸','镜像盐湖','高原光伏城','沙海绿洲','丝路驿站','戈壁光伏港','矿产新城','高原湖城','大学城','镜湖'] },
+    { no: '5', color: '#1f8b8b', names: ['云湖西岸','湖畔广场','云湖度假区','水乡古镇','湿地公园','江南新城','运河码头','丝绸工坊','南境机场','月牙岛'] },
+    { no: '6', color: '#b5658a', names: ['北岭风电场','风电城','深水港','东港枢纽','集装箱码头','海港新城','滨海CBD','海鲜市场','滨海度假区','东海机场'] },
+    { no: '7', color: '#2f7f6d', names: ['热带雨林','植物园','雨林新城','边疆口岸','南境机场','橡胶园'] },
+    { no: '8', color: '#6b8ea8', names: ['离岛机场','月牙岛','珊瑚岛','东海机场','跨海大桥','深水港','滨海CBD'] },
+    { no: '9', color: '#8a7a46', names: ['雪山观景台','雪域新城','风吹草原','高原湖城','西部机场','云栖北站','市民中心','高铁枢纽','云湖西岸','云湖度假区'] },
+    { no: '10', color: '#4f7f5f', names: ['大学城','师大校区','理工大','科创谷','软件园','云栖南站','会展中心','高铁枢纽','滨江塔'] }
+  ]
+};
+
+/* 把这些线路里的站名换成真实地图坐标；自由大城用既有站 + 补充地名 */
+function previewResolveRoutes(cityId) {
+  const selfBuild = !!(CITY_DEFS[cityId] && CITY_DEFS[cityId].selfBuild);
+  const source = selfBuild ? plannerPlaces() : CITY_DEFS[cityId].stations;
+  const byName = new Map(source.map(p => [p.name, [p.x, p.y]]));
+  const lines = PREVIEW_LINES[cityId].map(l => ({ ...l, names: l.names.slice() }));
+  // 既有站全部纳入线网：未覆盖的站按地理最近点插入一条线路
+  const allStations = selfBuild
+    ? FREE_PRESET_PLACES.map(n => ({ name: n, p: byName.get(n) })).filter(o => o.p)
+    : CITY_DEFS[cityId].stations.map(s => ({ name: s.name, p: [s.x, s.y] }));
+  const covered = new Set(lines.reduce((a, l) => a.concat(l.names), []));
+  allStations.forEach(({ name, p }) => {
+    if (covered.has(name)) return;
+    let best = null, bd = Infinity;
+    lines.forEach((l, li) => {
+      l.names.forEach((n, ni) => {
+        const q = byName.get(n); if (!q) return;
+        const d = dist(p[0], p[1], q[0], q[1]);
+        if (d < bd) { bd = d; best = { li, ni }; }
+      });
+    });
+    if (best) lines[best.li].names.splice(best.ni + 1, 0, name);
+    covered.add(name);
+  });
+  return lines.map(l => {
+    const step = selfBuild ? 74 : 34;
+    const pts = l.names.map(n => {
+      const q = byName.get(n);
+      return q ? [Math.round(q[0] / step) * step, Math.round(q[1] / step) * step] : null;
+    }).filter(Boolean);
+    if (l.loop && pts.length) pts.push(pts[0].slice());
+    return { no: l.no, color: l.color, pts, names: l.names };
+  });
+}
+
+/* 轨道图风格：把任意相邻两站拆成「水平/垂直 + 45°」的八角折线，
+   像真实地铁示意图一样横平竖直，而不是随意穿插的曲线。 */
 function previewSmoothPath(c, pts) {
+  if (!pts.length) return;
   c.beginPath();
   c.moveTo(pts[0][0], pts[0][1]);
   for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    c.bezierCurveTo(c1x, c1y, c2x, c2y, p2[0], p2[1]);
+    const a = pts[i], b = pts[i + 1];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax < 1 || ay < 1) { c.lineTo(b[0], b[1]); continue; }
+    if (ax > ay) {
+      const k = ax - ay;
+      c.lineTo(a[0] + Math.sign(dx) * k, a[1]);
+      c.lineTo(b[0], b[1]);
+    } else {
+      const k = ay - ax;
+      c.lineTo(a[0], a[1] + Math.sign(dy) * k);
+      c.lineTo(b[0], b[1]);
+    }
   }
 }
 
@@ -78,8 +132,9 @@ const PREVIEW_DESIGN_W = 390;
 function renderCityPreview(canvas, cityId) {
   const city = CITY_DEFS[cityId];
   if (!city || !canvas) return;
-  const cfg = PREVIEW_CONFIGS[cityId];
-  if (!cfg) return;
+  const base = PREVIEW_CONFIGS[cityId];
+  if (!base) return;
+  const cfg = { ...base, routes: previewResolveRoutes(cityId) };
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = Math.round(canvas.clientWidth), ch = Math.round(canvas.clientHeight);
   if (cw < 2 || ch < 2) return;           // 弹窗未显示或尺寸为 0 时跳过，等下次尺寸变化再画
@@ -100,7 +155,7 @@ function renderCityPreview(canvas, cityId) {
     plannerPlaces().forEach(p => { if (FREE_PRESET_PLACES.includes(p.name)) addPt(p[0], p[1]); });
   }
   const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
-  const margin = Math.max(bw, bh) * 0.15;
+  const margin = Math.max(bw, bh) * 0.07;
   let fw = bw + margin * 2, fh = bh + margin * 2;
   if (fw / fh < PREVIEW_ASPECT) fw = fh * PREVIEW_ASPECT; else fh = fw / PREVIEW_ASPECT;
   const cxw = (minX + maxX) / 2, cyw = (minY + maxY) / 2;
@@ -119,7 +174,7 @@ function renderCityPreview(canvas, cityId) {
   const bgOx = cw / 2 - cxw * sBg, bgOy = ch / 2 - cyw * sBg;
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
-  c.drawImage(bg, 0, 0, Math.round(world.w * BG_SCALE), Math.round(world.h * BG_SCALE),
+  c.drawImage(bg, 0, 0, Math.round(world.w * bgScaleFor(cityId)), Math.round(world.h * bgScaleFor(cityId)),
     bgOx, bgOy, world.w * sBg, world.h * sBg);
 
   // 4) 纸面罩层：压低地图细节对比，让示意线路成为主角
@@ -159,13 +214,13 @@ function renderCityPreview(canvas, cityId) {
   }
 
   // 6) 示意线路：纸色描边 + 平滑色带
-  const lw = Math.max(3.2, Math.min(7.4, cfg.routeWidth * u * 0.92));
+  const lw = Math.max(2.2, Math.min(5.6, cfg.routeWidth * u * 0.92));
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';
   cfg.routes.forEach(r => {
     const pts = r.pts.map(p => P(p[0], p[1]));
     previewSmoothPath(c, pts);
-    c.strokeStyle = 'rgba(250,246,238,0.94)'; c.lineWidth = lw + 3.4 * Math.max(1, u * 0.9); c.stroke();
+    c.strokeStyle = 'rgba(250,246,238,0.94)'; c.lineWidth = lw + 2.4 * Math.max(0.9, u); c.stroke();
     previewSmoothPath(c, pts);
     c.strokeStyle = r.color; c.lineWidth = lw; c.stroke();
   });
@@ -178,7 +233,7 @@ function renderCityPreview(canvas, cityId) {
     if (!stationHits[k]) stationHits[k] = { p, colors: [] };
     stationHits[k].colors.push(r.color);
   }));
-  const dr = Math.max(2.6, Math.min(6.2, cfg.dot * u * 0.96));
+  const dr = Math.max(2.1, Math.min(5.2, cfg.dot * u * 0.96));
   Object.values(stationHits).forEach(h => {
     const q = P(h.p[0], h.p[1]);
     const uni = [...new Set(h.colors)];
@@ -195,7 +250,59 @@ function renderCityPreview(canvas, cityId) {
     }
   });
 
-  // 8) 自由大城：可亲手新建车站的点位（虚线圆环 + 小十字）
+  // 8a) 重点站名：只标几座地标站，避免小卡片变成字海
+  if (cfg.labels && cfg.labels.length) {
+    const byName = new Map(((CITY_DEFS[cityId] && CITY_DEFS[cityId].selfBuild) ? plannerPlaces() : CITY_DEFS[cityId].stations).map(p => [p.name, p]));
+    const taken = [];
+    ctx_save_label: {
+      c.save();
+      const fs = Math.max(7.5, Math.min(11, 9 * Math.max(0.9, u)));
+      c.font = `600 ${fs.toFixed(1)}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      cfg.labels.forEach(name => {
+        const pl = byName.get(name); if (!pl) return;
+        const q = P(pl.x, pl.y);
+        const tw = c.measureText(name).width;
+        const bx = q[0] + 6, by = q[1] - fs * 0.9;
+        const box = [bx - 2, by - fs * 0.7, bx + tw + 2, by + fs * 0.7];
+        if (box[0] < 4 || box[2] > cw - 4 || box[1] < 4 || box[3] > ch - 12) return;
+        for (const t of taken) if (box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]) return;
+        taken.push(box);
+        c.lineWidth = 2.8; c.strokeStyle = 'rgba(250,246,238,0.92)';
+        c.strokeText(name, bx, by);
+        c.fillStyle = '#243a35'; c.fillText(name, bx, by);
+      });
+      c.restore();
+    }
+  }
+
+  // 8b) 线路端点号牌：像真实地铁图一样，一眼看出有几条线、分别叫什么
+  if (cfg.routes.length <= 12) {
+    const badgeBoxes = [];
+    cfg.routes.forEach(r => {
+      const ends = [r.pts[0], r.pts[r.pts.length - 1]];
+      ends.forEach((pt, k) => {
+        if (!pt) return;
+        const q = P(pt[0], pt[1]);
+        if (q[0] < 6 || q[0] > cw - 6 || q[1] < 6 || q[1] > ch - 6) return;
+        const rad = Math.max(5.6, Math.min(9, 7 * Math.max(0.9, u)));
+        const bx = q[0] + (k === 0 ? -rad - 1 : rad + 1), by = q[1] + (k === 0 ? -rad - 1 : rad + 1);
+        if (bx < rad || bx > cw - rad || by < rad || by > ch - rad) return;
+        const bb = [bx - rad - 2, by - rad - 2, bx + rad + 2, by + rad + 2];
+        if (badgeBoxes.some(t => bb[0] < t[2] && bb[2] > t[0] && bb[1] < t[3] && bb[3] > t[1])) return;
+        badgeBoxes.push(bb);
+        c.beginPath(); c.arc(bx, by, rad, 0, Math.PI * 2);
+        c.fillStyle = r.color; c.fill();
+        c.lineWidth = 1.3; c.strokeStyle = 'rgba(253,249,241,0.95)'; c.stroke();
+        c.fillStyle = '#fffaf0';
+        c.font = `700 ${Math.max(7, rad * 0.95).toFixed(1)}px "PingFang SC","Microsoft YaHei",sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(r.no, bx, by + 0.3);
+      });
+    });
+  }
+
+  // 8c) 自由大城：可亲手新建车站的点位（虚线圆环 + 小十字）
   if (cfg.buildSpots) {
     c.save();
     cfg.buildSpots.forEach(([x, y]) => {

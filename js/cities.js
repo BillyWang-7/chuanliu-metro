@@ -129,112 +129,47 @@ const CITY_DEFS = {
     ]
   },
 
+  /* ------------------ 山海自由城：5000×5000 的国家级云栖 ------------------ */
   yunqi: {
     id: 'yunqi',
+    selfBuild: true,
     name: '云栖',
-    fullName: '云栖 · 山水新城',
-    english: 'YUNQI',
-    tagline: '背山面湖，一江穿城，亲手规划一座理想新城。',
-    intro: '北山云岭挡住季风，栖江从山谷蜿蜒而下，穿过老城厢与滨江 CBD，最终汇入云栖湖。大学城、科创谷、东港与云湖度假区隔江相望，地形更丰富，造价也更考验眼光。',
-    difficulty: '轻松',
-    stars: 1,
+    fullName: '云栖 · 山海自由城',
+    modeName: '山海自由城',
+    english: 'YUNQI · NATION',
+    tagline: '一片 5000×5000 的山海国土：雪域、草原、水乡与东海在此相连。',
+    intro: '西有雪山冰川与戈壁绿洲，中部是云栖老城、大学城与科创谷，南接雨林与边疆口岸，东临大海、港口与群岛。既有车站已经亮灯，剩下横跨国家的轨道由你亲手补完。',
+    difficulty: '自由',
+    stars: 3,
     accent: '#2c6e6c',
     accentSoft: '#d9e8e3',
-    startCash: 3500,
+    startCash: 30000,
     startDay: 1,
     startHour: 6,
     seed: 884812,
-    features: ['北山云岭 · 栖江入湖', '老城厢 · 滨江 CBD · 科创谷', '大学城 · 东港 · 云湖', '32 座原创车站 · 7 大片区'],
-    completionBonus: 1000,
-    milestones: [
-      { id: 'm1', riders: 70000, cash: 400, title: '首航补贴到账', note: '日均客流突破 7 万，市财政拨付首批运营补贴。' },
-      { id: 'm2', riders: 180000, cash: 850, title: 'TOD 开发反哺', note: '沿线地块升值，轨道公司获得综合开发收益。' },
-      { id: 'm3', riders: 320000, cash: 1400, title: '绿色出行示范城市', note: '客流突破 32 万，省级奖励资金已到账。' }
+    features: [
+      '5000×5000 山海国土 · 雪域 / 戈壁 / 草原 / 水乡 / 雨林 / 东海 / 群岛',
+      '既有站免费接入 + 任意功能区自建站，覆盖全国 9 类用地',
+      '栖江东流入海 · 跨江 / 穿湖 / 穿山 / 跨海造价各不相同',
+      '¥3 亿起步资金，规划连接全国的城市轨道网络'
     ],
-    goals: [
-      { id: 'lines', type: 'lines', label: '开通 3 条地铁线路', target: 3, unit: '条' },
-      { id: 'coverage', type: 'coverage', label: '覆盖 18 座车站', target: 18, unit: '座' },
-      { id: 'riders', type: 'riders', label: '近 3 日日均客流 36 万', target: 360000, unit: '人次' },
-      { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 76', target: 76, unit: '' }
-    ],
-    sampleLines: [
-      ['beishan', 'wenquan', 'xidajie', 'zhonglou', 'shuyuan', 'shimin', 'yishu', 'jiangdong', 'donggang', 'xincheng', 'yunling'],
-      ['daxue', 'xuezi', 'shuyuan', 'wangjiang', 'shimin', 'yishu', 'donggang', 'jizhuang', 'bailu', 'hupan', 'yunhueast'],
-      ['jinghu', 'ruanjian', 'kechuang', 'zhizao', 'nanzhan', 'huizhan', 'yunhuwest', 'hupan', 'yunhueast']
-    ],
-    stations: [
-      { id: 'beishan',    name: '北山门',     x: 660,  y: 195,  district: '北山',     type: 'hub',         demand: 13, desc: '北山风景区南大门，温泉与登山客在此集散。' },
-      { id: 'wenquan',    name: '温泉谷',     x: 555,  y: 250,  district: '北山',     type: 'leisure',     demand: 11, desc: '山林温泉与民宿村，周末一房难求。' },
-      { id: 'zhonglou',   name: '钟楼',       x: 565,  y: 450,  district: '老城厢',   type: 'hub',         demand: 17, desc: '老城正中心，钟楼与四条老街在此交汇。' },
-      { id: 'chenghuang', name: '城隍庙',     x: 520,  y: 505,  district: '老城厢',   type: 'tourism',     demand: 13, desc: '香火与小吃摊交织的六百年庙市。' },
-      { id: 'shuyuan',    name: '书院街',     x: 612,  y: 490,  district: '老城厢',   type: 'commercial',  demand: 13, desc: '旧书院改造的文创街区，咖啡馆连成片。' },
-      { id: 'wangjiang',  name: '望江门',     x: 655,  y: 430,  district: '老城厢',   type: 'residential', demand: 12, desc: '老城东门，出门就是滨江步道。' },
-      { id: 'xidajie',    name: '西大街',     x: 495,  y: 425,  district: '老城厢',   type: 'residential', demand: 11, desc: '老城西侧的市井生活区，早餐店云集。' },
-      { id: 'daxue',      name: '大学城',     x: 300,  y: 565,  district: '大学城',   type: 'university',  demand: 15, desc: '三所高校交汇的大学城站，青春气息最浓。' },
-      { id: 'shida',      name: '师大',       x: 225,  y: 645,  district: '大学城',   type: 'university',  demand: 12, desc: '师范校区与附属中学，作息潮汐分明。' },
-      { id: 'ligong',     name: '理工大',     x: 352,  y: 675,  district: '大学城',   type: 'university',  demand: 12, desc: '工科校区与实验室，通勤与访客稳定。' },
-      { id: 'xuezi',      name: '学子路',     x: 388,  y: 560,  district: '大学城',   type: 'residential', demand: 10, desc: '学生街与青年教师公寓，夜市热闹。' },
-      { id: 'shimin',     name: '市民中心',   x: 808,  y: 470,  district: '滨江CBD',  type: 'hub',         demand: 17, desc: '市政大厅与中央广场，办事与通勤叠加。' },
-      { id: 'binjiang',   name: '滨江塔',     x: 838,  y: 526,  district: '滨江CBD',  type: 'office',      demand: 18, desc: '云栖第一高楼与总部办公区。' },
-      { id: 'jinrong',    name: '金融街',     x: 825,  y: 412,  district: '滨江CBD',  type: 'office',      demand: 16, desc: '银行与基金公司密布的金融走廊。' },
-      { id: 'yishu',      name: '艺术中心',   x: 908,  y: 478,  district: '滨江CBD',  type: 'commercial',  demand: 14, desc: '歌剧院、美术馆与滨江商业。' },
-      { id: 'jiangdong',  name: '江东嘴',     x: 982,  y: 462,  district: '滨江CBD',  type: 'office',      demand: 17, desc: '跨江发展的新金融城，摩天楼群初成。' },
-      { id: 'kechuang',   name: '科创谷',     x: 675,  y: 735,  district: '科创谷',   type: 'office',      demand: 17, desc: '创新之环与研发总部，程序员浓度最高。' },
-      { id: 'ruanjian',   name: '软件园',     x: 612,  y: 790,  district: '科创谷',   type: 'office',      demand: 15, desc: '软件外包与创业公司聚集地。' },
-      { id: 'jinghu',     name: '镜湖',       x: 520,  y: 818,  district: '科创谷',   type: 'leisure',     demand: 10, desc: '公园与人才公寓环绕的生态湖区。' },
-      { id: 'zhizao',     name: '智造大街',   x: 755,  y: 790,  district: '科创谷',   type: 'office',      demand: 13, desc: '智能制造与机器人企业一条街。' },
-      { id: 'nanzhan',    name: '云栖南站',   x: 805,  y: 885,  district: '科创谷',   type: 'hub',         demand: 18, desc: '高铁新城门户，连接全省的南向枢纽。' },
-      { id: 'donggang',   name: '东港',       x: 1165, y: 520,  district: '东港',     type: 'hub',         demand: 14, desc: '港口与城区交界，产业工人与商务客并存。' },
-      { id: 'jizhuang',   name: '集装箱码头', x: 1112, y: 605,  district: '东港',     type: 'residential', demand: 10, desc: '码头工人与物流从业者的居住片区。' },
-      { id: 'xincheng',   name: '东港新城',   x: 1245, y: 560,  district: '东港',     type: 'residential', demand: 13, desc: '新建的滨水住区，年轻家庭快速入住。' },
-      { id: 'yunling',    name: '云岭公园',   x: 1300, y: 430,  district: '东港',     type: 'leisure',     demand: 10, desc: '东北山脚的森林公园，周末露营热门地。' },
-      { id: 'bailu',      name: '白鹭湾',     x: 1210, y: 675,  district: '东港',     type: 'leisure',     demand: 9,  desc: '湿地、芦苇与白鹭，城市的观鸟角落。' },
-      { id: 'yunhuwest',  name: '云湖西',     x: 1185, y: 790,  district: '云湖',     type: 'residential', demand: 11, desc: '湖畔西岸的度假公寓与民宿。' },
-      { id: 'hupan',      name: '湖畔广场',   x: 1310, y: 748,  district: '云湖',     type: 'commercial',  demand: 15, desc: '云湖正北的滨湖商业与酒店群。' },
-      { id: 'yunhueast',  name: '云湖东',     x: 1495, y: 775,  district: '云湖',     type: 'residential', demand: 10, desc: '湖东低密住区，推窗见水。' },
-      { id: 'dujia',      name: '度假区',     x: 1360, y: 990,  district: '云湖',     type: 'leisure',     demand: 12, desc: '水乐园、度假酒店与湖滨夜市。' },
-      { id: 'yunhusouth', name: '云湖南',     x: 1220, y: 962,  district: '云湖',     type: 'residential', demand: 11, desc: '湖西南的新社区，通勤依赖南站。' },
-      { id: 'huizhan',    name: '会展中心',   x: 1110, y: 830,  district: '云湖',     type: 'commercial',  demand: 13, desc: '云栖国际会展中心，展会日一票难求。' }
-    ]
-  },
-
-  /* ------------------ 第三张图 · 自由大城（既有站 + 自建站） ------------------ */
-  blank: {
-    id: 'blank',
-    baseCity: 'chengdu',
-    selfBuild: true,
-    name: '成都',
-    fullName: '成都 · 自由大城',
-    modeName: '自由大城',
-    english: 'OPEN CITY',
-    tagline: '一座 2400×1500 的大成都：既有车站已经亮灯，剩下的线网与新城由你亲手补完。',
-    intro: '从龙泉山、沱江到三岔湖与黑龙滩，从春熙路到淮州、简州、新津与视高——这座大城把山地、江河、湖泊、田园、机场与新城都装进同一张图。26 座既有站免费接入，你也可以在 66 片功能区里任意选址新建车站，用 ¥1.2 亿起步资金规划属于你的大都市圈。',
-    difficulty: '自由',
-    stars: 2,
-    accent: '#2f6f63',
-    accentSoft: '#dcebe5',
-    startCash: 12000,
-    startDay: 1,
-    startHour: 6,
-    seed: 20260618,
-    features: ['2400×1500 大成都 · 山地 / 江河 / 湖泊 / 田园 / 空港 / 新城', '26 座既有站免费接入 + 可亲手新建车站，9 类功能区共 66 片', '98 处地名 · 19 个片区 · 缩放分层阅读', '¥1.2 亿起步资金，自由经营大都市圈'],
     cardStats: [
-      { num: '26', label: '座既有站' },
-      { num: '98', label: '处地名' },
-      { num: '¥12,000', label: '起步资金 / 万' }
+      { num: '5000²', label: '世界尺寸' },
+      { num: '53', label: '座既有站' },
+      { num: '¥30,000', label: '起步资金 / 万' }
     ],
-    completionBonus: 2000,
+    completionBonus: 5000,
     milestones: [
-      { id: 'm1', riders: 120000, cash: 600, title: '首航补贴到账', note: '自由大城日均客流突破 12 万，市财政拨付首批运营补贴。' },
-      { id: 'm2', riders: 300000, cash: 1200, title: 'TOD 开发反哺', note: '既有站与新建站共同带动沿线地块升值，获得综合开发收益。' },
-      { id: 'm3', riders: 520000, cash: 2000, title: '绿色出行示范城市', note: '客流突破 52 万，省级奖励资金已到账。' }
+      { id: 'm1', riders: 300000, cash: 1500, title: '首航补贴到账', note: '日均客流突破 30 万，财政部拨付首批跨区域运营补贴。' },
+      { id: 'm2', riders: 900000, cash: 3000, title: 'TOD 开发反哺', note: '既有站与新建站共同带动沿线地块升值，获得综合开发收益。' },
+      { id: 'm3', riders: 1600000, cash: 5000, title: '山海交通示范国', note: '客流突破 160 万，国家级绿色出行奖励到账。' }
     ],
     goals: [
-      { id: 'lines', type: 'lines', label: '开通 4 条地铁线路', target: 4, unit: '条' },
-      { id: 'custom', type: 'custom', label: '亲手新建 10 座车站', target: 10, unit: '座' },
-      { id: 'variety', type: 'variety', label: '线网覆盖 7 种功能区类型', target: 7, unit: '种' },
-      { id: 'riders', type: 'riders', label: '近 3 日日均客流 48 万', target: 480000, unit: '人次' },
-      { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 80', target: 80, unit: '' }
+      { id: 'lines', type: 'lines', label: '开通 6 条轨道线路', target: 6, unit: '条' },
+      { id: 'custom', type: 'custom', label: '亲手新建 20 座车站', target: 20, unit: '座' },
+      { id: 'variety', type: 'variety', label: '线网覆盖 9 种功能区类型', target: 9, unit: '种' },
+      { id: 'riders', type: 'riders', label: '近 3 日日均客流 120 万', target: 1200000, unit: '人次' },
+      { id: 'satisfaction', type: 'satisfaction', label: '市民满意度达到 82', target: 82, unit: '' }
     ],
     sampleLines: [],
     stations: []
