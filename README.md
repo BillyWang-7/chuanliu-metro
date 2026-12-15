@@ -51,7 +51,7 @@
 ```bash
 git tag -n                                          # 查看全部 7 个版本标签
 git log --oneline --decorate                        # 一条线从 v0.1.0 排到 v3.0.0
-git show v1.0.0:js/changelog.js                     # 直接看某一版里某个文件的内容
+git show v1.0.0:js/engine.js | grep COST_PER_KM   # 直接看旧版里某个文件的内容（这里查当年造价）
 git switch --detach v2.1.0                          # 把工作目录切到 v2.1.0（旧版本）
 git switch main                                     # 看完回到最新主线
 git diff v2.1.0 v3.0.0 --stat                       # 比较两版的差异
