@@ -180,6 +180,24 @@
         </div>
       </div>
     </div>
+
+    <!-- 自由大城：待建站标记旁的确认浮卡（不用键盘也能完成建站） -->
+    <div class="site-card hidden" id="site-card" role="dialog" aria-label="确认建站">
+      <div class="site-card-head">
+        <span class="site-card-dot" id="site-card-dot"></span>
+        <strong id="site-card-name">待建站</strong>
+        <span class="site-card-stars" id="site-card-stars"></span>
+      </div>
+      <div class="site-card-meta" id="site-card-meta"></div>
+      <div class="site-card-actions">
+        <button type="button" class="btn-ghost" id="site-card-cancel">换位置</button>
+        <button type="button" class="btn-gold" id="site-card-ok"><span id="site-card-ok-label">确认建站</span></button>
+      </div>
+      <div class="site-card-note" id="site-card-note"></div>
+    </div>
+
+    <!-- 悬停车站时的速览提示 -->
+    <div class="hover-tip hidden" id="hover-tip" role="tooltip"></div>
   </main>
 
   <!-- ======================= 选城弹窗 ======================= -->

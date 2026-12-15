@@ -27,7 +27,7 @@ const TUT_STEPS = [
 ];
 const TUT_STEPS_PLAN = [
   '点击左侧「新建线路」，先把两座既有站连成第一条线',
-  '点击「选址建站」，在彩色功能区里亲手新建一座车站',
+  '点左侧「选址建站」→ 在彩色功能区点一下 → 点标记旁的「确认建站」',
   '在线路详情增购列车，并留意「建议运力」',
   '点击顶部 2× 或 4×，观察早晚高峰的客流变化'
 ];
@@ -1571,6 +1571,13 @@ function render(now) {
   ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2; ctx.strokeRect(tl.x + 1, tl.y + 1, mw - 2, mh - 2);
 
   const labelOcc = [];
+  if (G.city.selfBuild && G.planSite) {
+    // 选址模式：压淡底图细节，让彩色功能区成为主角
+    ctx.save();
+    ctx.fillStyle = 'rgba(244,238,226,0.32)';
+    ctx.fillRect(tl.x, tl.y, mw, mh);
+    ctx.restore();
+  }
   if (G.city.selfBuild) drawPlannerZones(ctx, now, nf);
   drawCorridorHighlight(ctx, now);
   drawLines(ctx, now, nf);
@@ -1579,6 +1586,7 @@ function render(now) {
   drawExt(ctx, now, nf);
   if (G.city.selfBuild) drawPlannerOverlayLabels(ctx, now, labelOcc);
   drawStationsBase(ctx, now, nf, labelOcc);
+  if (G.city.selfBuild && G.flash) drawStationFlash(ctx, now);
   drawLineBadges(ctx, now, labelOcc);
   drawLabels(ctx, now, labelOcc);
   if (G.selectedStation) drawSelectedCallout(ctx, G.selectedStation);

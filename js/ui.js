@@ -172,8 +172,8 @@ function renderSidebar(force) {
     sb.classList.toggle('hidden', !sbOn);
     if (sbOn) {
       sb.classList.toggle('planning', !!G.planSite);
-      $('.btn-site-text', sb).textContent = G.planSite ? (G.site ? '取消当前选点' : '退出选址') : '选址建站';
-      $('.btn-site-hint', sb).textContent = G.planSite ? 'Esc' : '地图选点';
+      $('.btn-site-text', sb).textContent = G.planSite ? (G.site ? '重新选点' : '退出选址') : '选址建站';
+      $('.btn-site-hint', sb).textContent = G.planSite ? (G.site ? '右键' : 'Esc') : '地图选点';
     }
   }
   const zs = $('#zone-section');
@@ -446,14 +446,15 @@ function updateDock() {
   hint.classList.add('hidden');
   const city = G.city, undo = $('#dock-undo'), finish = $('#dock-finish');
   const costEl = $('#dock-cost'), noteEl = $('#dock-cost-note'), segEl = $('#dock-seg');
+  dock.classList.toggle('slim', mode === 'site');
 
   if (mode === 'site') {
     const info = G.site ? plannerSiteInfo(G.site.x, G.site.y) : null;
     if (info) G.site.info = info;
     const meta = info ? info.meta : null;
     $('#dock-dot').style.background = info ? (info.zone ? meta.color : '#9c8a5a') : '#e9ae45';
-    $('#dock-title').textContent = info ? `选址建站 · 「${info.name}」站` : '选址建站 · 点击地图选择位置';
-    $('#dock-hint').textContent = '点击彩色功能区任意位置 · Enter 确认 · 可连续建站';
+    $('#dock-title').textContent = info ? `选址建站 · 第 2 步：确认「${info.name}」站` : '选址建站 · 第 1 步：点击地图选位置';
+    $('#dock-hint').textContent = info ? '点标记旁的「确认建站」或按 Enter · 右键换位置' : '彩色功能区里任意位置都能建 · 城郊也能建，但客流低';
     costEl.textContent = info ? fmtMoney(info.cost) : '—';
     const over = !!info && G.cash < info.cost;
     noteEl.classList.toggle('over', over);
@@ -485,8 +486,10 @@ function updateDock() {
     const anchor = city.stationMap[anchorId];
     const endLabel = ext.end === 'head' ? '起点' : '终点';
     $('#dock-dot').style.background = line.color;
-    $('#dock-title').textContent = `延伸 ${line.no} 号线 · ${endLabel}「${anchor.name}」`;
-    $('#dock-hint').textContent = `点击车站向${endLabel}外侧逐站延伸 · Enter 确认`;
+    $('#dock-title').textContent = ids.length
+      ? `延伸 ${line.no} 号线 · 第 2 步：Enter 确认（已加 ${ids.length} 站）`
+      : `延伸 ${line.no} 号线 · 第 1 步：点击「${anchor.name}」${endLabel}外侧的车站`;
+    $('#dock-hint').textContent = `从${endLabel}向外逐站延伸 · 不含新列车 · 原有站序与列车保留`;
     const info = extensionCostFor(line, ext.end, ids);
     const over = ids.length > 0 && info.total > G.cash + 1e-6;
     costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
@@ -520,8 +523,12 @@ function updateDock() {
   const ids = G.draft.ids, isLoop = !!G.draft.loop;
   const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
   $('#dock-dot').style.background = color;
-  $('#dock-title').textContent = isLoop ? `规划 ${G.nextLineNo} 号线 · 环线 ${ids.length} 站` : `规划 ${G.nextLineNo} 号线 · ${ids.length ? ids.length + ' 站待通车' : '选择起点'}`;
-  $('#dock-hint').textContent = isLoop ? '环线已闭合 · 按 Enter 通车' : '依次点击车站铺设线路 · 回到起点可闭合成环';
+  $('#dock-title').textContent = isLoop
+    ? `规划 ${G.nextLineNo} 号线 · 环线已闭合（${ids.length} 站）· Enter 通车`
+    : ids.length === 0 ? `规划 ${G.nextLineNo} 号线 · 第 1 步：点击一座车站作起点`
+    : ids.length === 1 ? `规划 ${G.nextLineNo} 号线 · 第 2 步：再点一座车站`
+    : `规划 ${G.nextLineNo} 号线 · 第 3 步：Enter 通车，或点回起点成环（已选 ${ids.length} 站）`;
+  $('#dock-hint').textContent = isLoop ? '第 1 列顺时针绕环 · 再购 1 列开启双向发车' : '依次点击车站铺设线路 · 跨江 / 穿湖 / 穿山造价更高';
   const info = lineCostFor(ids, G.cityId, isLoop);
   const over = ids.length > 0 && info.total > G.cash + 1e-6;
   costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
@@ -645,6 +652,82 @@ function tickUI() {
   updateTutorialUI();
 }
 
+/* ============================ 建站确认浮卡 / 悬停速览 ============================ */
+let siteCardSig = '';
+function updateSiteCard() {
+  const el = $('#site-card');
+  if (!el) return;
+  const show = !!(G && G.planSite && G.site && !overlayOpen());
+  if (!show) {
+    if (!el.classList.contains('hidden')) { el.classList.add('hidden'); siteCardSig = ''; }
+    return;
+  }
+  const info = plannerSiteInfo(G.site.x, G.site.y);
+  G.site.info = info;
+  const over = G.cash < info.cost;
+  // 浮卡紧跟标记：默认放在右下方，越界时换到左侧 / 上方
+  const stage = $('#stage').getBoundingClientRect();
+  const cvs = canvasEl.getBoundingClientRect();
+  const p = worldToScreen(G.site.x, G.site.y);
+  const sx = p.x + cvs.left - stage.left, sy = p.y + cvs.top - stage.top;
+  el.classList.remove('hidden');
+  const W = el.offsetWidth || 244, H = el.offsetHeight || 132;
+  let x = sx + 28, y = sy + 20;
+  if (x + W > stage.width - 12) x = sx - 28 - W;
+  if (y + H > stage.height - 16) y = sy - 20 - H;
+  x = clamp(x, 8, Math.max(8, stage.width - W - 8));
+  y = clamp(y, 8, Math.max(8, stage.height - H - 8));
+  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  const sig = `${info.name}|${info.zoneName}|${info.demand}|${info.cost}|${info.rating}|${info.valid}|${over}|${Math.round(G.cash)}`;
+  if (sig === siteCardSig) return;
+  siteCardSig = sig;
+  const okColor = info.valid && !over ? (info.zone ? info.meta.color : '#8b7a46') : '#c24b32';
+  $('#site-card-dot').style.background = okColor;
+  $('#site-card-name').textContent = `${info.name}站`;
+  $('#site-card-stars').textContent = '★'.repeat(info.rating) + '☆'.repeat(5 - info.rating);
+  $('#site-card-meta').innerHTML = `${info.zoneName} · <b>${info.meta.label}</b><br>日客流基数 <b>${info.demand}</b>${info.placeBonus ? '（近地名 +' + info.placeBonus + '）' : ''} · 建站 <b>${fmtMoney(info.cost)}</b>`;
+  const ok = $('#site-card-ok');
+  ok.disabled = !info.valid || over;
+  $('#site-card-ok-label').textContent = over ? '资金不足' : `确认建站 · ${fmtMoney(info.cost)}`;
+  const note = $('#site-card-note');
+  note.classList.toggle('warn', !info.valid || over);
+  note.textContent = !info.valid ? (info.reason || '这里不能建站')
+    : over ? `还差 ${fmtMoney(info.cost - G.cash)}，可以先通车回笼资金`
+    : '也可以按 Enter 确认 · 右键或 Esc 换位置';
+}
+
+let hoverTipSig = '';
+function updateHoverTip() {
+  const el = $('#hover-tip');
+  if (!el) return;
+  const show = !!(G && !overlayOpen() && !drag.active && hover.type === 'station' && hover.id && !G.draft && !G.ext && !G.planSite);
+  const s = show ? G.city.stationMap[hover.id] : null;
+  if (!s) {
+    if (!el.classList.contains('hidden')) { el.classList.add('hidden'); hoverTipSig = ''; }
+    return;
+  }
+  const ss = G.stationState[s.id];
+  const lines = stationLines(s.id).filter(l => l.active);
+  const waiting = ss ? ss.waiting.length : 0;
+  const sig = `${s.id}|${lines.length}|${waiting}|${ss ? ss.level : 1}`;
+  if (sig !== hoverTipSig) {
+    hoverTipSig = sig;
+    const meta = TYPE_META[s.type];
+    const dots = lines.map(l => `<i style="background:${l.color}"></i>${l.no}号线`).join(' ');
+    el.innerHTML = `<b>${s.name}</b> · ${meta.label}${s.preset ? ' · 既有站' : (s.custom ? ' · 自建站' : '')}<br>${lines.length ? dots : '尚未接入线路'}<small>候车 ${waiting} 人 · 点击查看详情</small>`;
+  }
+  el.classList.remove('hidden');
+  const stage = $('#stage').getBoundingClientRect();
+  const cvs = canvasEl.getBoundingClientRect();
+  const p = worldToScreen(s.x, s.y);
+  const sx = p.x + cvs.left - stage.left, sy = p.y + cvs.top - stage.top;
+  const W = el.offsetWidth || 190, H = el.offsetHeight || 58;
+  let x = sx + 16, y = sy - H - 14;
+  if (x + W > stage.width - 8) x = sx - 16 - W;
+  if (y < 8) y = sy + 18;
+  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+
 /* ============================ 选城弹窗 ============================ */
 function renderCityCards() {
   const grid = $('#city-grid');
@@ -700,7 +783,27 @@ function renderCityCards() {
   renderCityPreview($('#preview-chengdu'), 'chengdu');
   renderCityPreview($('#preview-blank'), 'blank');
   renderCityPreview($('#preview-yunqi'), 'yunqi');
+  watchCityPreviews();
   $('#city-close').classList.toggle('hidden', !G);
+}
+
+/* 预览图跟随卡片尺寸重绘：窗口缩放 / 进入全屏时不再把旧位图拉伸变形 */
+let previewObserver = null, previewRaf = 0;
+function rerenderCityPreviews() {
+  const modal = $('#city-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  ['chengdu', 'blank', 'yunqi'].forEach(id => renderCityPreview($('#preview-' + id), id));
+}
+function watchCityPreviews() {
+  if (typeof ResizeObserver === 'undefined') return;
+  if (!previewObserver) {
+    previewObserver = new ResizeObserver(() => {
+      if (previewRaf) return;
+      previewRaf = requestAnimationFrame(() => { previewRaf = 0; rerenderCityPreviews(); });
+    });
+  }
+  previewObserver.disconnect();
+  document.querySelectorAll('.city-preview').forEach(el => previewObserver.observe(el));
 }
 function CITIES_DISTRICTS(id) {
   if (id === 'blank' || id === 'chengdu') return CITY_DEFS.chengdu.stations.map(s => s.district);
@@ -879,17 +982,18 @@ function relPos(e) {
 }
 function handleCanvasClick(sx, sy) {
   if (!G) return;
+  // 选址模式优先：点到既有车站也按「离车站太近」提示，而不是切去查看车站
+  if (G.planSite) {
+    const w = screenToWorld(sx, sy);
+    attemptPlanSite(w.x, w.y);
+    updateHover(sx, sy);
+    return;
+  }
   const sid = stationAt(sx, sy);
   if (sid) {
     if (G.draft) draftAddStation(sid);
     else if (G.ext) extAddStation(sid);
     else selectStation(sid);
-    updateHover(sx, sy);
-    return;
-  }
-  if (G.planSite) {
-    const w = screenToWorld(sx, sy);
-    attemptPlanSite(w.x, w.y);
     updateHover(sx, sy);
     return;
   }
@@ -997,6 +1101,11 @@ function bindEvents() {
     const reset = e.target.closest('[data-reset]');
     if (reset) { handleResetClick(reset, reset.dataset.reset); return; }
   });
+
+  // 建站确认浮卡
+  const siteOk = $('#site-card-ok'), siteCancel = $('#site-card-cancel');
+  if (siteOk) siteOk.addEventListener('click', () => { if (G && G.planSite && G.site) confirmSite(); });
+  if (siteCancel) siteCancel.addEventListener('click', () => { if (G && G.planSite) clearPendingSite(); });
 
   // 修建工具条
   $('#dock-undo').addEventListener('click', () => {
@@ -1165,6 +1274,7 @@ function bindEvents() {
   window.addEventListener('resize', () => {
     resizeCanvas();
     if (G) { if (!cam.userMoved) fitCamera(true); else clampCam(); }
+    rerenderCityPreviews();
   });
   window.addEventListener('beforeunload', () => { if (G) saveGame(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G) saveGame(); });
@@ -1189,6 +1299,8 @@ function frame(ts) {
   }
   if (G.pendingVictory) { G.pendingVictory = false; openVictory(); }
   render(ts);
+  updateSiteCard();
+  updateHoverTip();
   uiAcc += dt;
   if (uiAcc >= 0.12) { uiAcc = 0; tickUI(); }
 }

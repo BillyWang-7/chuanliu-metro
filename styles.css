@@ -1896,3 +1896,101 @@ body { background: #ece5d6; }
   .city-body { padding: 10px 13px 11px; }
   .city-actions .btn-primary { height: 35px; }
 }
+
+/* ============================================================
+   v3.1 · 选城预览比例与重绘 / 建站确认浮卡 / 悬停速览 / 步骤化工具条
+   ============================================================ */
+
+/* 预览区固定 2.12:1（与 js/maps.js 的 PREVIEW_ASPECT 对应）：
+   任何窗口比例下预览都是同一张图等比缩放；位图尺寸由 JS 跟随卡片重绘，不会再被拉伸 */
+.city-preview { height: auto; aspect-ratio: 2.12 / 1; max-height: 27vh; }
+.city-preview canvas { display: block; width: 100%; height: 100%; }
+
+/* 大屏 / 全屏：选城页随窗口放大，不再只剩中间一小块 */
+@media (min-width: 1700px) {
+  .city-dialog { width: min(1560px, 100%); padding: 34px 20px 26px; }
+  .city-grid { gap: 20px; }
+  .city-body { padding: 16px 20px 18px; }
+  .city-title-row h2 { font-size: 30px; }
+  .city-title-row h2 em { font-size: 18px; }
+  .city-tagline { font-size: 14px; }
+  .city-intro { font-size: 12.5px; -webkit-line-clamp: 4; }
+  .city-card .feature-list li { font-size: 11.5px; }
+  .city-stats b { font-size: 20px; }
+  .city-stats span { font-size: 10px; }
+  .city-actions .btn-primary { height: 42px; font-size: 13.5px; padding: 0 22px; }
+  .onboard-head h1 { font-size: 42px; }
+  .onboard-head p { font-size: 13.5px; max-width: 920px; }
+  .preview-tag { font-size: 10px; }
+  .diff-tag { font-size: 11px; }
+  .mode-ribbon { font-size: 10px; }
+  .how-step strong { font-size: 12.5px; }
+  .how-step span { font-size: 11px; }
+}
+@media (min-width: 2300px) {
+  .city-dialog { width: min(1960px, 100%); }
+  .city-title-row h2 { font-size: 34px; }
+  .city-tagline { font-size: 15.5px; }
+  .city-intro { font-size: 13.5px; }
+  .city-card .feature-list li { font-size: 12.5px; }
+  .onboard-head h1 { font-size: 48px; }
+  .onboard-head p { font-size: 14.5px; max-width: 1040px; }
+}
+
+/* 选址模式：工具条收成一条窄条，把地图让出来；确认动作交给标记旁的浮卡 */
+.build-dock.slim { width: auto; max-width: calc(100% - 350px); padding: 8px 12px; }
+.build-dock.slim .dock-head { gap: 9px; }
+.build-dock.slim .dock-hint { margin-left: 0; }
+.build-dock.slim .dock-body { border-top: none; padding-top: 0; margin-top: 0; justify-content: flex-end; }
+.build-dock.slim .dock-cost,
+.build-dock.slim .dock-seg,
+.build-dock.slim #dock-undo,
+.build-dock.slim #dock-finish { display: none; }
+.build-dock.slim .dock-actions button { height: 30px; }
+
+/* 建站确认浮卡：紧贴待建站标记 */
+.site-card {
+  position: absolute;
+  left: 0; top: 0;
+  z-index: 36;
+  width: 244px;
+  padding: 11px 12px 10px;
+  border-radius: 10px;
+  background: rgba(253, 249, 240, .985);
+  border: 1px solid #d5c8b3;
+  box-shadow: 0 12px 28px rgba(25, 35, 28, .24);
+  color: #1b2b28;
+  animation: dockIn .18s cubic-bezier(.2, .8, .2, 1);
+}
+.site-card.hidden { display: none; }
+.site-card-head { display: flex; align-items: center; gap: 7px; }
+.site-card-dot { width: 9px; height: 9px; border-radius: 50%; background: #2f7f6d; flex: none; }
+.site-card-head strong { font-size: 13.5px; color: #182825; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-card-stars { margin-left: auto; flex: none; font-size: 10px; color: #b9822c; letter-spacing: .5px; }
+.site-card-meta { margin-top: 5px; font-size: 11px; line-height: 1.6; color: #55645e; }
+.site-card-meta b { color: #1c2d29; font-weight: 600; }
+.site-card-actions { display: flex; gap: 8px; margin-top: 9px; }
+.site-card-actions button { flex: 1; height: 34px; border-radius: 7px; font-family: inherit; font-size: 12px; justify-content: center; }
+.site-card-actions .btn-gold { flex: 1.7; }
+.site-card-note { margin-top: 6px; font-size: 10px; line-height: 1.45; color: #8a6a3a; }
+.site-card-note.warn { color: #b0432c; }
+
+/* 悬停车站速览 */
+.hover-tip {
+  position: absolute;
+  left: 0; top: 0;
+  z-index: 34;
+  max-width: 230px;
+  padding: 7px 10px 8px;
+  border-radius: 8px;
+  background: rgba(28, 47, 44, .95);
+  color: #f6f0e3;
+  font-size: 11px;
+  line-height: 1.55;
+  box-shadow: 0 6px 18px rgba(20, 30, 26, .26);
+  pointer-events: none;
+}
+.hover-tip.hidden { display: none; }
+.hover-tip b { font-size: 12.5px; color: #fff; }
+.hover-tip i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 0 0; vertical-align: 1px; }
+.hover-tip small { display: block; margin-top: 2px; color: #c3d2cc; font-size: 10px; }

@@ -446,7 +446,8 @@ function drawPlannerZones(ctx, now, nf) {
     const sc = worldToScreen(z.cx, z.cy);
     const reach = Math.max(z.rx, z.ry) * zoom * 1.22;
     if (sc.x + reach < 310 || sc.x - reach > view.w + 20 || sc.y + reach < -20 || sc.y - reach > view.h + 20) continue;
-    const pts = z.poly.map(p => worldToScreen(p[0], p[1]));
+    // worldToScreen 返回 {x, y}，而 sPath 需要 [x, y] 数组：此前直接传对象，功能区在游戏地图上从未真正画出来
+    const pts = z.poly.map(p => { const q = worldToScreen(p[0], p[1]); return [q.x, q.y]; });
     const focused = focus === z.type;
     const dimmed = !!focus && !focused;
     const hot = !dimmed && (focused || z.id === siteZoneId || (G.planSite && z.id === hoverZoneId));
@@ -454,15 +455,18 @@ function drawPlannerZones(ctx, now, nf) {
     if (zoom < 0.55) a *= 0.9;
     if (focused) a = 0.31; else if (dimmed) a *= 0.38;
     if (hot && !focused) a = Math.max(a, 0.30);
+    // 选址模式：功能区整体提亮、描边改实线，「哪里能建站」一眼可见
+    const planning = G.planSite && !dimmed;
+    if (planning) a = Math.max(a, z.tier === 1 ? 0.42 : 0.32);
     ctx.fillStyle = hexToRgba(z.meta.color, a);
     sPath(ctx, pts, true); ctx.fill();
     if (z.tier === 1 || hot) {
       ctx.fillStyle = hexToRgba(z.meta.color, dimmed ? 0.025 : (hot ? 0.10 : 0.05));
       sPath(ctx, pts, true); ctx.fill();
     }
-    ctx.strokeStyle = hexToRgba(z.meta.color, dimmed ? 0.22 : (hot ? 0.92 : 0.52));
-    ctx.lineWidth = hot ? 1.9 : 1.05;
-    if (!hot) ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = hexToRgba(z.meta.color, dimmed ? 0.22 : (hot ? 0.92 : (planning ? 0.78 : 0.52)));
+    ctx.lineWidth = hot ? 2.1 : (planning ? 1.6 : 1.05);
+    if (!hot && !planning) ctx.setLineDash([4, 4]);
     sPath(ctx, pts, true); ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -519,7 +523,7 @@ function plannerDrawZoneLabels(ctx, zoom, taken, occ) {
     const hot = z.id === siteZoneId || z.id === hoverZoneId;
     const focused = focus === z.type;
     if (focus && !focused && !hot) continue;
-    const visible = focused || hot || zoom >= (z.tier === 1 ? 0.5 : 0.72);
+    const visible = focused || hot || G.planSite || zoom >= (z.tier === 1 ? 0.5 : 0.72);
     if (!visible) continue;
     let pr = z.tier === 1 ? 40 : 20;
     pr += z.demand;
@@ -736,7 +740,8 @@ function drawPlannerSitePreview(ctx, now) {
     ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.stroke();
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    plannerDrawBubble(ctx, p.x, p.y, info, true);
+    // 待建站的信息与确认按钮由标记旁的 HTML 浮卡承担，这里不再叠一层气泡
+    if (!document.getElementById('site-card')) plannerDrawBubble(ctx, p.x, p.y, info, true);
     return;
   }
   // 悬停幽灵预览
@@ -768,6 +773,24 @@ function drawPlannerSitePreview(ctx, now) {
   plannerDrawBubble(ctx, p.x, p.y, info, false);
 }
 
+/* 新站落成动效：以站点为圆心扩散两圈功能区色的涟漪 */
+function drawStationFlash(ctx, now) {
+  if (!G || !G.flash) return;
+  const st = G.city.stationMap[G.flash.id];
+  const age = now - G.flash.t;
+  if (!st || age > 1100 || age < 0) { G.flash = null; return; }
+  const p = worldToScreen(st.x, st.y);
+  ctx.save();
+  for (let i = 0; i < 2; i++) {
+    const k = clamp(age / 1100 - i * 0.2, 0, 1);
+    if (k <= 0) continue;
+    ctx.strokeStyle = hexToRgba(TYPE_META[st.type].color, (1 - k) * 0.85);
+    ctx.lineWidth = 3.2 - k * 1.8;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 9 + k * 36, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /* ============================================================
    自由大城 · 选址 / 拆除交互
    ============================================================ */
@@ -793,7 +816,7 @@ function togglePlanSite() {
   G.planSite = true; G.site = null;
   G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.confirmRemoveStation = null; G.highlightPair = null;
   if (typeof syncUI === 'function') syncUI(true);
-  toast('选址模式', '点击地图上的彩色功能区选点，预览名称、类型、客流与造价后按 Enter 或「确认建站」。可连续建站，Esc 退出。', 'info', 4800);
+  toast('选址模式', '第 1 步：点击地图上的彩色功能区选点；第 2 步：点标记旁的「确认建站」（或按 Enter）。可连续建站，Esc 退出。', 'info', 5200);
 }
 function attemptPlanSite(wx, wy) {
   if (!G || !G.planSite) return;
@@ -826,8 +849,9 @@ function confirmSite() {
   rebuildRoutes(false);
   saveGame();
   G.site = null;
-  const count = G.city.stations.length;
-  toast(`建成「${rec.name}」站`, `${info.meta.label} · ${info.zoneName} · 预计日客流基数 ${info.demand} · 潜力 ${'★'.repeat(info.rating)}。已建 ${count} 座自建车站${G.planSite ? '，可继续选点' : ''}。`, 'success', 4600);
+  const count = G.city.stations.filter(s => s.custom).length;
+  G.flash = { id, t: performance.now() };
+  toast(`建成「${rec.name}」站`, `${info.meta.label} · ${info.zoneName} · 预计日客流基数 ${info.demand} · 潜力 ${'★'.repeat(info.rating)}。已亲手新建 ${count} 座车站${G.planSite ? '，可继续选点' : ''}。`, 'success', 4600);
   if (typeof checkTutorial === 'function') checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
 }
