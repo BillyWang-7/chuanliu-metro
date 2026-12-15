@@ -572,6 +572,9 @@ body.panel-open .toasts .toast { animation-name: toastInLeft; }
 .seq-station { font-size: 11px; padding: 3px 7px; border-radius: 7px; background: #f2ebde; color: #344a46; white-space: nowrap; }
 .seq-arrow { font-size: 9px; color: #a4aea9; padding: 0 1px; }
 .panel-actions { display: flex; flex-direction: column; gap: 7px; padding: 8px 18px 0; }
+.extend-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.extend-row .btn-panel { min-height: 46px; padding: 7px 5px; font-size: 12px; }
+.extend-row .btn-panel small { font-size: 8.8px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .btn-panel {
   width: 100%;
   min-height: 40px;

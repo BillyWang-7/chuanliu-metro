@@ -157,12 +157,20 @@ function renderSidebar(force) {
   if (!G) return;
   $('#line-count').textContent = `${G.lines.length} 条线 · ${G.servedSet.size} 站`;
 
-  // 新建线路按钮
+  // 新建线路 / 延伸线路按钮状态
   const nb = $('#btn-new-line');
-  const isDraft = !!G.draft;
-  nb.classList.toggle('planning', isDraft);
-  $('.btn-new-text', nb).textContent = isDraft ? (G.draft.ids.length >= 2 ? '完成并通车' : '正在选站…') : '新建线路';
-  $('.btn-new-hint', nb).textContent = isDraft ? (G.draft.ids.length >= 2 ? 'Enter' : G.draft.ids.length + ' 站') : '选站连线';
+  const isDraft = !!G.draft, isExt = !!G.ext, planning = isDraft || isExt;
+  nb.classList.toggle('planning', planning);
+  if (isExt) {
+    $('.btn-new-text', nb).textContent = G.ext.ids.length ? '完成延伸' : '正在延伸…';
+    $('.btn-new-hint', nb).textContent = G.ext.ids.length ? 'Enter' : '选新站';
+  } else if (isDraft) {
+    $('.btn-new-text', nb).textContent = G.draft.ids.length >= 2 ? '完成并通车' : '正在选站…';
+    $('.btn-new-hint', nb).textContent = G.draft.ids.length >= 2 ? 'Enter' : G.draft.ids.length + ' 站';
+  } else {
+    $('.btn-new-text', nb).textContent = '新建线路';
+    $('.btn-new-hint', nb).textContent = '选站连线';
+  }
 
   // 线路列表（结构性重绘 + 动态更新满载率）
   const lSig = G.lines.map(l => `${l.id}:${l.stationIds.length}:${l.trains.length}:${l.active ? 1 : 0}:${l.trains.length < recommendedTrains(l) ? 1 : 0}`).join('|') + '|' + (G.selectedLine || '') + '|' + (isDraft ? 'd' : '') + '|' + G.lines.length;
@@ -277,10 +285,14 @@ function linePanelHTML(line) {
     <div class="station-seq">${seq.map((id, i) => `<span class="seq-station">${G.city.stationMap[id].name}</span>${i < seq.length - 1 ? '<span class="seq-arrow">→</span>' : ''}`).join('')}</div>
     <div class="panel-actions">
       <button type="button" class="btn-panel gold ${tut ? 'tut-pulse' : ''}" data-action="buy-train" ${canBuy ? '' : 'disabled'}>${maxed ? '已配满 8 列列车' : '增购列车 · ' + fmtMoney(TRAIN_COST)}<small>${buySmall}</small></button>
+      <div class="extend-row">
+        <button type="button" class="btn-panel outline ext-btn" data-action="extend-line" data-end="head">从起点延伸<small>「${G.city.stationMap[seq[0]].name}」外侧</small></button>
+        <button type="button" class="btn-panel outline ext-btn" data-action="extend-line" data-end="tail">从终点延伸<small>「${G.city.stationMap[seq[seq.length - 1]].name}」外侧</small></button>
+      </div>
       <button type="button" class="btn-panel outline" data-action="toggle-line">${line.active ? '临时停运' : '恢复运营'}<small>${line.active ? '停运后乘客将重新规划路径，列车保留' : '恢复后立即重新接入线网'}</small></button>
       <button type="button" class="btn-panel danger ${confirm ? 'confirm' : ''}" data-action="demolish-line">${confirm ? '再次点击，确认拆除线路' : '拆除线路 · 返还 ' + fmtMoney(refund)}<small>${confirm ? '拆除后不可恢复，请确认' : '保留约 35% 已投入资产，可重新规划'}</small></button>
     </div>
-    <div class="panel-note"><b>运营提示：</b>满载率超过 85% 时站台会开始漏客，候车积压会拉低满意度。若列车已达建议值仍然拥挤，可以升级站点，或让线路绕开最堵的区段。</div>`;
+    <div class="panel-note"><b>运营提示：</b>已通车的线路可在上方选择「从起点延伸」或「从终点延伸」继续加站，原有列车与站点保留；线路变长后请留意「建议运力」。满载率超过 85% 时站台会开始漏客，候车积压会拉低满意度。</div>`;
 }
 function updatePanelLive() {
   const panel = $('#detail-panel');
@@ -355,28 +367,70 @@ function renderDetail(force) {
 /* ============================ 修建工具条 ============================ */
 function updateDock() {
   if (!G) return;
-  const dock = $('#build-dock'), hint = $('#map-hint');
-  if (!G.draft) {
+  const dock = $('#build-dock'), hint = $('#map-hint'), cancelBtn = $('#dock-cancel');
+  const mode = G.ext ? 'ext' : (G.draft ? 'draft' : null);
+  if (!mode) {
     dock.classList.add('hidden');
     hint.classList.remove('hidden');
     return;
   }
   dock.classList.remove('hidden');
   hint.classList.add('hidden');
+  const city = G.city, undo = $('#dock-undo'), finish = $('#dock-finish');
+  const costEl = $('#dock-cost'), noteEl = $('#dock-cost-note'), segEl = $('#dock-seg');
+
+  if (mode === 'ext') {
+    const line = lineById(G.ext.lineId);
+    if (!line) { G.ext = null; return; }
+    const ext = G.ext, ids = ext.ids, seq = line.stationIds;
+    const anchorId = ext.end === 'head' ? seq[0] : seq[seq.length - 1];
+    const anchor = city.stationMap[anchorId];
+    const endLabel = ext.end === 'head' ? '起点' : '终点';
+    $('#dock-dot').style.background = line.color;
+    $('#dock-title').textContent = `延伸 ${line.no} 号线 · ${endLabel}「${anchor.name}」`;
+    $('#dock-hint').textContent = `点击车站向${endLabel}外侧逐站延伸 · Enter 确认`;
+    const info = extensionCostFor(line, ext.end, ids);
+    const over = ids.length > 0 && info.total > G.cash + 1e-6;
+    costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
+    noteEl.classList.toggle('over', over);
+    if (!ids.length) noteEl.textContent = '点击车站后计算延伸造价';
+    else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
+    else noteEl.textContent = '只计新站与新区间 · 不含新列车';
+    if (!ids.length) {
+      segEl.innerHTML = `从「${anchor.name}」向外延伸<span class="seg-next">点击第一座新车站开始 · 原有站点与列车保留</span>`;
+    } else {
+      const names = ids.map(id => city.stationMap[id].name);
+      const shown = names.length > 4 ? names.slice(0, 4).join(' → ') + ` → … 共 ${names.length} 站` : names.join(' → ');
+      let nextLine = `继续点击车站延伸，按 Enter 完成<span class="seg-next">完成延伸后可在「${line.no} 号线」详情里补购列车</span>`;
+      if (ext.hover) {
+        const last = extTargetAnchorId(line, ext);
+        const si = segmentInfo(last, ext.hover, G.cityId);
+        const tags = si.tags.length ? si.tags.map(t => `<span class="seg-tag">${t} ×${si.mult.toFixed(2)}</span>`).join('') : '<span class="seg-tag">平地 ×1.00</span>';
+        nextLine = `点击「${city.stationMap[ext.hover].name}」接入 · ${si.km.toFixed(1)} km · +${fmtMoney(si.cost)} ${tags}`;
+      }
+      segEl.innerHTML = `<b>${anchor.name} → ${shown}</b><span class="seg-next">${nextLine}</span>`;
+    }
+    undo.disabled = ids.length === 0;
+    cancelBtn.textContent = '取消延伸';
+    finish.disabled = ids.length < 1 || over;
+    $('#dock-finish-label').textContent = ids.length ? `确认延伸 · ${fmtMoney(info.total)}` : '确认延伸';
+    return;
+  }
+
+  // 新建线路草稿
+  cancelBtn.textContent = '取消';
   const ids = G.draft.ids;
-  const city = G.city;
   const color = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
   $('#dock-dot').style.background = color;
   $('#dock-title').textContent = `规划 ${G.nextLineNo} 号线 · ${ids.length ? ids.length + ' 站待通车' : '选择起点'}`;
+  $('#dock-hint').textContent = '依次点击车站铺设线路 · 跨江穿山造价更高';
   const info = lineCostFor(ids, G.cityId);
   const over = ids.length > 0 && info.total > G.cash + 1e-6;
-  const costEl = $('#dock-cost'), noteEl = $('#dock-cost-note');
   costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
   noteEl.classList.toggle('over', over);
   if (!ids.length) noteEl.textContent = '点击车站后计算造价';
   else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
   else noteEl.textContent = `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
-  const segEl = $('#dock-seg');
   if (!ids.length) {
     segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55</span>';
   } else {
@@ -391,8 +445,7 @@ function updateDock() {
     }
     segEl.innerHTML = `<b>${shown}</b><span class="seg-next">${nextLine}</span>`;
   }
-  $('#dock-undo').disabled = ids.length === 0;
-  const finish = $('#dock-finish');
+  undo.disabled = ids.length === 0;
   const disabled = ids.length < 2 || over;
   finish.disabled = disabled;
   $('#dock-finish-label').textContent = ids.length >= 2 ? `通车 · ${fmtMoney(info.total)}` : '通车';
@@ -438,7 +491,7 @@ function loadGame(cityId) {
   G = freshGame(cityId);
   if (saved) applySavedGame(saved);
   rebuildRoutes(true);
-  G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.highlightPair = null; G.draft = null;
+  G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.highlightPair = null; G.draft = null; G.ext = null;
   lineStructSig = ''; corridorKey = ''; goalSig = ''; panelSig = ''; panelMode = '';
   hover.type = null; hover.id = null;
   if (!canvasEl) canvasEl = document.getElementById('game-canvas');
@@ -629,11 +682,12 @@ function handleCanvasClick(sx, sy) {
   const sid = stationAt(sx, sy);
   if (sid) {
     if (G.draft) draftAddStation(sid);
+    else if (G.ext) extAddStation(sid);
     else selectStation(sid);
     updateHover(sx, sy);
     return;
   }
-  if (G.draft) return;
+  if (G.draft || G.ext) return;
   const lid = lineAt(sx, sy);
   if (lid) selectLine(lid);
   else clearSelection();
@@ -655,8 +709,8 @@ function bindEvents() {
     if (!G) return;
     const card = e.target.closest('.line-card');
     if (card) {
-      if (G.draft) {
-        toast('正在规划线路', '请先按 Enter 通车，或点击底部「取消」后再查看其它线路。', 'info', 2800);
+      if (G.draft || G.ext) {
+        toast(G.ext ? '正在延伸线路' : '正在规划线路', G.ext ? '请先按 Enter 确认延伸，或点击底部「取消延伸」后再查看其它线路。' : '请先按 Enter 通车，或点击底部「取消」后再查看其它线路。', 'info', 3000);
         return;
       }
       selectLine(card.dataset.line);
@@ -664,12 +718,21 @@ function bindEvents() {
     }
     const corr = e.target.closest('.corridor-card');
     if (corr) {
+      if (G.draft || G.ext) {
+        toast('先完成当前规划', '完成或取消当前线路操作后，再追踪城市脉动方向。', 'info', 2600);
+        return;
+      }
       const c = G.hotCorridors[+corr.dataset.corridor];
       if (c) focusPair(c.a, c.b);
     }
   });
   $('#btn-new-line').addEventListener('click', () => {
     if (!G) return;
+    if (G.ext) {
+      if (G.ext.ids.length) confirmExtension();
+      else toast('继续选站', '点击端点外侧的车站加入延伸；至少加 1 站后按 Enter 或再点此按钮确认。', 'info', 3000);
+      return;
+    }
     if (G.draft) {
       if (G.draft.ids.length >= 2) completeDraft();
       else toast('继续选站', '点击地图上的车站加入线路；至少 2 站后按 Enter 或再点此按钮通车。', 'info', 2800);
@@ -707,7 +770,7 @@ function bindEvents() {
   // 修建工具条
   $('#dock-undo').addEventListener('click', draftUndo);
   $('#dock-cancel').addEventListener('click', cancelDraft);
-  $('#dock-finish').addEventListener('click', completeDraft);
+  $('#dock-finish').addEventListener('click', () => { if (G && G.ext) confirmExtension(); else completeDraft(); });
 
   // 地图控件
   $('#zoom-in').addEventListener('click', () => { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.25); });
@@ -726,6 +789,7 @@ function bindEvents() {
       case 'upgrade-station': upgradeStation(G.selectedStation); break;
       case 'new-line-here': if (G.selectedStation) startDraft(G.selectedStation); break;
       case 'buy-train': buyTrain(); break;
+      case 'extend-line': if (G.selectedLine) startExtend(G.selectedLine, btn.dataset.end); break;
       case 'toggle-line': toggleSelectedLine(); break;
       case 'demolish-line': requestDemolish(G.selectedLine); break;
     }
@@ -760,7 +824,7 @@ function bindEvents() {
         cam.userMoved = true;
         canvas.classList.add('dragging');
         hover.type = null; hover.id = null;
-        if (G.draft) { G.draft.hover = null; updateDock(); }
+        if (G.draft || G.ext) { (G.draft || G.ext).hover = null; updateDock(); }
       }
       drag.lx = p.x; drag.ly = p.y;
     } else {
@@ -795,7 +859,7 @@ function bindEvents() {
     pointerInside = false;
     if (drag.active) return;
     hover.type = null; hover.id = null;
-    if (G && G.draft) { G.draft.hover = null; updateDock(); }
+    if (G && (G.draft || G.ext)) { (G.draft || G.ext).hover = null; updateDock(); }
     canvas.classList.remove('pointer', 'crosshair');
   });
   canvas.addEventListener('wheel', e => {
@@ -807,10 +871,13 @@ function bindEvents() {
   canvas.addEventListener('dblclick', e => {
     if (!G || overlayOpen()) return;
     if (G.draft && G.draft.ids.length >= 2) completeDraft();
+    else if (G.ext && G.ext.ids.length >= 1) confirmExtension();
   });
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (G && G.draft) draftUndo();
+    if (!G) return;
+    if (G.draft) draftUndo();
+    else if (G.ext) extUndo();
   });
 
   // 键盘
@@ -821,6 +888,7 @@ function bindEvents() {
       if (!$('#help-modal').classList.contains('hidden')) { closeHelp(); e.preventDefault(); return; }
       if (!$('#victory-modal').classList.contains('hidden')) { closeVictory(); e.preventDefault(); return; }
       if (!$('#city-modal').classList.contains('hidden')) { if (G) closeCityModal(); e.preventDefault(); return; }
+      if (G && G.ext) { cancelExtension(); e.preventDefault(); return; }
       if (G && G.draft) { cancelDraft(); e.preventDefault(); return; }
       if (G) clearSelection();
       return;
@@ -831,8 +899,14 @@ function bindEvents() {
     else if (k === '1') setSpeed(1);
     else if (k === '2') setSpeed(2);
     else if (k === '3' || k === '4') setSpeed(4);
-    else if (k === 'Enter') { if (G.draft) { e.preventDefault(); completeDraft(); } }
-    else if (k === 'Backspace' || k === 'Delete') { if (G.draft) { e.preventDefault(); draftUndo(); } }
+    else if (k === 'Enter') {
+      if (G.ext) { e.preventDefault(); confirmExtension(); }
+      else if (G.draft) { e.preventDefault(); completeDraft(); }
+    }
+    else if (k === 'Backspace' || k === 'Delete') {
+      if (G.ext) { e.preventDefault(); extUndo(); }
+      else if (G.draft) { e.preventDefault(); draftUndo(); }
+    }
     else if (k === 'f' || k === 'F') fitCamera(false);
     else if (k === '+' || k === '=') { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 1.25); }
     else if (k === '-') { const f = freeRect(); zoomAt(f.x + f.w / 2, f.y + f.h / 2, 0.8); }

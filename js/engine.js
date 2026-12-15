@@ -246,6 +246,7 @@ function freshGame(cityId) {
     highlightPair: null,
     highlightUntil: 0,
     draft: null,
+    ext: null,
     selectedStation: null,
     selectedLine: null,
     confirmDemolishLine: null,
@@ -786,6 +787,10 @@ function currentTutStep() {
 }
 function startDraft(startId) {
   if (!G) return;
+  if (G.ext) {
+    toast('正在延伸线路', '请先完成或取消当前延伸，再规划新线路。', 'info', 2800);
+    return;
+  }
   if (G.draft) {
     if (startId) draftAddStation(startId);
     return;
@@ -829,6 +834,123 @@ function cancelDraft() {
   G.draft = null;
   if (typeof syncUI === 'function') syncUI(true);
 }
+/* ------------------------- 既有线路延伸 ------------------------- */
+function extensionCostFor(line, end, ids) {
+  if (!ids || !ids.length) return { total: 0, km: 0 };
+  const anchor = end === 'head' ? line.stationIds[0] : line.stationIds[line.stationIds.length - 1];
+  // 起点延伸：由外向内为 ids[last] → … → ids[0] → anchor；终点延伸：anchor → ids[0] → …
+  const seq = end === 'head' ? [...ids.slice().reverse(), anchor] : [anchor, ...ids];
+  let total = 0, km = 0;
+  for (let i = 0; i < seq.length - 1; i++) {
+    const info = segmentInfo(seq[i], seq[i + 1], G.cityId);
+    total += info.cost; km += info.km;
+  }
+  return { total, km };
+}
+function startExtend(lineId, end) {
+  if (!G) return;
+  const line = lineById(lineId || G.selectedLine);
+  if (!line) return;
+  if (G.draft) {
+    toast('正在规划新线路', '请先按 Enter 通车，或点击底部「取消」，再延伸既有线路。', 'info', 3000);
+    return;
+  }
+  if (G.ext) {
+    toast('正在延伸线路', '请先完成或取消当前延伸。', 'info', 2600);
+    return;
+  }
+  end = end === 'head' ? 'head' : 'tail';
+  const seq = line.stationIds;
+  const anchorId = end === 'head' ? seq[0] : seq[seq.length - 1];
+  G.ext = { lineId: line.id, end, ids: [], hover: null };
+  G.selectedLine = null;
+  G.selectedStation = null;
+  G.confirmDemolishLine = null;
+  G.highlightPair = null;
+  if (typeof syncUI === 'function') syncUI(true);
+  toast(`延伸 ${line.no} 号线`, `点击「${G.city.stationMap[anchorId].name}」${end === 'head' ? '起点' : '终点'}外侧的车站，逐站延伸；按 Enter 或底部「确认延伸」完成。`, 'info', 4200);
+}
+function extTargetAnchorId(line, ext) {
+  const ids = ext.ids;
+  if (ids.length) return ids[ids.length - 1];
+  return ext.end === 'head' ? line.stationIds[0] : line.stationIds[line.stationIds.length - 1];
+}
+function extAddStation(id) {
+  if (!G || !G.ext) return;
+  const line = lineById(G.ext.lineId);
+  if (!line || !G.city.stationMap[id]) return;
+  const name = G.city.stationMap[id].name;
+  if (line.stationIds.includes(id)) {
+    toast('已在当前线路', `「${name}」已经在这条线路上，不能重复加入。`, 'warn', 2800);
+    return;
+  }
+  if (G.ext.ids.includes(id)) return;
+  G.ext.ids.push(id);
+  G.ext.hover = null;
+  if (typeof updateDock === 'function') updateDock();
+  if (typeof renderSidebar === 'function') renderSidebar();
+}
+function extUndo() {
+  if (!G || !G.ext) return;
+  if (G.ext.ids.length) G.ext.ids.pop();
+  G.ext.hover = null;
+  if (typeof updateDock === 'function') updateDock();
+  if (typeof renderSidebar === 'function') renderSidebar();
+}
+function cancelExtension() {
+  if (!G || !G.ext) return;
+  const lineId = G.ext.lineId;
+  G.ext = null;
+  if (lineById(lineId)) G.selectedLine = lineId;
+  if (typeof syncUI === 'function') syncUI(true);
+}
+function confirmExtension() {
+  if (!G || !G.ext) return;
+  const line = lineById(G.ext.lineId);
+  if (!line) { G.ext = null; if (typeof syncUI === 'function') syncUI(true); return; }
+  const ids = G.ext.ids, end = G.ext.end;
+  if (!ids.length) {
+    toast('还差一座新车站', '请点击端点外侧至少一座新车站，再确认延伸。', 'warn', 2800);
+    return;
+  }
+  const info = extensionCostFor(line, end, ids);
+  if (info.total > G.cash + 1e-6) {
+    toast('资金不足', `本次延伸需要 ${fmtMoney(info.total)}，还差 ${fmtMoney(info.total - G.cash)}。可以少加几站，或改走更平缓的路线。`, 'warn', 4400);
+    return;
+  }
+  const anchorId = end === 'head' ? line.stationIds[0] : line.stationIds[line.stationIds.length - 1];
+  const anchorName = G.city.stationMap[anchorId].name;
+  G.cash -= info.total;
+  line.costPaid = (line.costPaid || 0) + info.total;
+  const old = line.stationIds;
+  if (end === 'head') {
+    const shift = ids.length;
+    line.stationIds = [...ids.slice().reverse(), ...old];
+    // 起点侧新增站后，原有列车索引整体后移；正停在旧起点的列车直接掉头开往新站
+    line.trains.forEach(tr => {
+      tr.atIdx += shift; tr.toIdx += shift;
+      if (tr.state === 'dwell' && tr.atIdx === shift) { tr.dir = -1; tr.toIdx = tr.atIdx; tr.progress = 0; }
+    });
+  } else {
+    const oldLast = old.length - 1;
+    line.stationIds = [...old, ...ids];
+    // 正停在旧终点的列车直接向新终点方向发车
+    line.trains.forEach(tr => {
+      if (tr.state === 'dwell' && tr.atIdx === oldLast) { tr.dir = 1; tr.toIdx = tr.atIdx; tr.progress = 0; }
+    });
+  }
+  G.ext = null;
+  G.selectedLine = line.id;
+  G.selectedStation = null;
+  G.confirmDemolishLine = null;
+  rebuildRoutes(false);
+  saveGame();
+  checkTutorial();
+  const rec = recommendedTrains(line);
+  toast(`${line.no} 号线已延伸`, `从「${anchorName}」${end === 'head' ? '起点' : '终点'}侧新增 ${ids.length} 站，现为 ${line.stationIds.length} 站 / ${lineLengthKm(line).toFixed(1)} km。原有列车保留${line.trains.length < rec ? `，建议补足至 ${rec} 列` : ''}。`, 'success', 4800);
+  if (typeof syncUI === 'function') syncUI(true);
+}
+
 function completeDraft() {
   if (!G || !G.draft) return;
   const ids = G.draft.ids;
@@ -1079,10 +1201,16 @@ function updateHover(sx, sy) {
   const cvs = document.getElementById('game-canvas');
   if (!cvs) return;
   if (!G) { hover.type = null; hover.id = null; return; }
-  if (G.draft) {
+  if (G.draft || G.ext) {
     const sid = stationAt(sx, sy);
-    const ids = G.draft.ids;
-    G.draft.hover = (sid && !ids.includes(sid)) ? sid : null;
+    const plan = G.draft || G.ext;
+    let blocked = null;
+    if (G.ext) {
+      const line = lineById(G.ext.lineId);
+      blocked = line ? line.stationIds : [];
+    }
+    const ids = plan.ids;
+    plan.hover = (sid && !ids.includes(sid) && !(blocked && blocked.includes(sid))) ? sid : null;
     hover.type = null; hover.id = null;
     cvs.classList.add('crosshair'); cvs.classList.remove('pointer');
     if (typeof updateDock === 'function') updateDock();
@@ -1156,6 +1284,7 @@ function render(now) {
   drawLines(ctx, now, nf);
   drawTrains(ctx, now, nf);
   drawDraft(ctx, now, nf);
+  drawExt(ctx, now, nf);
   drawStationsBase(ctx, now, nf, labelOcc);
   drawLineBadges(ctx, now, labelOcc);
   drawLabels(ctx, now, labelOcc);
@@ -1170,13 +1299,15 @@ function drawLines(ctx, now, nf) {
     if (pts.length < 2) return;
     const selected = G.selectedLine === line.id;
     const hovered = hover.type === 'line' && hover.id === line.id;
+    const extending = !!G.ext && G.ext.lineId === line.id;
     const path = () => { ctx.beginPath(); pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); };
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // 选中 / 悬停光晕
-    if (selected || hovered) {
-      ctx.strokeStyle = hexToRgba(line.color, selected ? 0.26 : 0.15);
-      ctx.lineWidth = w + (selected ? 11 : 7);
+    // 选中 / 悬停 / 延伸中光晕
+    if (selected || hovered || extending) {
+      const strong = selected || extending;
+      ctx.strokeStyle = hexToRgba(line.color, strong ? 0.25 : 0.15);
+      ctx.lineWidth = w + (strong ? 11 : 7);
       path(); ctx.stroke();
     }
     // 白色描边
@@ -1366,10 +1497,96 @@ function drawDraft(ctx, now, nf) {
   ctx.restore();
 }
 
+function drawExt(ctx, now, nf) {
+  if (!G.ext) return;
+  const line = lineById(G.ext.lineId);
+  if (!line) { G.ext = null; return; }
+  const city = G.city, seq = line.stationIds, ext = G.ext, ids = ext.ids;
+  const color = line.color;
+  const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
+  const anchorId = ext.end === 'head' ? seq[0] : seq[seq.length - 1];
+  const anchor = city.stationMap[anchorId];
+  const a = worldToScreen(anchor.x, anchor.y);
+  const pts = ids.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // 已选延伸段
+  if (pts.length) {
+    const chain = [a, ...pts];
+    ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 3.4;
+    ctx.beginPath(); chain.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.strokeStyle = color; ctx.globalAlpha = 0.95; ctx.lineWidth = w;
+    ctx.beginPath(); chain.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  const lastId = ids.length ? ids[ids.length - 1] : anchorId;
+  const last = city.stationMap[lastId];
+  const lp = worldToScreen(last.x, last.y);
+  const hov = ext.hover;
+  let targetS = null, targetId = null;
+  if (hov && city.stationMap[hov]) {
+    targetId = hov;
+    const t = city.stationMap[hov];
+    targetS = worldToScreen(t.x, t.y);
+  } else if (pointerInside && !drag.active) {
+    targetS = worldToScreen(pointerWorld.x, pointerWorld.y);
+  }
+  if (targetS) {
+    ctx.strokeStyle = 'rgba(255,253,247,0.85)'; ctx.lineWidth = w + 2.2; ctx.globalAlpha = 0.72;
+    ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.lineTo(targetS.x, targetS.y); ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(2.2, w * 0.62); ctx.globalAlpha = 0.88;
+    ctx.setLineDash([1, 8]); ctx.lineDashOffset = -(now / 55) % 9;
+    ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.lineTo(targetS.x, targetS.y); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    if (targetId) {
+      const r = 13 + 1.2 * Math.sin(now / 180);
+      ctx.strokeStyle = 'rgba(255,253,247,0.94)'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(targetS.x, targetS.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 2.3;
+      ctx.beginPath(); ctx.arc(targetS.x, targetS.y, r, 0, Math.PI * 2); ctx.stroke();
+      const si = segmentInfo(lastId, targetId, G.cityId);
+      const extInfo = extensionCostFor(line, ext.end, ids);
+      const over = extInfo.total + si.cost > G.cash + 1e-6;
+      const txt = `+${fmtMoney(si.cost)} · ${si.km.toFixed(1)} km` + (si.tags.length ? ' · ' + si.tags.join(' / ') : ' · 平地');
+      ctx.font = '600 10.5px "PingFang SC","Hiragino Sans GB",sans-serif';
+      const tw = ctx.measureText(txt).width + 16;
+      let lx = (lp.x + targetS.x) / 2 - tw / 2, ly = (lp.y + targetS.y) / 2 - 28;
+      lx = clamp(lx, 326, view.w - tw - 24); ly = Math.max(12, ly);
+      ctx.fillStyle = over ? 'rgba(120,38,26,0.94)' : 'rgba(17,40,38,0.92)';
+      ctx.beginPath(); ctx.roundRect(lx, ly, tw, 21, 10.5); ctx.fill();
+      ctx.strokeStyle = over ? 'rgba(241,143,120,0.8)' : 'rgba(233,174,69,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = over ? '#ffd9ce' : '#f5ead4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, lx + tw / 2, ly + 11);
+    }
+  }
+  // 端点脉冲环
+  const rr = 13 + 2.2 * Math.sin(now / 210);
+  ctx.strokeStyle = 'rgba(255,253,247,0.9)'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.arc(a.x, a.y, rr + 2.4, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(a.x, a.y, rr + 2.4, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = hexToRgba(color, 0.35); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(a.x, a.y, rr + 9, 0, Math.PI * 2); ctx.stroke();
+  // 端点提示胶囊
+  const label = `${ext.end === 'head' ? '从起点' : '从终点'}「${anchor.name}」向外延伸`;
+  ctx.font = '600 10.5px "PingFang SC","Hiragino Sans GB",sans-serif';
+  const lw = ctx.measureText(label).width + 18;
+  let bx = clamp(a.x - lw / 2, 330, view.w - lw - 24), by = a.y - 46;
+  if (by < 12) by = a.y + 24;
+  ctx.fillStyle = 'rgba(18,42,40,0.93)'; ctx.beginPath(); ctx.roundRect(bx, by, lw, 22, 11); ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = '#f7f0e3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, bx + lw / 2, by + 11.3);
+  ctx.restore();
+}
+
 function drawStationsBase(ctx, now, nf, occ) {
   const city = G.city;
   const draftIds = G.draft ? G.draft.ids : [];
-  const draftColor = LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
+  const extIds = G.ext ? G.ext.ids : [];
+  const plannedIds = draftIds.concat(extIds);
+  const extLine = G.ext ? lineById(G.ext.lineId) : null;
+  const draftColor = G.ext ? (extLine ? extLine.color : '#e9ae45') : LINE_COLORS[(G.nextLineNo - 1) % LINE_COLORS.length];
   const draftLast = draftIds.length ? draftIds[draftIds.length - 1] : null;
   // 夜间暖光
   if (nf > 0.16) {
@@ -1439,10 +1656,11 @@ function drawStationsBase(ctx, now, nf, occ) {
       ctx.strokeStyle = '#6e827d'; ctx.lineWidth = 1.8; ctx.stroke();
       ctx.fillStyle = TYPE_META[s.type].color;
       ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();
-      if (draftIds.includes(s.id)) {
-        ctx.strokeStyle = draftColor; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2); ctx.stroke();
-      }
+    }
+    // 规划中 / 延伸中的车站加一圈线路色描边
+    if (plannedIds.includes(s.id)) {
+      ctx.strokeStyle = draftColor; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2); ctx.stroke();
     }
     // 站点升级标记：等级越高，圆点左侧的金色小徽记越多
     if (ss.level > 1) {
@@ -1511,7 +1729,9 @@ function drawLineBadges(ctx, now, occ) {
 
 function drawLabels(ctx, now, occ) {
   const city = G.city;
-  const draftIds = G.draft ? G.draft.ids : [];
+  const draftIds = (G.draft ? G.draft.ids : []).concat(G.ext ? G.ext.ids : []);
+  const extLine = G.ext ? lineById(G.ext.lineId) : null;
+  const extAnchor = G.ext && extLine ? (G.ext.end === 'head' ? extLine.stationIds[0] : extLine.stationIds[extLine.stationIds.length - 1]) : null;
   const hl = (G.highlightPair && now < G.highlightUntil) ? [G.highlightPair.a, G.highlightPair.b] : [];
   const zoom = cam.zoom;
   const fontSize = zoom > 1.2 ? 11.8 : 11;
@@ -1524,12 +1744,14 @@ function drawLabels(ctx, now, occ) {
     const served = active.length > 0;
     const inter = active.length >= 2;
     const isDraft = draftIds.includes(s.id);
-    const isHover = hover.type === 'station' && hover.id === s.id;
+    const isHover = (hover.type === 'station' && hover.id === s.id) || (G.draft && G.draft.hover === s.id) || (G.ext && G.ext.hover === s.id);
     const isHL = hl.includes(s.id);
+    const isExtAnchor = extAnchor === s.id;
     let pr = 10 + s.demand * 0.2;
     if (served) pr += 8;
     if (inter) pr += 22;
     if (isHL) pr += 36;
+    if (isExtAnchor) pr += 48;
     if (isDraft) pr += 40;
     if (isHover) pr += 32;
     if (s.type === 'hub') pr += 10;
