@@ -17,6 +17,7 @@ let panelSig = '';
 let panelMode = '';
 let lastCityModalRefresh = 0;
 let zoneLegendSig = '';
+let changelogVersion = '';
 
 const TOAST_ICONS = {
   success: '<path d="M2.6 6.3l2.2 2.2 4.5-4.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -46,7 +47,7 @@ function toast(title, msg, type, dur) {
 }
 
 function overlayOpen() {
-  const ids = ['city-modal', 'help-modal', 'victory-modal'];
+  const ids = ['city-modal', 'help-modal', 'victory-modal', 'changelog-modal'];
   return ids.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
 }
 
@@ -760,6 +761,65 @@ function closeHelp() {
   if (G) tickUI();
 }
 
+/* ============================ 版本日志 ============================ */
+function currentAppVersion() {
+  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.0.0';
+}
+function syncVersionLabels() {
+  const v = currentAppVersion();
+  const setText = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
+  setText('#version-label', v);
+  setText('#onboard-version-label', v);
+  setText('#changelog-current-label', v);
+  const side = $('#btn-version-side');
+  if (side) {
+    side.textContent = v + ' 日志';
+    side.title = `进度自动保存在本机 · 点击查看版本日志（当前 ${v}）`;
+  }
+  const top = $('#btn-version');
+  if (top) top.title = `查看版本日志（当前 ${v}）`;
+}
+function renderChangelog(version) {
+  const list = (typeof CHANGELOG !== 'undefined' && Array.isArray(CHANGELOG)) ? CHANGELOG : [];
+  const nav = $('#version-nav'), detail = $('#version-detail');
+  if (!nav || !detail) return;
+  if (!list.length) {
+    nav.innerHTML = '';
+    detail.innerHTML = '<div class="vd-empty">暂无版本记录。</div>';
+    return;
+  }
+  const appVer = currentAppVersion();
+  const cur = version && list.some(v => v.version === version) ? version : (list.some(v => v.version === appVer) ? appVer : list[0].version);
+  changelogVersion = cur;
+  nav.innerHTML = list.map(v => {
+    const isCur = v.version === cur;
+    return `<button type="button" class="version-tab ${isCur ? 'active' : ''}" data-version="${v.version}" aria-pressed="${isCur ? 'true' : 'false'}">
+      <span class="vt-dot"></span>
+      <span class="vt-main"><b>${v.version}${v.version === appVer ? '<em>当前</em>' : ''}</b><small>${v.name}${v.date ? ' · ' + v.date : ''}</small></span>
+    </button>`;
+  }).join('');
+  const v = list.find(x => x.version === cur) || list[0];
+  const tags = (v.tags || []).map(t => `<span class="vd-tag">${t}</span>`).join('');
+  const groups = (v.groups || []).map(g => `<div class="vd-group"><h4>${g.title || ''}</h4><ul>${(g.items || []).map(it => `<li>${it}</li>`).join('')}</ul></div>`).join('');
+  detail.innerHTML = `<div class="vd-head">
+      <div class="vd-version">${v.version}${v.version === appVer ? '<span class="vd-current">当前版本</span>' : ''}</div>
+      <h3>${v.name || ''}</h3>
+      <div class="vd-meta">${v.date ? `<span>${v.date}</span>` : ''}${tags}</div>
+      ${v.summary ? `<p class="vd-summary">${v.summary}</p>` : ''}
+    </div>
+    <div class="vd-groups">${groups}</div>`;
+  detail.scrollTop = 0;
+}
+function openChangelog(version) {
+  renderChangelog(version || currentAppVersion());
+  $('#changelog-modal').classList.remove('hidden');
+  const d = $('#version-detail'); if (d) d.scrollTop = 0;
+}
+function closeChangelog() {
+  $('#changelog-modal').classList.add('hidden');
+  if (G) tickUI();
+}
+
 /* ============================ 通关弹窗 ============================ */
 function clearConfetti() {
   const c = $('#confetti');
@@ -911,6 +971,17 @@ function bindEvents() {
   const onboardHelp = $('#onboard-help');
   if (onboardHelp) onboardHelp.addEventListener('click', openHelp);
   $('#btn-help-side').addEventListener('click', openHelp);
+  // 版本日志入口
+  const vTop = $('#btn-version'); if (vTop) vTop.addEventListener('click', () => openChangelog());
+  const vSide = $('#btn-version-side'); if (vSide) vSide.addEventListener('click', () => openChangelog());
+  const vOnboard = $('#onboard-version'); if (vOnboard) vOnboard.addEventListener('click', () => openChangelog());
+  $('#changelog-close').addEventListener('click', closeChangelog);
+  $('#changelog-ok').addEventListener('click', closeChangelog);
+  $('#changelog-modal').addEventListener('click', e => { if (e.target === $('#changelog-modal')) closeChangelog(); });
+  $('#version-nav').addEventListener('click', e => {
+    const tab = e.target.closest('[data-version]');
+    if (tab) renderChangelog(tab.dataset.version);
+  });
   $('#help-close').addEventListener('click', closeHelp);
   $('#help-ok').addEventListener('click', closeHelp);
   $('#help-modal').addEventListener('click', e => { if (e.target === $('#help-modal')) closeHelp(); });
@@ -1061,6 +1132,7 @@ function bindEvents() {
     if (e.key === 'Escape') {
       if (!$('#help-modal').classList.contains('hidden')) { closeHelp(); e.preventDefault(); return; }
       if (!$('#victory-modal').classList.contains('hidden')) { closeVictory(); e.preventDefault(); return; }
+      if (!$('#changelog-modal').classList.contains('hidden')) { closeChangelog(); e.preventDefault(); return; }
       if (!$('#city-modal').classList.contains('hidden')) { if (G) closeCityModal(); e.preventDefault(); return; }
       if (G && G.planSite) { if (G.site) clearPendingSite(); else exitPlanSite(false); e.preventDefault(); return; }
       if (G && G.ext) { cancelExtension(); e.preventDefault(); return; }
@@ -1122,6 +1194,7 @@ function frame(ts) {
 
 function init() {
   canvasEl = document.getElementById('game-canvas');
+  syncVersionLabels();
   bindEvents();
   resizeCanvas();
   openCityModal();
