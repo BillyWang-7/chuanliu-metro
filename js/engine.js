@@ -193,14 +193,14 @@ function lineCostFor(ids, cityId, isLoop) {
   return { total, km, segs, trainCost: TRAIN_COST, loop };
 }
 function lineLengthKm(line) {
-  const seq = line.stationIds;
+  const seq = lineSeq(line);
   let km = 0;
   for (let i = 0; i < seq.length - 1; i++) km += segmentInfo(seq[i], seq[i + 1], G.cityId).km;
   if (line.loop && seq.length >= 3) km += segmentInfo(seq[seq.length - 1], seq[0], G.cityId).km;
   return km;
 }
 function recommendedTrains(line) {
-  const seq = line.stationIds, n = seq.length;
+  const seq = lineSeq(line), n = seq.length;
   if (n < 2) return 1;
   if (line.loop && n >= 3) {
     // 环线顺、逆时针交替发车：每个方向都要有足够列车，建议至少 2 列
@@ -360,7 +360,7 @@ function servedList() {
   return G.city.stations.filter(s => G.servedSet.has(s.id));
 }
 function stationLines(id) {
-  return G.lines.filter(l => l.stationIds.includes(id));
+  return G.lines.filter(l => l.active && lineSeq(l).includes(id));
 }
 
 /* ------------------------- 存档 ------------------------- */
@@ -389,6 +389,8 @@ function serializeGame() {
     stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
     lines: G.lines.map(l => ({
       id: l.id, no: l.no, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
+      blueprint: l.blueprint || null, forecast: l.forecast || null, forecastPaid: !!l.forecastPaid,
+      openCount: l.openCount || null, phaseLeft: l.phaseLeft || 0,
       stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
       extraSpent: l.extraSpent || 0, extraTrains: Math.max(0, l.trains.length - 1), openedDay: l.openedDay || 1
     })),
@@ -472,6 +474,8 @@ function applySavedGame(saved) {
         id, no, color: sl.color || lineColorForNo(no, G.cityId),
         stationIds: [...sl.stationIds], trains: [], active: sl.active !== false, loop: !!sl.loop && sl.stationIds.length >= 3, cars: sl.cars === 8 ? 8 : 6,
         building: !!sl.building, buildLeft: sl.buildLeft || 0,
+        blueprint: sl.blueprint || null, forecast: sl.forecast || null, forecastPaid: !!sl.forecastPaid,
+        openCount: sl.openCount || null, phaseLeft: sl.phaseLeft || 0,
         costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId, !!sl.loop).total,
         extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: 0
       };
@@ -483,6 +487,7 @@ function applySavedGame(saved) {
     });
   }
   G.lines.sort((a, b) => a.no - b.no);
+  refreshDisruption();
   let maxTrain = 1;
   G.lines.forEach(l => l.trains.forEach(t => { maxTrain = Math.max(maxTrain, t.id + 1); }));
   G.nextTrainId = maxTrain;
@@ -497,7 +502,7 @@ function rebuildRoutes(quiet) {
   const servedSet = new Set();
   for (const line of G.lines) {
     if (!line.active) continue;
-    const seq = line.stationIds;
+    const seq = lineSeq(line);
     if (line.loop && seq.length >= 3) {
       // 环线按实际开行方向建图：1 列为顺时针，增购后交替加入逆时针列车
       const dirs = new Set();
@@ -589,7 +594,7 @@ function rebuildHotCorridors() {
   const sameLinePairs = new Set();
   G.lines.forEach(l => {
     if (!l.active) return;
-    const seq = l.stationIds;
+    const seq = lineSeq(l);
     for (let i = 0; i < seq.length; i++) for (let j = i + 1; j < seq.length; j++) {
       sameLinePairs.add(seq[i] + '>' + seq[j]);
       sameLinePairs.add(seq[j] + '>' + seq[i]);
@@ -643,7 +648,7 @@ function spawnPassenger(origin, ss, weekend, env) {
 }
 
 function extraTrainStart(line) {
-  const n = line.stationIds.length, k = line.trains.length;
+  const n = lineSeq(line).length, k = line.trains.length;
   if (line.loop && n >= 3) {
     // 沿环线隔半圈错开投放，尽量不与其他列车挤在同一站
     const step = Math.floor(n / 2) + 1;
@@ -656,7 +661,7 @@ function extraTrainStart(line) {
   return 1 + ((k * 2) % (n - 2));
 }
 function addTrainToLine(line, startIdx, silent) {
-  const n = line.stationIds.length, k = line.trains.length;
+  const n = lineSeq(line).length, k = line.trains.length;
   let idx = clamp(startIdx || 0, 0, n - 1);
   let dir = 1;
   if (line.loop && n >= 3) {
@@ -674,7 +679,7 @@ function addTrainToLine(line, startIdx, silent) {
   return tr;
 }
 function boardTrain(train, line, idx, count) {
-  const seq = line.stationIds, n = seq.length;
+  const seq = lineSeq(line), n = seq.length;
   const loop = line.loop && n >= 3;
   let nextIdx;
   if (loop) nextIdx = (idx + train.dir + n) % n;
@@ -719,7 +724,7 @@ function deliverRider(r, line, ss) {
   if (ss) ss.todayOut++;
 }
 function handleArrival(train, line, idx) {
-  const seq = line.stationIds;
+  const seq = lineSeq(line);
   const sid = seq[idx];
   const loop = line.loop && seq.length >= 3;
   if (!loop) {
@@ -744,7 +749,7 @@ function handleArrival(train, line, idx) {
   boardTrain(train, line, idx, true);
 }
 function updateTrain(tr, line, dt) {
-  const seq = line.stationIds, n = seq.length;
+  const seq = lineSeq(line), n = seq.length;
   if (n < 2) return;
   const loop = line.loop && n >= 3;
   if (tr.state === 'dwell') {
@@ -859,11 +864,21 @@ function finishDay() {
     day: G.day, riders, revenue, commercial, fares, expense, net, satisfaction: sat, cash: G.cash,
     boarded: G.today.boarded, lines: G.lines.length, served: served.length, lineCount: G.lines.length
   };
-  // 经典成都的在建线路：每天推进工期，完工即通车
+  // 经典成都的在建线路：每天推进工期，完工即首通段通车
   G.lines.filter(l => l.building).forEach(l => {
     l.buildLeft = Math.max(0, (l.buildLeft || 0) - 1);
     if (l.buildLeft === 0) openBuiltLine(l);
   });
+  // 分期开通：剩余区间按天联调，到点全线贯通
+  G.lines.filter(l => l.active && l.openCount && l.openCount < l.stationIds.length).forEach(l => {
+    l.phaseLeft = Math.max(0, (l.phaseLeft || 0) - 1);
+    if (l.phaseLeft === 0) {
+      l.openCount = l.stationIds.length;
+      rebuildRoutes(false);
+      toast(`${l.no} 号线全线贯通`, `剩余区间完成联调，${l.stationIds.length} 座车站全部接入线网。`, 'success', 4600);
+    }
+  });
+  refreshDisruption();
   G.history.push(rep);
   if (G.history.length > 40) G.history.shift();
   const recent = G.history.slice(-3);
@@ -904,7 +919,7 @@ function simulate(dt) {
       if (!adj || !adj.length) { G.spawnAcc[st.id] = 0; continue; }
       const ss = G.stationState[st.id];
       const f = demandFactors(st.type, G.hour, weekend);
-      const rate = st.demand * f.o * (1 + 0.28 * (ss.level - 1)) * env;
+      const rate = st.demand * f.o * (1 + 0.28 * (ss.level - 1)) * env * (G.disruptSet && G.disruptSet.has(st.id) ? 0.78 : 1);
       G.spawnAcc[st.id] = (G.spawnAcc[st.id] || 0) + rate * dh;
       let guard = 0;
       while (G.spawnAcc[st.id] >= 1 && guard++ < 24) {
@@ -969,6 +984,96 @@ function currentTutStep() {
   for (let i = 0; i < 4; i++) if (!G.tutSteps[i]) return i;
   return -1;
 }
+/* ============================================================
+   经典成都 · 现实线网蓝图（按真实成都地铁的编号 / 走向编排）
+   站名取自本地图已有的地标站，走向与换乘关系贴近现实线网。
+   ============================================================ */
+const CD_BLUEPRINTS = [
+  { no: 1, title: '南北干线', names: ['火车北站','文殊院','天府广场','省体育馆','倪家桥','桐梓林','火车南站','高新','金融城','孵化园','锦城广场','世纪城','天府三街','天府五街','西博城','科学城'] },
+  { no: 2, title: '西北—东南', names: ['犀浦','茶店子','一品天下','金沙遗址','人民公园','天府广场','春熙路','牛王庙','成都东客站','东安湖','龙泉驿'] },
+  { no: 3, title: '新都—双流', names: ['新都','成都医学院','动物园','建设路','春熙路','省体育馆','川大望江校区','三瓦窑','琉璃场','双流广场','双流机场'] },
+  { no: 4, title: '温江—龙泉', names: ['温江','涌泉','蔡桥','成都西站','金沙遗址','杜甫草堂','宽窄巷子','文殊院','建设路','东郊记忆','成都大学','东安湖','龙泉驿'] },
+  { no: 5, title: '北部—城南', names: ['郫都','红光','九里堤','火车北站','文殊院','宽窄巷子','锦里','省体育馆','锦城湖','怡心湖','万安','中和','麓湖'] },
+  { no: 6, title: '郫都—天府新区', names: ['郫都','犀浦','红光','九里堤','文殊院','建设路','牛王庙','九眼桥','琉璃场','锦城湖','中和','万安','麓湖'] },
+  { no: 7, title: '中心环线', loop: true, names: ['火车北站','九里堤','茶店子','一品天下','金沙遗址','杜甫草堂','锦里','三瓦窑','火车南站','琉璃场','成都东客站','建设路'] },
+  { no: 8, title: '东北—西南', names: ['龙潭寺','建设路','东郊记忆','九眼桥','川大望江校区','倪家桥','三瓦窑','双流机场'] },
+  { no: 9, title: '西南半环', names: ['成都西站','蔡桥','杜甫草堂','锦里','怡心湖','锦城湖','金融城','孵化园'] },
+  { no: 10, title: '双流机场线', names: ['锦里','三瓦窑','双流广场','双流机场'] },
+  { no: 18, title: '天府机场快线', names: ['火车南站','孵化园','世纪城','西博城','兴隆湖','三岔湖','天府机场北','天府机场'] }
+];
+function blueprintIds(bp) {
+  if (!G || !bp) return [];
+  return bp.names.map(n => {
+    const st = G.city.stations.find(x => x.name === n);
+    return st ? st.id : null;
+  }).filter(Boolean);
+}
+function blueprintUsable(bp) {
+  if (!bp || !G || G.cityId !== 'chengdu') return false;
+  if (lineNoTaken(bp.no)) return false;
+  return blueprintIds(bp).length === bp.names.length;
+}
+function applyBlueprint(no) {
+  const bp = CD_BLUEPRINTS.find(b => b.no === +no);
+  if (!G || !G.draft || !bp || !blueprintUsable(bp)) return;
+  const ids = blueprintIds(bp);
+  G.draft.ids = ids;
+  G.draft.no = bp.no;
+  G.draft.color = lineColorForNo(bp.no, G.cityId);
+  G.draft.loop = !!bp.loop;
+  G.draft.hover = null;
+  G.draft.blueprint = bp.no;
+  G.draft.blueprintIds = ids.join(',');
+  toast(`${bp.no} 号线 · 规划蓝图已载入`, `${bp.title} · ${ids.length} 座车站已按现实走向排好。已有规划批复：造价 -10%、工期 -25%；按 Enter 开工，或继续手动调整站序。`, 'gold', 5200);
+  if (typeof updateDock === 'function') updateDock();
+}
+function draftBlueprint() {
+  const d = G && G.draft;
+  if (!d || G.cityId !== 'chengdu' || !d.blueprint) return null;
+  const bp = CD_BLUEPRINTS.find(b => b.no === d.blueprint);
+  if (!bp || d.no !== bp.no || d.blueprintIds !== d.ids.join(',')) return null;
+  return bp;
+}
+/* 可研评审：按沿线车站客流基数与枢纽数量预测日均客流，评级决定通车补贴 */
+function lineForecast(ids, cityId, blueprint) {
+  let sum = 0, hubs = 0;
+  ids.forEach(id => {
+    const st = G && G.city && G.city.stationMap[id];
+    if (!st) return;
+    sum += st.demand || 8;
+    if (['hub','airport','commercial'].includes(st.type)) hubs++;
+  });
+  const daily = Math.round(sum * 220 * (1 + 0.08 * hubs) * (blueprint ? 1.12 : 1));
+  const grade = daily >= 60000 ? 'A' : daily >= 30000 ? 'B' : 'C';
+  return { daily, hubs, grade, subsidy: grade === 'A' ? 420 : grade === 'B' ? 210 : 70 };
+}
+/* 首通段：分期开通时只把前 openCount 座车站接入线网（往后追加，列车索引不变） */
+function lineSeq(line) {
+  const seq = line.stationIds;
+  return (line.openCount && line.openCount < seq.length) ? seq.slice(0, line.openCount) : seq;
+}
+function phaseOpenCost(line) { return Math.max(80, Math.round((line.phaseLeft || 0) * 70)); }
+function openFullLine(lineId) {
+  const line = lineById(lineId || (G && G.selectedLine));
+  if (!line || !line.openCount || line.openCount >= line.stationIds.length) return;
+  const cost = phaseOpenCost(line);
+  if (G.cash < cost) { toast('资金不足', `全线贯通需要 ${fmtMoney(cost)}，还差 ${fmtMoney(cost - G.cash)}。`, 'warn', 3000); return; }
+  G.cash -= cost;
+  line.extraSpent = (line.extraSpent || 0) + cost;
+  line.openCount = line.stationIds.length;
+  line.phaseLeft = 0;
+  rebuildRoutes(false);
+  toast(`${line.no} 号线全线贯通`, `剩余区间一次性开通，支付 ${fmtMoney(cost)} 赶工与联调费用。`, 'success', 4600);
+  saveGame(); if (typeof syncUI === 'function') syncUI(true);
+}
+/* 施工围挡：在建线路沿线车站的出行需求短期下降 */
+function refreshDisruption() {
+  const set = new Set();
+  (G ? G.lines.filter(l => l.building) : []).forEach(l => l.stationIds.forEach(id => set.add(id)));
+  if (G) G.disruptSet = set;
+  return set;
+}
+
 /* ------------------------- 线路编号、颜色与工期 ------------------------- */
 function lineNoTaken(no, exceptId) {
   return !!(G && G.lines.some(l => l.no === no && l.id !== exceptId));
@@ -1011,6 +1116,17 @@ function setDraftColor(color) {
   G.draft.color = color;
   if (typeof updateDock === 'function') updateDock();
 }
+/* 直接输入 / 一键选择编号：比逐次加减快得多 */
+function setDraftNoExact(no) {
+  if (!G || !G.draft) return false;
+  no = Math.round(+no);
+  if (!(no >= 1 && no <= 99)) { toast('编号无效', '线路编号需在 1–99 之间。', 'warn', 2400); return false; }
+  if (lineNoTaken(no)) { toast('编号已被占用', `${no} 号线已经存在，请换一个编号。`, 'warn', 2600); return false; }
+  G.draft.no = no;
+  G.draft.color = lineColorForNo(no, G.cityId);
+  if (typeof updateDock === 'function') updateDock();
+  return true;
+}
 /* 经典成都：新建线路需要工期（按里程折算），自由地图即时通车 */
 function buildDaysFor(km) { return Math.max(1, Math.round(km / 5)); }
 function rushCostFor(line) { return Math.max(60, Math.round((line.buildLeft || 0) * 60)); }
@@ -1026,9 +1142,18 @@ function rushLine(lineId) {
 }
 function openBuiltLine(line) {
   line.building = false; line.buildLeft = 0; line.active = true; line.openedDay = G.day;
+  if (line.openCount && line.openCount < line.stationIds.length) {
+    line.phaseLeft = Math.max(2, Math.ceil((line.stationIds.length - line.openCount) * 0.7));
+  } else line.phaseLeft = 0;
   if (!line.trains.length) addTrainToLine(line, 0, true);
   rebuildRoutes(false);
-  toast(`${line.no} 号线通车`, `${line.stationIds.length} 座车站 · ${lineLengthKm(line).toFixed(1)} km · 首列车已上线。`, 'success', 4600);
+  if (line.forecast && !line.forecastPaid) {
+    G.cash += line.forecast.subsidy;
+    line.forecastPaid = true;
+    toast('可研补贴到账', `${line.no} 号线评审 ${line.forecast.grade} 级 · 预测 ${fmtWan(line.forecast.daily)} 人次/日，财政拨付 ${fmtMoney(line.forecast.subsidy)}。`, 'success', 4200);
+  }
+  toast(`${line.no} 号线首通段通车`, `先开通 ${lineSeq(line).length}/${line.stationIds.length} 座车站 · ${lineLengthKm(line).toFixed(1)} km · 预计 ${line.phaseLeft || 0} 天后全线贯通，也可付费提前贯通。`, 'success', 5200);
+  refreshDisruption();
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
 }
@@ -1239,7 +1364,9 @@ function completeDraft() {
     return;
   }
   const isLoop = !!G.draft.loop;
-  const info = lineCostFor(ids, G.cityId, isLoop);
+  const bp = draftBlueprint();
+  const raw = lineCostFor(ids, G.cityId, isLoop);
+  const info = { ...raw, total: raw.total * (bp ? 0.90 : 1) };
   if (info.total > G.cash + 1e-6) {
     toast('资金不足', `本次${isLoop ? '环线' : '线路'}需要 ${fmtMoney(info.total)}，还差 ${fmtMoney(info.total - G.cash)}。可以减少车站，或改走更平缓的路线。`, 'warn', 4600);
     return;
@@ -1249,10 +1376,13 @@ function completeDraft() {
   const color = G.draft.color || lineColorForNo(no, G.cityId);
   const seq = G.nextLineSeq = (G.nextLineSeq || 1) + 1;
   const needBuild = !G.city.selfBuild && G.cityId === 'chengdu';
-  const days = needBuild ? buildDaysFor(info.km) : 0;
+  const days = needBuild ? Math.max(1, Math.round(buildDaysFor(info.km) * (bp ? 0.75 : 1))) : 0;
+  const forecast = needBuild ? lineForecast(ids, G.cityId, bp) : null;
+  const openCount = needBuild && !isLoop ? Math.max(3, Math.ceil(ids.length * 0.62)) : null;
   const line = {
     id: 'L' + (seq - 1), no, color,
     stationIds: [...ids], trains: [], active: !needBuild, building: needBuild, buildLeft: days, loop: isLoop, cars: 6, costPaid: info.total, extraSpent: 0,
+    blueprint: bp ? bp.no : null, forecast, openCount, phaseLeft: 0,
     openedDay: G.day, todayRiders: 0
   };
   G.nextLineNo = Math.max(G.nextLineNo, no + 1);
@@ -1265,9 +1395,10 @@ function completeDraft() {
   rebuildRoutes(false);
   saveGame();
   if (needBuild) {
-    toast(`${no} 号线开工`, `工期 ${days} 天 · 预计第 ${G.day + days} 天通车。建设期间资金已投入、线路不运营；可在线路详情里支付赶工费提前通车。`, 'gold', 5600);
+    toast(`${no} 号线开工`, `工期 ${days} 天 · 预计第 ${G.day + days} 天首通段通车（${openCount}/${ids.length} 站）${forecast ? ` · 可研 ${forecast.grade} 级，预测 ${fmtWan(forecast.daily)} 人次/日，通车补贴 ${fmtMoney(forecast.subsidy)}` : ''}。施工围挡使沿线车站客流暂时下降。`, 'gold', 6200);
   } else if (isLoop) toast(`${no} 号线环线通车`, `环线闭合 · ${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车按顺时针上线；增购列车会交替加入逆时针方向，实现双向绕环发车。`, 'success', 5200);
   else toast(`${no} 号线通车`, `${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车已上线。点击线路可查看详情并增购列车。`, 'success', 4600);
+  refreshDisruption();
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
 }
@@ -1706,7 +1837,8 @@ function drawLines(ctx, now, nf) {
   const city = G.city;
   const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
   G.lines.forEach(line => {
-    const pts = line.stationIds.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
+    const fullSeq = line.stationIds, seq = lineSeq(line);
+    const pts = seq.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
     if (line.loop && pts.length >= 3) pts.push(pts[0]);
     if (pts.length < 2) return;
     const selected = G.selectedLine === line.id;
@@ -1726,12 +1858,24 @@ function drawLines(ctx, now, nf) {
     ctx.strokeStyle = line.active ? 'rgba(255,253,247,0.96)' : 'rgba(255,253,247,0.6)';
     ctx.lineWidth = w + 3.4;
     path(); ctx.stroke();
-    // 线路色
+    // 未开通段（分期开通）：虚线浅色，标注后续区间
+    if (line.openCount && line.openCount < fullSeq.length) {
+      const rest = fullSeq.slice(line.openCount - 1).map(id => { const st = city.stationMap[id]; return worldToScreen(st.x, st.y); });
+      if (line.loop && rest.length) rest.push(pts[0]);
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath(); rest.forEach((p, i2) => { if (i2 === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.strokeStyle = hexToRgba(line.color, 0.42); ctx.lineWidth = w * 0.55; ctx.stroke();
+      ctx.restore();
+    }
+    // 线路色：建设中为浅色虚线，表示尚未开通
     ctx.strokeStyle = line.color;
+    if (line.building) { ctx.setLineDash([9, 7]); ctx.globalAlpha = 0.62; }
     ctx.globalAlpha = line.active ? 1 : 0.45;
     ctx.lineWidth = w;
     if (!line.active) { ctx.setLineDash([0.5, w + 3.2]); }
     path(); ctx.stroke();
+    if (line.building) { ctx.setLineDash([]); ctx.globalAlpha = 1; }
     ctx.restore();
   });
 }
@@ -1774,7 +1918,7 @@ function drawTrainIcon(ctx, x, y, angle, color, load, active) {
 function drawTrains(ctx, now, nf) {
   const city = G.city;
   for (const line of G.lines) {
-    const seq = line.stationIds;
+    const seq = lineSeq(line);
     if (seq.length < 2) continue;
     for (const tr of line.trains) {
       let px, py, ang;
@@ -2131,7 +2275,7 @@ function drawStationsBase(ctx, now, nf, occ) {
 function drawLineBadges(ctx, now, occ) {
   const city = G.city;
   for (const line of G.lines) {
-    const seq = line.stationIds;
+    const seq = lineSeq(line);
     if (seq.length < 2) continue;
     // 选择最长的一段放线路号牌（环线包含首尾闭合段）
     const edgeCount = (line.loop && seq.length >= 3) ? seq.length : seq.length - 1;

@@ -2055,3 +2055,46 @@ body { background: #ece5d6; }
 .panel-ident { margin: 10px 0 4px; padding: 8px 10px; border-radius: 7px; background: #f1e9da; border: 1px solid #e6dccb; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .panel-ident .panel-subhead { width: 100%; margin: 0 0 2px; }
 .line-state.build { background: #f2e4c6; color: #7a5a1d; }
+
+/* ---------- v1.6 · 编号快速输入 ---------- */
+.ident-no input.ident-input {
+  width: 34px; height: 22px; padding: 0 2px; text-align: center;
+  border: 1px solid #cfc3ae; border-radius: 5px; background: #fdf9f0;
+  color: #1b2b28; font-family: var(--font-num); font-size: 12px; font-weight: 700;
+  -moz-appearance: textfield;
+}
+.ident-no input.ident-input::-webkit-outer-spin-button,
+.ident-no input.ident-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ident-no input.ident-input:focus { outline: 2px solid #2f7f6d; outline-offset: 0; }
+.ident-quick { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.ident-quick button {
+  min-width: 19px; height: 19px; padding: 0 3px; border: 1px solid #d8ccb9; border-radius: 4px;
+  background: transparent; color: #55645e; font-family: var(--font-num); font-size: 10px; cursor: pointer;
+}
+.ident-quick button:hover { background: #efe7d8; }
+.ident-quick button.on { background: #1c2f2c; color: #f6f0e3; border-color: #1c2f2c; }
+.ident-quick button.taken:not(.on) { opacity: .32; text-decoration: line-through; }
+.panel-ident .ident-quick { max-width: 100%; }
+
+/* ---------- v1.6 · 现实蓝图 / 分期开通 ---------- */
+.dock-blueprints { display: flex; align-items: center; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+.dock-blueprints.hidden { display: none; }
+.bp-label { font-size: 10px; color: #7a8781; letter-spacing: .5px; margin-right: 2px; }
+.dock-blueprints button {
+  display: inline-flex; align-items: center; gap: 3px; height: 21px; min-width: 29px;
+  padding: 0 5px; border: 1px solid #d3c7b4; border-radius: 5px; background: #fdf9f0;
+  color: #33443f; font-family: var(--font-num); font-size: 10px; cursor: pointer;
+}
+.dock-blueprints button i { width: 7px; height: 7px; border-radius: 50%; }
+.dock-blueprints button:hover:not(:disabled) { background: #eee5d4; }
+.dock-blueprints button.on { background: #1c2f2c; color: #f6f0e3; border-color: #1c2f2c; }
+.dock-blueprints button:disabled { opacity: .34; cursor: not-allowed; }
+.bp-note { font-size: 9.5px; color: #8a6a3a; margin-left: 3px; }
+.inter-chip.blue-chip { background: #e6edf4; color: #2b5e8c; }
+.inter-chip.fore-chip { background: #f0e8d2; color: #8a6a2a; }
+.inter-chip.phase-chip { background: #e2eee7; color: #2f7f6d; }
+.panel-phase { margin: 9px 0 3px; padding: 8px 10px; border-radius: 7px; background: #f1e9da; border: 1px solid #e6dccb; }
+.panel-phase p { margin: 4px 0 0; font-size: 11px; line-height: 1.6; color: #55645e; }
+.panel-phase p b { color: #1c2d29; }
+.dock-blueprints button.expensive { border-color: #d9b4a2; color: #b06a4b; }
+.dock-blueprints button.expensive i { opacity: .5; }

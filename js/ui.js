@@ -310,7 +310,7 @@ function stationPanelHTML(st) {
     ${nextCost != null && !canUp && lines.length ? `<div class="panel-note">升级还差 <b>${fmtMoney(nextCost - G.cash)}</b>，可以先提高客流与票务收入。</div>` : ''}`;
 }
 function linePanelHTML(line) {
-  const seq = line.stationIds;
+  const seq = lineSeq(line);
   const len = lineLengthKm(line);
   const rec = recommendedTrains(line);
   const maxed = line.trains.length >= MAX_TRAINS;
@@ -339,6 +339,9 @@ function linePanelHTML(line) {
       <span class="level-chip">${cars} 节编组</span>
       ${line.loop ? '<span class="inter-chip loop-chip">环线</span>' : ''}
       <span class="inter-chip">${line.building ? `工期剩 ${line.buildLeft} 天` : line.active ? '正常运营' : '已停运'}</span>
+      ${line.blueprint ? `<span class="inter-chip blue-chip">现实蓝图 · ${line.blueprint} 号线</span>` : ''}
+      ${line.forecast ? `<span class="inter-chip fore-chip">可研 ${line.forecast.grade} 级 · 补贴 ${fmtMoney(line.forecast.subsidy)}</span>` : ''}
+      ${!line.building && line.openCount && line.openCount < line.stationIds.length ? `<span class="inter-chip phase-chip">首通段 ${line.openCount}/${line.stationIds.length} 站</span>` : ''}
     </div>
     <div class="panel-ident"><span class="panel-subhead"><span>编号与颜色</span><em>随时可改</em></span>${identHTML(line.no, line.color)}</div>
     <div class="metric-grid">
@@ -349,7 +352,12 @@ function linePanelHTML(line) {
     </div>
     <div class="panel-subhead"><span>停靠站序</span><em>${line.trains.length >= rec ? '运力配置合理' : '高峰可能拥挤'}</em></div>
     <div class="station-seq">${seq.map((id, i) => `<span class="seq-station">${G.city.stationMap[id].name}</span>${i < seq.length - 1 ? '<span class="seq-arrow">→</span>' : ''}`).join('')}${line.loop ? '<span class="seq-arrow loop-arrow">↺</span>' : ''}</div>
+    ${line.forecast || (!line.building && line.openCount && line.openCount < line.stationIds.length) ? `<div class="panel-phase"><span class="panel-subhead"><span>工程进度</span><em>经典成都</em></span>
+      ${line.forecast ? `<p>可研评审 <b>${line.forecast.grade} 级</b> · 预测日均 ${fmtWan(line.forecast.daily)} 人次 · 通车补贴 ${fmtMoney(line.forecast.subsidy)}${line.forecastPaid ? '（已到账）' : ''}</p>` : ''}
+      ${!line.building && line.openCount && line.openCount < line.stationIds.length ? `<p>首通段运营中：<b>${line.openCount}/${line.stationIds.length} 站</b> · 预计 <b>${line.phaseLeft}</b> 天后全线贯通；未开通区间在地图上以虚线显示。</p>` : ''}
+    </div>` : ''}
     <div class="panel-actions">
+      ${!line.building && line.openCount && line.openCount < line.stationIds.length ? `<button type="button" class="btn-panel gold" data-action="open-full-line" ${G.cash >= phaseOpenCost(line) ? '' : 'disabled'}>全线贯通 · ${fmtMoney(phaseOpenCost(line))}<small>${G.cash >= phaseOpenCost(line) ? `立即开通剩余 ${line.stationIds.length - line.openCount} 站，省下 ${line.phaseLeft} 天联调` : `资金不足，还差 ${fmtMoney(phaseOpenCost(line) - G.cash)}`}</small></button>` : ''}
       ${line.building ? `<button type="button" class="btn-panel gold" data-action="rush-line" ${G.cash >= rushCostFor(line) ? '' : 'disabled'}>赶工通车 · ${fmtMoney(rushCostFor(line))}<small>${G.cash >= rushCostFor(line) ? `立即完成剩余 ${line.buildLeft} 天工期并上线首列车` : `资金不足，还差 ${fmtMoney(rushCostFor(line) - G.cash)}`}</small></button>` : ''}
       <button type="button" class="btn-panel gold ${tut ? 'tut-pulse' : ''}" data-action="buy-train" ${(canBuy && !line.building) ? '' : 'disabled'}>${maxed ? '已配满 8 列列车' : '增购列车 · ' + fmtMoney(TRAIN_COST)}<small>${buySmall}</small></button>
       <button type="button" class="btn-panel outline expand-btn" data-action="expand-line" ${(is8 || !canExpand) ? 'disabled' : ''}>${is8 ? '已扩编 · 8 节编组' : '列车扩编 · 6 节 → 8 节 · ' + fmtMoney(EXPAND_COST)}<small>${is8 ? `全线定员 ${capNow} 人/列 · 新购列车同为 8 节` : (canExpand ? `全线定员 ${capNow} → ${cap8} 人/列（+25%）· 现有与后续列车同步生效` : `资金不足，还差 ${fmtMoney(EXPAND_COST - G.cash)} · 扩编后定员 ${capNow} → ${cap8} 人/列`)}</small></button>
@@ -441,7 +449,10 @@ function renderDetail(force) {
 /* 线路编号与颜色控件（工具条与线路详情共用） */
 function identHTML(no, color) {
   const sw = LINE_PALETTE.map(c => `<i data-line-color="${c}" class="${c.toLowerCase() === String(color).toLowerCase() ? 'on' : ''}" style="background:${c}" title="线路颜色"></i>`).join('');
-  return `<span class="ident-label">编号</span><span class="ident-no"><button type="button" data-ident="dec" title="上一编号">−</button><b>${no}</b><button type="button" data-ident="inc" title="下一编号">＋</button></span><span class="ident-label">颜色</span><span class="ident-colors">${sw}</span>`;
+  // 常用编号一键选择：已占用的编号置灰，避免选完再被拒绝
+  const quick = (G && G.cityId !== 'yunqi' ? [1,2,3,4,5,6,7,8,9,10,17,18,19] : [1,2,3,4,5,6,7,8,9,10])
+    .map(n => `<button type="button" data-ident-set="${n}" class="${n === no ? 'on' : ''} ${lineNoTaken(n, G && G.selectedLine) ? 'taken' : ''}" title="选 ${n} 号线">${n}</button>`).join('');
+  return `<span class="ident-label">编号</span><span class="ident-no"><button type="button" data-ident="dec" title="上一编号">−</button><input class="ident-input" type="number" min="1" max="99" step="1" value="${no}" data-ident-input aria-label="线路编号" title="直接输入 1–99，回车生效"><button type="button" data-ident="inc" title="下一编号">＋</button></span><span class="ident-quick">${quick}</span><span class="ident-label">颜色</span><span class="ident-colors">${sw}</span>`;
 }
 
 /* ============================ 修建工具条 ============================ */
@@ -462,8 +473,9 @@ function updateDock() {
   const city = G.city, undo = $('#dock-undo'), finish = $('#dock-finish');
   const costEl = $('#dock-cost'), noteEl = $('#dock-cost-note'), segEl = $('#dock-seg');
   dock.classList.toggle('slim', mode === 'site');
-  const identBox = $('#dock-ident');
+  const identBox = $('#dock-ident'), bpBox = $('#dock-blueprints');
   if (identBox && mode !== 'draft') identBox.classList.add('hidden');
+  if (bpBox) bpBox.classList.toggle('hidden', mode !== 'draft' || G.cityId !== 'chengdu');
 
   if (mode === 'site') {
     const info = G.site ? plannerSiteInfo(G.site.x, G.site.y) : null;
@@ -542,13 +554,27 @@ function updateDock() {
   $('#dock-dot').style.background = color;
   const identEl = $('#dock-ident');
   if (identEl) { identEl.classList.remove('hidden'); identEl.innerHTML = identHTML(G.draft.no || G.nextLineNo, color); }
+  if (bpBox) {
+    const bps = (typeof CD_BLUEPRINTS !== 'undefined' && G.cityId === 'chengdu') ? CD_BLUEPRINTS : [];
+    const cur = draftBlueprint();
+    bpBox.innerHTML = `<span class="bp-label">现实蓝图</span>` + bps.map(b => {
+      const usable = blueprintUsable(b);
+      const cost = usable ? Math.round(lineCostFor(blueprintIds(b), G.cityId, !!b.loop).total * 0.9) : 0;
+      const poor = usable && cost > G.cash;
+      return `<button type="button" data-blueprint="${b.no}" ${usable ? '' : 'disabled'} class="${cur && cur.no === b.no ? 'on' : ''} ${poor ? 'expensive' : ''}" title="${b.title} · ${b.names.length} 站${b.loop ? ' · 环线' : ''}${usable ? ` · 约 ${fmtMoney(cost)}${poor ? '（当前资金不足）' : ''}` : ' · 编号已占用'}"><i style="background:${lineColorForNo(b.no, 'chengdu')}"></i>${b.no}</button>`;
+    }).join('') + (cur ? '<span class="bp-note">批复已生效 · 造价 -10% / 工期 -25%</span>' : '<span class="bp-note">按现实编号与走向一键铺线</span>');
+  }
   $('#dock-title').textContent = isLoop
     ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 环线已闭合（${ids.length} 站）· Enter 通车`
     : ids.length === 0 ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 第 1 步：点击一座车站作起点`
     : ids.length === 1 ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 第 2 步：再点一座车站`
     : `规划 ${G.draft.no || G.nextLineNo} 号线 · 第 3 步：Enter 通车，或点回起点成环（已选 ${ids.length} 站）`;
-  $('#dock-hint').textContent = isLoop ? '第 1 列顺时针绕环 · 再购 1 列开启双向发车' : '依次点击车站铺设线路 · 跨江 / 穿湖 / 穿山造价更高';
-  const info = lineCostFor(ids, G.cityId, isLoop);
+  const forecast = G.cityId === 'chengdu' && ids.length >= 2 ? lineForecast(ids, G.cityId, draftBlueprint()) : null;
+  $('#dock-hint').textContent = (isLoop ? '第 1 列顺时针绕环 · 再购 1 列开启双向发车' : '依次点击车站铺设线路 · 跨江 / 穿湖 / 穿山造价更高')
+    + (forecast ? ` · 可研 ${forecast.grade} 级：预测 ${fmtWan(forecast.daily)} 人次/日，通车补贴 ${fmtMoney(forecast.subsidy)}` : '');
+  const bpNow = draftBlueprint();
+  const rawInfo = lineCostFor(ids, G.cityId, isLoop);
+  const info = { ...rawInfo, total: rawInfo.total * (bpNow ? 0.90 : 1) };
   const over = ids.length > 0 && info.total > G.cash + 1e-6;
   costEl.textContent = ids.length ? fmtMoney(info.total) : '—';
   noteEl.classList.toggle('over', over);
@@ -556,6 +582,7 @@ function updateDock() {
   else if (over) noteEl.textContent = `资金不足 · 还差 ${fmtMoney(info.total - G.cash)}`;
   else if (G.city.selfBuild) noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 自建站不收接入费` : `含首列车 ${fmtMoney(TRAIN_COST)} · 自建站不再收接入费`;
   else noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 闭合段只计区间造价，不再收站费` : `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
+  if (bpNow && ids.length) noteEl.textContent += ' · 批复优惠 -10%';
   if (!ids.length) {
     segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55 · 3 站起可点回起点成环</span>';
   } else {
@@ -857,7 +884,7 @@ function startCity(cityId) {
     toast(G.cityId === 'blank' ? '欢迎回到成都自由大城' : G.city.selfBuild ? '欢迎回到山海自由城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座车站（自建 ' + G.city.stations.filter(s => s.custom).length + '）' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
   } else if (G.tutorialDone) {
     if (G.cityId === 'blank') toast('成都 · 自由大城', `2400×1500 的大成都已就绪：${G.city.stations.length} 座既有站已亮灯，66 片功能区等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
-    else if (G.city.selfBuild) toast('山海云栖 · 既有站 + 自建站', `5000×5000 的山海国土已就绪：${G.city.stations.length} 座既有站从雪域亮到东海，79 片功能区等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
+    else if (G.city.selfBuild) toast('山海云栖 · 既有站 + 自建站', `5000×5000 的山海国土已就绪：${G.city.stations.length} 座既有站从雪域亮到东海，87 片功能区、12 座机场等你亲手加站。先点「新建线路」把既有站连成第一条线吧。`, 'gold', 6200);
     else toast(`欢迎来到${G.city.name}`, '从左侧「新建线路」开始，先连起一条能赚钱的线。', 'info', 3800);
   }
   tickUI();
@@ -1142,14 +1169,17 @@ function bindEvents() {
     if (!G) return;
     const inDock = !!e.target.closest('#build-dock');
     const idBtn = e.target.closest('[data-ident]');
+    const setBtn = e.target.closest('[data-ident-set]');
     const cBtn = e.target.closest('[data-line-color]');
-    if (!idBtn && !cBtn) return;
+    if (!idBtn && !setBtn && !cBtn) return;
     if (inDock) {
       if (!G.draft) return;
-      if (idBtn) setDraftNo(idBtn.dataset.ident === 'inc' ? 1 : -1);
+      if (setBtn) setDraftNoExact(+setBtn.dataset.identSet);
+      else if (idBtn) setDraftNo(idBtn.dataset.ident === 'inc' ? 1 : -1);
       else setDraftColor(cBtn.dataset.lineColor);
       return;
     }
+    if (setBtn) { const line0 = lineById(G.selectedLine); if (line0) setLineNo(line0.id, +setBtn.dataset.identSet); return; }
     const line = lineById(G.selectedLine);
     if (!line) return;
     if (idBtn) {
@@ -1159,6 +1189,28 @@ function bindEvents() {
       setLineNo(line.id, no);
     } else setLineColor(line.id, cBtn.dataset.lineColor);
   });
+
+  // 经典成都：现实线网蓝图一键铺线
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-blueprint]');
+    if (btn && !btn.disabled && G && G.draft) applyBlueprint(+btn.dataset.blueprint);
+  });
+
+  // 编号输入框：回车或失焦即生效（不在输入过程中重绘，避免打断打字）
+  const applyIdentInput = (el) => {
+    if (!G || !el) return;
+    const no = Math.round(+el.value);
+    if (el.closest('#build-dock')) { if (!setDraftNoExact(no)) el.value = G.draft ? G.draft.no : no; }
+    else { const line = lineById(G.selectedLine); if (line && !setLineNo(line.id, no)) el.value = line.no; }
+  };
+  document.addEventListener('change', e => {
+    if (e.target && e.target.matches('[data-ident-input]')) applyIdentInput(e.target);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target && e.target.matches('[data-ident-input]')) {
+      e.preventDefault(); e.stopPropagation(); applyIdentInput(e.target); e.target.blur();
+    }
+  }, true);
 
   // 建站确认浮卡
   const siteOk = $('#site-card-ok'), siteCancel = $('#site-card-cancel');
@@ -1199,6 +1251,7 @@ function bindEvents() {
       case 'remove-station': if (G.selectedStation) requestRemoveStation(G.selectedStation); break;
       case 'buy-train': buyTrain(); break;
       case 'rush-line': rushLine(); break;
+      case 'open-full-line': openFullLine(); break;
       case 'extend-line': if (G.selectedLine) startExtend(G.selectedLine, btn.dataset.end); break;
       case 'close-loop': closeLoop(G.selectedLine); break;
       case 'expand-line': expandLine(G.selectedLine); break;

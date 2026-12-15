@@ -6,6 +6,246 @@
 
 function natRnd(seed) { return mulberry32(seed); }
 
+
+/* ---------------- 分级机场：通航 / 支线 / 国际枢纽 ---------------- */
+function natAirport(ctx, z, idx, rng) {
+  const sc = z.scale || 1;
+  const R = 62 + sc * 34;                 // 空港整体尺度
+  const runways = sc === 3 ? 3 : sc === 2 ? 2 : 1;
+  const ang = -0.36 + (idx % 3) * 0.09;
+  ctx.save(); ctx.translate(z.cx, z.cy);
+  // 场区铺装
+  ctx.beginPath(); ctx.ellipse(0, 0, R * 1.02, R * 0.78, ang, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(250,247,237,.78)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,155,138,.5)'; ctx.lineWidth = 3; ctx.stroke();
+  // 跑道（多跑道枢纽平行错开）
+  const rl = 96 + sc * 30, rw = 8 + sc * 2.2;
+  for (let k = 0; k < runways; k++) {
+    const off = (k - (runways - 1) / 2) * (26 + sc * 3);
+    ctx.save(); ctx.rotate(ang + k * 0.05); ctx.translate(0, off);
+    ctx.fillStyle = '#6f7b74'; ctx.fillRect(-rl / 2, -rw / 2, rl, rw);
+    ctx.fillStyle = '#e9e5d6'; ctx.fillRect(-rl / 2 + 5, -rw / 2 + 1, rl - 10, 1.6);
+    ctx.setLineDash([11, 9]);
+    ctx.beginPath(); ctx.moveTo(-rl / 2 + 12, 0); ctx.lineTo(rl / 2 - 12, 0);
+    ctx.strokeStyle = '#f7f2e3'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]);
+    // 跑道端识别带与进近灯
+    for (let t = 0; t < 4; t++) {
+      ctx.fillStyle = '#f4efdf';
+      ctx.fillRect(-rl / 2 + 3 + t * 5, -rw / 2 + 1, 2.4, rw - 2);
+      ctx.fillRect(rl / 2 - 8 - t * 5, -rw / 2 + 1, 2.4, rw - 2);
+    }
+    for (let t = 0; t < 5; t++) {
+      ctx.fillStyle = 'rgba(255,246,205,.9)';
+      ctx.fillRect(-rl / 2 - 8 - t * 8, -1.5, 4, 3);
+      ctx.fillRect(rl / 2 + 4 + t * 8, -1.5, 4, 3);
+    }
+    ctx.restore();
+  }
+  // 滑行道 / 联络道
+  ctx.save(); ctx.rotate(ang);
+  ctx.strokeStyle = '#8c9183'; ctx.lineWidth = 4;
+  for (let k = 0; k < runways; k++) {
+    const off = (k - (runways - 1) / 2) * (26 + sc * 3);
+    ctx.beginPath(); ctx.moveTo(0, off); ctx.lineTo(0, -(R * 0.42)); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(-rl * 0.32, -(R * 0.42)); ctx.lineTo(rl * 0.32, -(R * 0.42)); ctx.stroke();
+  ctx.restore();
+  // 航站楼：枢纽为中央大厅 + 多指廊，支线为小楼，通航为机库
+  const ty = -(R * 0.48), tw = 30 + sc * 22, th = 13 + sc * 5;
+  ctx.fillStyle = '#d9d0bb'; ctx.fillRect(-tw / 2, ty - th / 2, tw, th);
+  ctx.strokeStyle = '#8d9385'; ctx.lineWidth = 2.5; ctx.strokeRect(-tw / 2, ty - th / 2, tw, th);
+  ctx.fillStyle = '#a9bcc0';
+  for (let k = 0; k < tw / 12; k++) ctx.fillRect(-tw / 2 + 4 + k * 12, ty - th / 2 + 3, 6, 4);
+  const piers = sc === 3 ? 4 : sc === 2 ? 2 : 0;
+  for (let k = 0; k < piers; k++) {
+    const px = -tw / 2 + (k + 0.5) * (tw / piers);
+    ctx.fillStyle = '#e3dcc8'; ctx.fillRect(px - 4, ty + th / 2, 8, 20 + sc * 3);
+    ctx.strokeStyle = '#9aa093'; ctx.lineWidth = 1.5; ctx.strokeRect(px - 4, ty + th / 2, 8, 20 + sc * 3);
+    // 廊桥机位
+    ctx.fillStyle = '#f5f1e5';
+    [[-9, 8], [7, 8], [-9, 24], [7, 24]].forEach(([dx, dy]) => {
+      ctx.beginPath(); ctx.arc(px + dx, ty + th / 2 + dy, 3, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  // 塔台
+  ctx.beginPath(); ctx.moveTo(tw / 2 + 15, ty + 16); ctx.lineTo(tw / 2 + 15, ty - 20);
+  ctx.strokeStyle = '#8a8f83'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.beginPath(); ctx.arc(tw / 2 + 15, ty - 24, 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#f3eddf'; ctx.fill(); ctx.strokeStyle = '#72867f'; ctx.lineWidth = 2; ctx.stroke();
+  // 货站 / 机库 / 停机坪上的小飞机
+  if (sc >= 2) {
+    ctx.fillStyle = 'rgba(160,170,160,.42)'; ctx.fillRect(-R * 0.82, -R * 0.25, 42, 26);
+    for (let k = 0; k < 4; k++) ctx.fillStyle = ['#c17a55','#6d8f9a','#c8a260','#9ab28a'][k], ctx.fillRect(-R * 0.82 + k * 10, -R * 0.25 + 8, 8, 8);
+  }
+  const planes = sc * 2;
+  for (let k = 0; k < planes; k++) {
+    const px = -rl * 0.34 + k * (rl * 0.68 / Math.max(1, planes - 1));
+    const py = R * 0.34 + (k % 2) * 12;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+    ctx.fillStyle = '#f2eee0';
+    ctx.fillRect(-11, -1.6, 22, 3.2);
+    ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(-6, -9); ctx.lineTo(6, -9); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-13, -5); ctx.lineTo(-13, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // 名称（枢纽才有，避免字海）
+  if (sc >= 2) {
+    ctx.font = '600 17px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(250,247,237,.92)';
+    ctx.strokeText(z.name, 0, R * 0.66);
+    ctx.fillStyle = '#3a4b45'; ctx.fillText(z.name, 0, R * 0.66);
+  }
+  ctx.restore();
+}
+
+/* 一个设施单元：按用途画成可辨识的小建筑群 */
+function natFacility(ctx, x, y, kind, k, rng) {
+  ctx.save(); ctx.translate(x, y);
+  const R = (bx, by, bw, bh, fill) => { ctx.fillStyle = fill; ctx.fillRect(bx, by, bw, bh); };
+  const E = (ex, ey, rx, ry, fill, stroke) => {
+    ctx.beginPath(); ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  };
+  const wall = '#d8d0bc', roof = '#a9b6aa', ink = '#8b968b', glass = '#a9c0c6';
+  switch (kind) {
+    case 'tower':
+      for (let i = 0; i < 3; i++) {
+        const bx = (i - 1) * 17, bh = 20 + rng() * 34;
+        R(bx, -bh, 13, bh, wall); R(bx + 2, -bh + 3, 9, bh - 6, glass);
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.4; ctx.strokeRect(bx, -bh, 13, bh);
+      }
+      break;
+    case 'campus':
+      R(-30, -18, 60, 36, 'rgba(226,222,198,.72)');
+      E(0, 0, 17, 12, '#cfd8c2', '#8fa287');
+      R(-28, -24, 18, 12, wall); R(10, -24, 18, 12, wall); R(-28, 12, 18, 12, wall); R(10, 12, 18, 12, wall);
+      break;
+    case 'market':
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        R(Math.cos(a) * 20 - 6, Math.sin(a) * 14 - 5, 12, 10, ['#c98a5c','#8aa6a9','#c7b269'][i % 3]);
+      }
+      break;
+    case 'blocks':
+      for (let i = 0; i < 5; i++) R(-26 + i * 13, -12 - (i % 2) * 8, 10, 22 + (i % 2) * 8, wall);
+      break;
+    case 'station':
+      R(-26, -11, 52, 22, '#e0d8c3'); ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(-26, -11, 52, 22);
+      for (let i = 0; i < 5; i++) R(-22 + i * 10, -7, 6, 8, glass);
+      R(-4, -20, 8, 9, wall);
+      break;
+    case 'pagoda':
+      for (let i = 0; i < 3; i++) R(-16 + i * 3, -10 - i * 12, 32 - i * 6, 10, '#c6a970');
+      R(-2, -45, 4, 8, '#8d7b54');
+      break;
+    case 'park':
+      E(0, 0, 26, 18, 'rgba(150,183,142,.55)');
+      for (let i = 0; i < 5; i++) E((rng() - .5) * 40, (rng() - .5) * 26, 6, 5, '#7fa276');
+      break;
+    case 'solar':
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+        ctx.save(); ctx.translate(-20 + i * 20, -8 + j * 16); ctx.transform(1, 0, -0.35, 1, 0, 0);
+        R(0, 0, 16, 10, '#8ba8b4'); ctx.strokeStyle = '#6d8791'; ctx.lineWidth = 1; ctx.strokeRect(0, 0, 16, 10); ctx.restore();
+      }
+      break;
+    case 'wind':
+      for (let i = 0; i < 3; i++) {
+        const tx = -22 + i * 22;
+        ctx.beginPath(); ctx.moveTo(tx, 8); ctx.lineTo(tx, -26); ctx.strokeStyle = '#dfe4da'; ctx.lineWidth = 3; ctx.stroke();
+        for (let b = 0; b < 3; b++) { ctx.save(); ctx.translate(tx, -26); ctx.rotate(b * 2.09); R(-1.4, 0, 2.8, 16, '#f2f1e6'); ctx.restore(); }
+      }
+      break;
+    case 'stadium':
+      E(0, 0, 30, 20, '#e7dfc9', '#9aa58f'); E(0, 0, 20, 12, '#b7c9a8');
+      break;
+    case 'hospital':
+      R(-16, -18, 32, 30, '#f0ece0'); R(-3, -12, 6, 20, '#c4755e'); R(-11, -5, 22, 6, '#c4755e');
+      break;
+    case 'greenhouse':
+      for (let i = 0; i < 3; i++) { E(-20 + i * 20, 0, 9, 14, 'rgba(170,203,200,.75)', '#8fa89b'); }
+      break;
+    case 'silo':
+      for (let i = 0; i < 3; i++) { E(-18 + i * 18, 0, 7, 7, '#ded4ba', '#a29a80'); R(-25 + i * 18, 0, 14, 14, '#ded4ba'); }
+      break;
+    case 'warehouse':
+      for (let i = 0; i < 2; i++) R(-26 + i * 28, -12, 24, 22, '#cfc9b4');
+      break;
+    case 'pier':
+      R(-30, -4, 60, 8, '#b9a98a');
+      for (let i = 0; i < 5; i++) R(-28 + i * 13, 5, 3, 9, '#9c8d70');
+      break;
+    case 'temple':
+      R(-18, -6, 36, 14, '#e2d3ac'); ctx.beginPath(); ctx.moveTo(-22, -6); ctx.lineTo(0, -20); ctx.lineTo(22, -6); ctx.closePath(); ctx.fillStyle = '#9a8062'; ctx.fill();
+      break;
+    case 'observatory':
+      E(0, 0, 16, 16, '#e6e1d2', '#9aa39b'); E(0, 0, 8, 8, '#aebfc6');
+      R(-2, -30, 4, 16, '#d9d6c8');
+      break;
+    case 'radar':
+      ctx.beginPath(); ctx.arc(0, 0, 13, Math.PI, 0); ctx.fillStyle = '#e7e6dc'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -18); ctx.strokeStyle = '#8b968b'; ctx.lineWidth = 2; ctx.stroke();
+      break;
+    case 'ship':
+      ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(20, 0); ctx.lineTo(14, 9); ctx.lineTo(-15, 9); ctx.closePath();
+      ctx.fillStyle = '#e8e2ce'; ctx.fill(); ctx.strokeStyle = '#7e8f8c'; ctx.lineWidth = 1.5; ctx.stroke();
+      R(-4, -10, 9, 10, '#c99a6e');
+      break;
+    case 'terrace':
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(0, -9 + i * 6, 26 - i * 4, 5, 0, 0, Math.PI * 2); ctx.strokeStyle = '#9fb482'; ctx.lineWidth = 3; ctx.stroke(); }
+      break;
+    case 'salt':
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) R(-18 + i * 20, -12 + j * 14, 16, 10, i === j ? '#eeeae0' : '#c9ddd9');
+      break;
+    default:
+      R(-12, -10, 24, 20, wall);
+  }
+  ctx.restore();
+}
+
+/* 每个功能区按用地类型生成 2~4 组设施 */
+const NAT_ZONE_KINDS = {
+  office: ['tower','tower','blocks','station'], commercial: ['market','tower','blocks'],
+  residential: ['blocks','blocks','market','park'], university: ['campus','campus','park','stadium'],
+  hub: ['station','warehouse','pier','blocks'], airport: ['warehouse','tower','silo'],
+  tourism: ['pagoda','temple','park','market'], leisure: ['park','greenhouse','stadium','temple']
+};
+function natZoneFacilities(ctx, rng) {
+  PLANNER_ZONES.forEach((z, zi) => {
+    if (z.cx > coastX(z.cy) - 20) return;
+    const kinds = NAT_ZONE_KINDS[z.type] || ['blocks'];
+    const n = z.tier === 1 ? 4 : 3;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + zi * 0.7, r = 0.62 + rng() * 0.28;
+      const x = z.cx + Math.cos(a) * z.rx * r, y = z.cy + Math.sin(a) * z.ry * r;
+      if (x > coastX(y) - 12 || x < 20 || y < 20 || y > 4980) continue;
+      natFacility(ctx, x, y, kinds[(k + zi) % kinds.length], k, rng);
+    }
+  });
+}
+
+/* 跨区域地标：按地貌与产业布置 */
+function natLandmarks(ctx, rng) {
+  const spots = [
+    ['wind',2180,340],['wind',4310,1510],['solar',880,1200],['solar',1280,3720],['solar',960,3250],
+    ['port',4160,2060],['port',4260,2510],['port',3620,3060],['port',4000,1910],
+    ['stadium',2680,2020],['stadium',2060,2350],['hospital',2390,2050],['hospital',3730,3330],
+    ['observatory',650,270],['observatory',4760,4210],['radar',4680,2630],
+    ['greenhouse',2360,4310],['greenhouse',3060,4760],['silo',1630,3310],['silo',1900,3700],
+    ['terrace',3330,3720],['terrace',2260,4660],['salt',450,1080],['ship',4110,2900],
+    ['ship',4610,930],['temple',2260,2210],['temple',3520,3460],['pier',4160,3620],
+    ['warehouse',2510,2860],['warehouse',2620,4660],['campus',1950,2460],['campus',2130,2530],
+    ['tower',4010,2360],['tower',2650,1880],['tower',2430,2560],['tower',2900,1980]
+  ];
+  spots.forEach(([kind, x, y], i) => natFacility(ctx, x, y, kind === 'port' ? 'pier' : kind, i, rng));
+  // 铁路编组站与货场
+  [[2560,1460],[2930,2510],[2510,2860],[3620,3060]].forEach(([x,y]) => {
+    for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x - 40 + k * 11, y - 20); ctx.lineTo(x - 40 + k * 11, y + 20); ctx.strokeStyle = '#a89a80'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    ctx.fillStyle = '#8f968a'; ctx.fillRect(x - 44, y - 24, 88, 4); ctx.fillRect(x - 44, y + 20, 88, 4);
+  });
+}
+
 function paintNational(ctx) {
   const W = 5000, H = 5000, rng = natRnd(884812);
   const C = {
@@ -129,10 +369,10 @@ function paintNational(ctx) {
   PLANNER_ZONES.forEach((z, i) => {
     if (z.cx > coastX(z.cy)) return;
     const r = Math.max(70, Math.min(180, (z.rx + z.ry) * 0.95));
-    ellipse(z.cx, z.cy, r * 1.35, r * 1.12, 'rgba(250,247,237,.78)');
+    ellipse(z.cx, z.cy, r * 1.3, r * 1.08, 'rgba(250,247,237,.48)');
     const meta = TYPE_META[z.type] || { color: '#9a8f6d' };
-    if (z.tier === 1) ellipse(z.cx, z.cy, r * 0.72, r * 0.6, 'rgba(255,255,255,.55)');
-    ctx.save(); ctx.globalAlpha = 0.5;
+    if (z.tier === 1) ellipse(z.cx, z.cy, r * 0.72, r * 0.6, 'rgba(255,255,255,.30)');
+    ctx.save(); ctx.globalAlpha = 0.34;
     for (let k = -2; k <= 2; k++) {
       ctx.beginPath(); ctx.moveTo(z.cx - r, z.cy + k * r * 0.34); ctx.lineTo(z.cx + r, z.cy + k * r * 0.34);
       ctx.moveTo(z.cx + k * r * 0.38, z.cy - r * 0.8); ctx.lineTo(z.cx + k * r * 0.38, z.cy + r * 0.8);
@@ -161,14 +401,8 @@ function paintNational(ctx) {
     ctx.strokeStyle = '#6f7f74'; ctx.lineWidth = 4; ctx.stroke();
   });
 
-  // 11) 地标：空港跑道、港口吊机、风电、大桥、水坝、灯塔
-  PLANNER_ZONES.filter(z => z.type === 'airport').forEach(z => {
-    ctx.save(); ctx.translate(z.cx, z.cy); ctx.rotate(-0.35);
-    rect(-88, -9, 176, 18, '#6f7b74');
-    ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.moveTo(-82, 0); ctx.lineTo(82, 0);
-    ctx.strokeStyle = '#f7f2e3'; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
-    rect(-26, -34, 46, 24, '#d9d0bb'); ctx.restore();
-  });
+  // 11) 空港：每个片区都有机场，繁华地区为多跑道 + 大航站楼的国际枢纽
+  PLANNER_ZONES.filter(z => z.type === 'airport').forEach((z, i) => natAirport(ctx, z, i, rng));
   PLANNER_ZONES.filter(z => z.id === 'matou' || z.id === 'shengang' || z.id === 'yunhe').forEach(z => {
     ctx.save(); ctx.translate(z.cx, z.cy);
     rect(-90, -16, 180, 32, 'rgba(90,110,112,.42)');
@@ -231,6 +465,11 @@ function paintNational(ctx) {
     const x = 4490 + k * 34, y = 1240 + Math.sin(k) * 24;
     ellipse(x, y, 13, 7, 'rgba(245,170,140,.5)');
   }
+
+  // 11c) 各功能区按用地性质生成设施群：校园、写字楼、市场、站房、园区、民居、厂房……
+  natZoneFacilities(ctx, rng);
+  // 11d) 跨区域地标：港口、风电、光伏、桥梁、灯塔、天文台、体育场、医院、温室等
+  natLandmarks(ctx, rng);
 
   // 12) 纸面微纹理
   ctx.save(); ctx.globalAlpha = 0.08;
