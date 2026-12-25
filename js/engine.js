@@ -1776,8 +1776,9 @@ function render(now) {
   ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
 
   drawSnow(ctx);
+  developedBlocks(ctx,nightFactor(G.hour));
   if(G.cityId==='yunqi')drawSights(ctx,false);
-  if(G.metro && (G.tab!=='network'||G.draft||G.ext)){
+  if(G.metro && (!['network','growth'].includes(G.tab)||G.draft||G.ext)){
     ctx.fillStyle='rgba(255,252,237,.26)';ctx.fillRect(tl.x,tl.y,mw,mh);
   }
   // 昼夜光影只压暗底图，线路与站点保持通明
@@ -1802,7 +1803,8 @@ function render(now) {
     ctx.fillRect(tl.x, tl.y, mw, mh);
     ctx.restore();
   }
-  if (G.city.selfBuild && (G.cityId!=='yunqi'||G.planSite||G.zoneFocus)) drawPlannerZones(ctx, now, nf);
+  if (G.city.selfBuild && (G.planSite||G.zoneFocus||G.showZones||G.cityId==='blank'&&cam.zoom<.65)) drawPlannerZones(ctx, now, nf);
+  lightChengdu(ctx,nf);
   cityLights(ctx,nf);
   if(G.cityId==='yunqi'&&nf>.05)drawSights(ctx,true,nf);
   drawLivingCity(ctx,nf);
@@ -1814,7 +1816,7 @@ function render(now) {
   drawExt(ctx, now, nf);
   drawService(ctx,labelOcc);
   drawCommute(ctx,labelOcc);
-  if (G.city.selfBuild && (G.cityId!=='yunqi'||G.planSite||G.zoneFocus||cam.zoom<.42)) drawPlannerOverlayLabels(ctx, now, labelOcc);
+  if (G.city.selfBuild && (G.planSite||G.zoneFocus||G.showZones||cam.zoom<(G.cityId==='yunqi' ? .42 : .65))) drawPlannerOverlayLabels(ctx, now, labelOcc);
   drawStationsBase(ctx, now, nf, labelOcc);
   if (G.city.selfBuild && G.flash) drawStationFlash(ctx, now);
   drawLineBadges(ctx, now, labelOcc);

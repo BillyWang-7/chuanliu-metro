@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.4';
-const APP_VERSION_NAME = '首线出发';
+const APP_VERSION = '1.9.5';
+const APP_VERSION_NAME = '街区生长';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    compare:['1.9.4','board','jinjiang','avenue','skyline','alpine','grown'],tags:['逐站候车','线路改色','街区生长'],
+    summary:'把客流和改色放回手边，沿着地铁看街区从工地长成片区中心。',
+    groups:[
+      {title:'线路与车站',items:['常用色直接点选，更多颜色和编号在同一行。逐站候车、站台占用和车站客流移到调度与发展之前。']},
+      {title:'三张地图',items:['成都增加街巷、院落、城南楼群与丘陵。云栖增加地方建筑、立面和雪岭地形。发展页可切换开发前后的建筑，查看客流带来的变化。']}
+    ]
+  },
+  {
+    version:'1.9.4',name:'首线出发',date:'2026-12-17',
     compare:['1.9.3','plan','go'],tags:['首线建议','跟车','班距预览'],
     summary:'选站、核对投资与余款，跟随列车观察沿线客流。',
     groups:[
@@ -475,4 +484,4 @@ const CHANGELOG = [
   }
 ];
 
-globalThis.bundledGallery=["1.9.4", "1.9.3", "1.9.2", "1.9.1", "1.9.0"];
+globalThis.bundledGallery=["1.9.5", "1.9.4", "1.9.3", "1.9.2", "1.9.1", "1.9.0"];

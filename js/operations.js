@@ -106,17 +106,21 @@ function liveOps(){
     $('[data-duty]').textContent=running(l)+' / '+l.trains.length+' 列在途';
     const extra=l.auto && l.hold>0 && duty(l)<l.trains.length;
     $('[data-reserve-note]').textContent=extra?'加班中 · 余 '+Math.ceil(l.hold*60)+' 分钟':duty(l)===l.trains.length?'全配运行 · 减班或增购后可留备用车':'待命 '+(l.trains.length-running(l))+' 列 · 自动加班阈值 80%';
-    let total=0;
+    let total=0,peak=0,hot;
     $$('[data-platform]').forEach(row=>{
       const ss=G.stationState[row.dataset.platform];
       const n=ss.waiting.filter(r=>r.route.lines[r.leg]===l.id).length;
       total+=n;
       const pressure=Math.round(100*n/waitCap(ss.level));
+      if(pressure>peak){peak=pressure;hot=row.dataset.platform}
       row.querySelector('meter').value=pressure;
       row.querySelector('b').textContent=n*RIDERS_PER_TRIP+' 人 · '+pressure+'%';
       row.classList.toggle('busy',pressure>=80);
     });
-    $('[data-queue]').textContent=total*RIDERS_PER_TRIP+' 人 · 占站台容量';
+    const queue=$('[data-queue]');
+    queue.hidden=false;queue.dataset.hot=hot||'';
+    queue.textContent=total*RIDERS_PER_TRIP+' 人'+(hot?' · '+G.city.stationMap[hot].name+' '+peak+'% ↗':' · 占站台容量');
+    queue.title='本线候车总人数，点击定位占用比例最高的站点';
     $$('[data-period]').forEach(el=>el.classList.toggle('current',Number(el.dataset.period)===shiftAt(G.hour)));
   }
   const ss=G.stationState[G.selectedStation];
@@ -188,7 +192,8 @@ function renderOps(){
       rows.sort((a,b)=>(b.ss.growth||0)-(a.ss.growth||0));
       html=`<h3>沿线发展 <small>${rows.filter(r=>stage(r.ss)).length} 站成长</small></h3>
         <div class="op-stat">沿线商业预期 <b>+${rows.reduce((a,r)=>a+benefit(r.ss).income,0).toFixed(2)} 万/日</b></div>
-        <p>点击车站指定住宅、综合或商业。到访和换乘带动建设，站台积压拖慢进度。</p><h4>30 街坊　85 街区　165 片区中心</h4>`;
+        <button id="growth-view" aria-pressed="${!!G.baseView}">${G.baseView?'查看沿线发展后':'对比 · 查看开发前'}</button>
+        <p>金色标出施工与新建楼宇。点击车站选择住宅、综合或商业。到访和换乘带动建设，积压拖慢发展。</p><h4>30 街坊　85 街区　165 片区中心</h4>`;
     }
     html+=rows.map(({s,ss})=>{
       const pressure=Math.round(100*ss.waiting.length/waitCap(ss.level));
@@ -201,10 +206,11 @@ function renderOps(){
 }
 $('#work-tabs').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  G.tab=b.dataset.tab;if(G.tab==='commute')focusCommute(pickCommute());$('#sidebar').scrollTop=0;renderOps();
+  G.baseView=false;G.tab=b.dataset.tab;if(G.tab==='commute')focusCommute(pickCommute());$('#sidebar').scrollTop=0;renderOps();
 };
 $('#ops').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.id==='growth-view'){G.baseView=!G.baseView;renderOps();return}
   if(b.dataset.mode){G.commuteMode=b.dataset.mode;focusCommute(pickCommute());renderOps()}
   if(b.dataset.pair)focusCommute(G.metro.pairs.find(p=>p.key===b.dataset.pair));
   if(b.dataset.route){selectLine(b.dataset.route);$('#detail-panel').scrollTop=0;}

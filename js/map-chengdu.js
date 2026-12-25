@@ -43,6 +43,8 @@ function paintChengdu(ctx) {
   ];
   FIELDS.forEach(f => drawField(ctx, f[0], f[1], f[2], f[3], f[4], f[5], Math.round(f[3] / 9), rng));
 
+  ridgeLand(ctx,184,154,490,370,-.39,false);
+  farmClusters(ctx);
   // 东侧龙泉山浅丘与桃花林
   const longHill = makeBlob(1560, 560, 175, 255, 18, rng, 0.08, 0.4);
   drawBlob(ctx, longHill, 'rgba(201,216,186,0.9)');
@@ -232,6 +234,7 @@ function paintChengdu(ctx) {
   // 兴隆湖小船
   drawTinyBoat(1004, 907, 0.8, '#f7f1e3'); drawTinyBoat(1036, 918, 0.65, '#e8a45a');
 
+  ridgeLand(ctx,1510,520,740,240,-1.12,false);
   /* ------------------------- 府河 · 南河 · 锦江 ------------------------- */
   const fuHe = [[752, 64], [776, 165], [810, 265], [852, 350], [880, 425], [872, 495], [842, 552], [808, 598]];
   const nanHe = [[350, 505], [430, 478], [510, 512], [585, 560], [660, 590], [735, 604], [808, 598]];
@@ -240,8 +243,8 @@ function paintChengdu(ctx) {
     strokeSmooth(ctx, pts, 'rgba(196,214,183,0.86)', w * 2.5);
     strokeSmooth(ctx, pts, '#d3cab8', w * 1.48);
     strokeSmooth(ctx, pts, '#f0e8d6', w * 1.26);
-    strokeSmooth(ctx, pts, '#8fc4cb', w);
-    strokeSmooth(ctx, pts, 'rgba(190,228,230,0.5)', w * 0.38);
+    strokeSmooth(ctx, pts, '#57a5ac', w);
+    strokeSmooth(ctx, pts, 'rgba(146,219,222,0.52)', w * 0.38);
   }
   const tuoJiang = [[2078, -20], [2060, 84], [2042, 164], [2066, 238], [2090, 312], [2124, 388], [2160, 472], [2196, 550], [2214, 642], [2200, 730], [2204, 820], [2228, 922], [2266, 1022], [2288, 1110], [2312, 1210], [2342, 1322], [2364, 1424], [2392, 1520]];
   const minJiang = [[-20, 1118], [84, 1140], [170, 1178], [248, 1240], [292, 1320], [286, 1405], [318, 1520]];
@@ -329,6 +332,7 @@ function paintChengdu(ctx) {
     terra: ['#d9b79d', '#cfa78b', '#e4c6af', '#c7a78f']
   };
 
+  chengduBlocks(ctx,blockedFabric);
   // 青羊老城
   urbanFabric(ctx, { rng, cx: 624, cy: 432, rx: 134, ry: 74, angle: 0.02, step: 18, fill: 0.6, palette: P.grey, side: '#a79c8b', blocked: blockedFabric });
   // 茶店子—一品天下
@@ -944,6 +948,13 @@ function paintChengdu(ctx) {
   drawOblique(ctx, 826, 755, 14, 11, 42, GLASS_PALETTES.slate, { rng });
   ctx.save(); ctx.strokeStyle = '#7f95a5'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(801, 721); ctx.lineTo(801, 708); ctx.stroke(); ctx.restore();
   drawOblique(ctx, 845, 758, 12, 10, 34, GLASS_PALETTES.teal, { rng });
+  // 交子公园金融商务区，双塔采用共同的分层玻璃幕墙。
+  for(const x of [815,838]){
+    blockHouse(ctx,x,753,16,12,65,'glass',783);
+    ctx.save();ctx.translate(x,759);ctx.transform(1,0,.38,1,0,0);
+    ctx.fillStyle='#eaf3e8';ctx.fillRect(-7,-43,1,43);ctx.fillRect(6,-43,1,43);
+    ctx.fillStyle='#88d2cd';ctx.fillRect(-6,-39,12,1.3);ctx.fillRect(-6,-16,12,1.3);ctx.restore();
+  }
   // 环球中心
   drawOblique(ctx, 892, 818, 42, 22, 14, GLASS_PALETTES.teal, { rng });
   ctx.save();

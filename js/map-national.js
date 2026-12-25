@@ -294,26 +294,12 @@ function paintNational(ctx) {
   blob(3250, 2300, 900, 820, '#e9dfbd', 18);     // 中部平原
   blob(3650, 3500, 760, 600, '#dbe4c5', 18);     // 江南水乡
 
-  // 3) 雪岭：多层山脊 + 雪线
-  for (let layer = 0; layer < 3; layer++) {
-    ctx.beginPath();
-    const yBase = 300 + layer * 210;
-    ctx.moveTo(0, yBase + 380);
-    for (let x = 0; x <= 1750; x += 120) {
-      const peak = yBase + 300 - Math.abs(Math.sin(x / 200 + layer * 1.7)) * (330 - layer * 60) - rng() * 70;
-      if (x < 1750 - 0.48 * (yBase - 300)) ctx.lineTo(x, peak);
-    }
-    ctx.lineTo(1680, 2600); ctx.lineTo(0, 2700); ctx.closePath();
-    ctx.fillStyle = ['#d8dedb', '#c3cdc6', '#aab8b0'][layer]; ctx.fill();
-  }
-  for (let i = 0; i < 80; i++) {
-    const x = 120 + rng() * 1450, y = 260 + rng() * (2100 - x * 0.4);
-    if (y < 60) continue;
-    ctx.beginPath(); ctx.moveTo(x - 26, y + 18); ctx.lineTo(x, y - 28); ctx.lineTo(x + 26, y + 18); ctx.closePath();
-    ctx.fillStyle = '#f4f5ef'; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 12, y + 8); ctx.lineTo(x, y - 14); ctx.lineTo(x + 12, y + 8); ctx.closePath();
-    ctx.fillStyle = '#aab5ae'; ctx.fill();
-  }
+  // 旧地图后续道路、地标仍沿用各自的随机序列。
+  for(let i=0;i<205;i++)rng();
+  ridgeLand(ctx,760,490,1600,1040,-.33,true);
+  ridgeLand(ctx,517,1460,1430,1100,-1.15,true);
+  ridgeLand(ctx,930,2720,1180,670,-.62,false);
+  ridgeLand(ctx,2170,4110,1050,650,.46,false);
 
   // 4) 森林 / 草原 / 雨林的树丛
   const trees = (cx, cy, rx, ry, n, color) => {

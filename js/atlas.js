@@ -69,7 +69,7 @@ function paintBoroughs(c){
         if(type===4){
           for(let k=-1;k<=1;k++){
             const b=k*h*.28;
-            drawRoofBuilding(c,0,b,w*.7,h*.19,0,['#83989e','#bcc7bc','#8499ac'],rng);
+            blockHouse(c,0,b,w*(.48+.27*rng()),h*.19,7+rng()*6,'shed',lotSeed(x,y+b));
             c.fillStyle='#ebf1dba0';
             for(let i=-w*.3;i<w*.32;i+=6)c.fillRect(i,b-h*.09,1.5,h*.18);
           }
@@ -110,7 +110,7 @@ function paintBoroughs(c){
             disk(0,0,Math.min(w,h)*.27,'#94b780');
             for(let j=0;j<16;j++)tree((rng()-.5)*w*.36,(rng()-.5)*h*.32);
           }
-          const palette=pick(office?['slate','teal','cobalt']:['sand','slate','sand','coral'],rng);
+
           for(let j=0;j<rows;j++){
             const base=(j+.5)*(along-10)/rows-along/2+5;
             const cols=Math.max(2,Math.round(across/((old?17:office?34:28)*(.85+.36*rng()))));
@@ -132,29 +132,34 @@ function paintBoroughs(c){
               const bw=(vertical?(along-10)/rows:pitch)*(.51+.32*rng());
               const d=Math.min((vertical?pitch:(along-10)/rows)*(.42+.26*rng()),office?19:14);
               const height=old?0:office?15+40*rng():5+17*rng();
+              let rise=0;
+              const seed=lotSeed(x+a,y+b),design=mulberry32(seed);
               if(old){
-                drawRoofBuilding(c,a,b,bw,d,0,cy>3000?['#54676a','#748484','#45585e']:['#a05d45','#7a7980','#c4835e','#62767c'],rng);
-                if(rng()<.55)drawRoofBuilding(c,a-bw*.34,b+d*.45,bw*.31,d*.68,0,['#83665b','#597073'],rng);
-                c.fillStyle='#ffedcda8';c.fillRect(a-bw/2,b,bw,.9);
+                const style=cy>3000?'canal':'lane';
+                blockHouse(c,a,b,bw,d,4+design()*4,style,seed);
+                if(design()<.38)blockHouse(c,a-bw*.37,b+d*.49,bw*.36,d*.66,4,style,seed+43);
               }else{
-                const skin=rng()<.72?palette:pick(office?['teal','slate','jade']:['sand','coral','slate'],rng);
-                drawOblique(c,a,b,bw,d,height,GLASS_PALETTES[skin],{rng});
-                const roofX=a-height*.24,roofY=b-height*.58;
-                c.fillStyle='#394d5659';c.fillRect(roofX-bw*.24,roofY-d*.22,bw*.55,d*.54);
-                c.fillStyle=office?'#cce2df':'#f9e6c3';c.fillRect(roofX-bw*.31,roofY-d*.36,bw*.54,d*.51);
-                if(office&&rng()<.44){
-                  c.fillStyle='#516f7a';c.fillRect(roofX,roofY-9,1,9);
-                  l.fillStyle='#ff8558';l.fillRect(roofX-1,roofY-9,2,2);
+                const villa=!office&&design()<(cy>3000 ? .54 : .24);
+                rise=villa?7:height*(office?1.16:1.08);
+                const kind=office?'glass':villa?'villa':'flat';
+                if(office&&design()<.35){
+                  blockHouse(c,a,b,bw,d,rise*.32,'flat',seed-3);
+                  blockHouse(c,a-rise*.08,b-rise*.2,bw*.78,d*.75,rise*.68,kind,seed);
+                }else blockHouse(c,a,b,bw,d,rise,kind,seed);
+                if(office&&design()<.25){
+                  const roofX=a-rise*.25,roofY=b-rise*.66;
+                  c.fillStyle='#516f7a';c.fillRect(roofX,roofY-8,1,8);
+                  l.fillStyle='#ff8558';l.fillRect(roofX-1,roofY-8,2,2);
                 }
               }
               const light=l.createRadialGradient(a,b,0,a,b,16);
               light.addColorStop(0,office?'#4bcaff6e':'#ffad474f');light.addColorStop(1,'#ffbf4200');
               l.fillStyle=light;l.fillRect(a-16,b-16,32,32);
               l.fillStyle=office?'#9ee8ff':'#ffda78';
-              for(let floor=0;floor<=height*.54;floor+=3.5)
+              for(let floor=0;floor<=(old?3:rise*.62);floor+=3.5)
                 for(let win=1;win<bw-1;win+=4)if(rng()<.58)
-                  l.fillRect(a-bw/2+win-floor*.41,b+d/2-floor,2.1,1.65);
-              if(office){l.fillStyle='#77deff';l.fillRect(a-height*.24-bw/2,b-height*.58+d/2,bw,1.3)}
+                  l.fillRect(a-bw/2+win-floor*.38,b+d/2-floor,2.1,1.65);
+              if(office){l.fillStyle='#77deff';l.fillRect(a-rise*.25-bw/2,b-rise*.66+d/2,bw,1.3)}
               tree(a+pitch*.41,b+4);
             }
           }

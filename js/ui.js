@@ -191,6 +191,7 @@ function renderSidebar(force) {
       const zSig = (G.zoneFocus || '') + '|' + PLANNER_LEGEND.map(l => counts[l.type] || 0).join(',') + '|' + currentTutStep();
       if (force || zSig !== zoneLegendSig) {
         zoneLegendSig = zSig;
+        $('#show-zones').setAttribute('aria-pressed',!!G.showZones);
         $('#zone-legend-meta').textContent = `共 ${G.city.stations.length} 站`;
         $('#zone-legend').innerHTML = PLANNER_LEGEND.map(l => {
           const n = counts[l.type] || 0;
@@ -200,7 +201,7 @@ function renderSidebar(force) {
         const fl = G.zoneFocus ? PLANNER_LEGEND.find(l => l.type === G.zoneFocus) : null;
         $('#zone-tip').textContent = fl
           ? `正在高亮「${fl.label}」：再点一次取消；放大地图可看该类全部功能区名称`
-          : '点击图例可高亮同类功能区；放大地图查看功能区名称与更多地名';
+          : '选址时自动显示功能区，也可点选图例高亮同类用地';
       }
     }
   }
@@ -291,10 +292,6 @@ function stationPanelHTML(st) {
       ${isCustom ? `<span class="inter-chip self-chip">自建站 · ${fmtMoney(st.buildCost || 0)}</span>` : (isPreset ? '<span class="inter-chip preset-chip">既有站 · 免费接入</span>' : '')}
       ${inter ? `<span class="inter-chip">换乘站 · ${activeLines.length} 线交汇</span>` : ''}
     </div>
-    <div class="station-reach" data-catchment></div>
-    <button class="pressure-link" id="station-pressure" hidden></button>
-    ${developmentHTML(ss)}
-    <p class="panel-desc">${st.desc}</p>
     <div class="metric-grid">
       <div><span>今日进站</span><strong data-live="stIn">0 人次</strong></div>
       <div><span>候车压力</span><strong data-live="stPressure">—</strong><div class="pressure-bar" data-live="stBar"><i style="width:0%"></i></div></div>
@@ -303,6 +300,10 @@ function stationPanelHTML(st) {
     </div>
     <div class="panel-subhead"><span>停靠线路</span><em>${lines.length ? '点击查看线路' : '等待第一条线路'}</em></div>
     <div class="line-chips">${chips}</div>
+    <div class="station-reach" data-catchment></div>
+    <button class="pressure-link" id="station-pressure" hidden></button>
+    ${developmentHTML(ss)}
+    <p class="panel-desc">${st.desc}</p>
     <div class="panel-actions">
       ${upBlock}
       <button type="button" class="btn-panel outline" data-action="new-line-here">从本站新建线路<small>以「${st.name}」为起点开始选站</small></button>
@@ -343,10 +344,10 @@ function linePanelHTML(line) {
       <div><span>列车数</span><strong>${line.trains.length} 列</strong></div>
       <div><span>建议运力</span><strong>${rec} 列</strong></div>
     </div>
-    ${scheduleHTML(line)}
-    <div class="panel-subhead"><span>${line.active?"逐站候车 · 本线":"停靠站序"}${line.loop?" ↺":""}</span><em data-queue></em></div>
+    <div class="ink-row">${quickInks(line.color)}<details class="line-tools"><summary>全部颜色 · 编号</summary><div class="panel-ident">${identHTML(line.no,line.color)}</div></details></div>
+    <div class="panel-subhead"><span>${line.active?"逐站候车 · 本线":"停靠站序"}${line.loop?" ↺":""}</span><button type="button" data-queue hidden></button></div>
     <div class="platforms">${seq.map(id=>`<div data-platform="${id}"><span>${G.city.stationMap[id].name}</span><meter ${line.active?"":"hidden"} min="0" max="100" high="80" optimum="0"></meter><b></b></div>`).join('')}</div>
-    <details class="line-tools"><summary>编号与颜色 · ${line.no} 号线</summary><div class="panel-ident">${identHTML(line.no,line.color)}</div></details>
+    ${scheduleHTML(line)}
     ${line.forecast || (!line.building && line.openCount && line.openCount < line.stationIds.length) ? `<div class="panel-phase"><span class="panel-subhead"><span>工程进度</span><em>经典成都</em></span>
       ${line.forecast ? `<p>可研评审 <b>${line.forecast.grade} 级</b> · 预测日均 ${fmtWan(line.forecast.daily)} 人次 · 通车补贴 ${fmtMoney(line.forecast.subsidy)}${line.forecastPaid ? '（已到账）' : ''}</p>` : ''}
       ${!line.building && line.openCount && line.openCount < line.stationIds.length ? `<p>首通段运营中：<b>${line.openCount}/${line.stationIds.length} 站</b> · 预计 <b>${line.phaseLeft}</b> 天后全线贯通；未开通区间在地图上以虚线显示。</p>` : ''}
@@ -434,7 +435,11 @@ function renderDetail(force) {
   if (force || sig !== panelSig || mode !== panelMode) {
     const keep=panelSig.split('|')[1]===line?.id && mode==='line' && panelMode==='line'
       ? [...panel.querySelectorAll('details')].map(d=>d.open):[];
+    const same=panelSig.split('|')[1]===sig.split('|')[1]&&panelMode===mode;
+    const scroll=same?panel.querySelector('.platforms')?.scrollTop:0;
+    if(!same)panel.scrollTop=0;
     panel.innerHTML = html;
+    if(scroll&&panel.querySelector('.platforms'))panel.querySelector('.platforms').scrollTop=scroll;
     panel.querySelectorAll('details').forEach((d,i)=>d.open=!!keep[i]);
     panelSig = sig;
     panelMode = mode;
@@ -446,8 +451,13 @@ function renderDetail(force) {
 }
 
 /* 线路编号与颜色控件（工具条与线路详情共用） */
+function quickInks(color){
+  const colors=LINE_PALETTE.slice(0,8);
+  if(!colors.includes(color))colors[7]=color;
+  return `<div class="quick-inks"><strong>改色</strong>${colors.map(c=>`<button type="button" style="--ink:${c}" aria-label="改为 ${c}" aria-pressed="${c===color}" data-line-color="${c}"></button>`).join('')}</div>`;
+}
 function identHTML(no, color) {
-  const sw = LINE_PALETTE.map(c => `<i data-line-color="${c}" class="${c.toLowerCase() === String(color).toLowerCase() ? 'on' : ''}" style="background:${c}" title="线路颜色"></i>`).join('');
+  const sw = LINE_PALETTE.map(c => `<button type="button" aria-label="线路颜色 ${c}" data-line-color="${c}" class="${c.toLowerCase() === String(color).toLowerCase() ? 'on' : ''}" style="background:${c}" title="线路颜色"></button>`).join('');
   // 常用编号一键选择：已占用的编号置灰，避免选完再被拒绝
   const quick = (G && G.cityId !== 'yunqi' ? [1,2,3,4,5,6,7,8,9,10,17,18,19] : [1,2,3,4,5,6,7,8,9,10])
     .map(n => `<button type="button" data-ident-set="${n}" class="${n === no ? 'on' : ''} ${lineNoTaken(n, G && G.selectedLine) ? 'taken' : ''}" title="选 ${n} 号线">${n}</button>`).join('');
@@ -460,6 +470,11 @@ function updateDock() {
   const dock = $('#build-dock'), hint = $('#map-hint'), cancelBtn = $('#dock-cancel');
   const mode = G.ext ? 'ext' : (G.draft ? 'draft' : ((G.planSite || G.site) ? 'site' : null));
   $('#dock-options').hidden=mode!=='draft';
+  const inks=$('#dock-inks');
+  inks.hidden=mode!=='draft';
+  if(mode==='draft'&&inks.dataset.ink!==G.draft.color){
+    inks.innerHTML=quickInks(G.draft.color);inks.dataset.ink=G.draft.color;
+  }
   if (!mode) {
     $('#dock-options').open=false;
     dock.classList.add('hidden');
@@ -689,7 +704,7 @@ function updateZoomChip() {
   if (!G || !G.city.selfBuild) { chip.classList.add('hidden'); return; }
   chip.classList.remove('hidden');
   const z = cam.zoom;
-  const txt = z < 0.52 ? '片区总览 · 滚轮放大看地名' : z < 0.9 ? '功能区与地名 · 继续放大看街区' : '街区详图 · 全部地名已显示';
+  const txt = z < 0.52 ? '片区总览 · 滚轮放大看地名' : z < 0.9 ? '功能区与地名 · 继续放大看街区' : '街区详图 · 选址时显示地名';
   if (chip.textContent !== txt) chip.textContent = txt;
 }
 function tickUI() {
@@ -1123,6 +1138,13 @@ function bindEvents() {
       renderSidebar(true);
     }
   });
+  $('#detail-panel').addEventListener('click',e=>{
+    const b=e.target.closest('[data-queue]');if(!b)return;
+    const list=$('.platforms');
+    const row=[...list.children].find(r=>r.dataset.platform===b.dataset.hot);
+    list.scrollTop=row?row.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop:0;
+  });
+  $('#show-zones').onclick=()=>{G.showZones=!G.showZones;renderSidebar(true)};
   const siteBtn = $('#btn-build-site');
   if (siteBtn) siteBtn.addEventListener('click', togglePlanSite);
   $('#btn-new-line').addEventListener('click', () => {
@@ -1459,7 +1481,7 @@ window.addEventListener('DOMContentLoaded', init);
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;

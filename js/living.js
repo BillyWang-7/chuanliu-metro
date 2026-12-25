@@ -120,18 +120,6 @@ function drawLivingCity(c,nf){
   for(const s of G.city.stations){
     const ss=G.stationState[s.id],n=stage(ss),p=worldToScreen(s.x,s.y);
     if(p.x<200||p.x>view.w+120||p.y< -120||p.y>view.h+120)continue;
-    if(n && cam.zoom>.37 && !G.planSite){
-      const rng=mulberry32(Math.round(s.x*157+s.y));
-      c.save();c.translate(p.x,p.y);c.scale(cam.zoom,cam.zoom);
-      for(let k=0;k<n*4;k++){
-        const angle=k*2.4,r=26+k*2.6,x=Math.cos(angle)*r,y=Math.sin(angle)*r;
-        if(!dryLand(G.cityId,s.x+x,s.y+y))continue;
-        const pal=ss.use==='shops'?GLASS_PALETTES.cobalt:ss.use==='homes'?GLASS_PALETTES.coral:GLASS_PALETTES.jade;
-        drawOblique(c,x,y,11,9,10+3*k,pal,{rng});
-        if(nf>.15){c.fillStyle='#ffdf82';c.fillRect(x-3,y-4,5,2)}
-      }
-      c.restore();
-    }
     if(!(flow||land)||!G.servedSet.has(s.id))continue;
     const q=flow?ss.waiting.length/waitCap(ss.level):(ss.growth||0)/165;
     const col=flow?(q>=1?'#cd3b27':q>.6?'#de8616':'#008673'):['#788f89','#40986d','#037a80','#6846ad'][n];
