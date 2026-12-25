@@ -25,7 +25,11 @@ function bgKeyFor(cityId) {
 function coastX(y) {
   return 4390 + 175 * Math.sin(y / 610) + 62 * Math.sin(y / 185 + 0.7);
 }
-function isOcean(x, y) { return x > coastX(y) + 8; }
+const YQ_ISLANDS = [[4610,930,72,44],[4720,1240,58,40],[4680,2630,64,38],[4760,4210,88,50],[4830,3040,54,34],[4520,3620,46,28],[4330,3310,105,75],[4350,2210,85,60],[4260,2510,90,65],[4230,2810,123,90]];
+function isOcean(x,y) {
+  return x > coastX(y)+8 && !YQ_ISLANDS.some(([cx,cy,rx,ry]) =>
+    ((x-cx)/rx)**2 + ((y-cy)/ry)**2 <= 1);
+}
 
 function mulberry32(seed) {
   let a = seed >>> 0;

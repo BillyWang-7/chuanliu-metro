@@ -369,6 +369,7 @@ function serializeGame() {
   return {
     v: 2,
     modeRev: 4,
+    commissions: Object.fromEntries(G.jobs.map(j => [j.key,j.count])),
     cityId: G.cityId,
     cash: Math.round(G.cash * 10) / 10,
     day: G.day,
@@ -423,10 +424,14 @@ function deleteSave(cityId) {
 function applySavedGame(saved) {
   // 自由大城：先恢复既有站与玩家亲手新建的车站，再恢复站点等级与线路
   if (G.city.selfBuild) {
+    const presets = G.city.stationMap;
     G.city.stations.length = 0; G.city.stationMap = {};
     G.stationState = {}; G.spawnAcc = {};
     if (Array.isArray(saved.stations)) {
       saved.stations.forEach(sr => {
+        // 旧版把岛上既有站判为海面，留下空站名。按原坐标和 ID 恢复，保留关联线路。
+        const seed = sr && presets[sr.id];
+        if (seed && sr.preset && !sr.name && seed.x === sr.x && seed.y === sr.y) sr = seed;
         if (!sr || !sr.id || !sr.name || !Number.isFinite(sr.x) || !Number.isFinite(sr.y)) return;
         addStationRecord(Object.assign({}, sr, { custom: !!sr.custom, preset: !!sr.preset }));
       });
@@ -720,6 +725,7 @@ function deliverRider(r, line, ss) {
   G.today.revenue += rev;
   G.today.delivered++;
   G.totalDelivered++;
+  recordService(r.route);
   if (line) line.todayRiders = (line.todayRiders || 0) + 1;
   if (ss) ss.todayOut++;
 }
@@ -738,6 +744,7 @@ function handleArrival(train, line, idx) {
         if (r.dest === sid) deliverRider(r, line, ss);
         else {
           r.leg++;
+          if (r.route.lines[r.leg] === line.id) { remain.push(r); continue; }
           r.waitStart = G.clock;
           ss.waiting.push(r);
           G.today.transfers++;
@@ -864,13 +871,14 @@ function finishDay() {
     day: G.day, riders, revenue, commercial, fares, expense, net, satisfaction: sat, cash: G.cash,
     boarded: G.today.boarded, lines: G.lines.length, served: served.length, lineCount: G.lines.length
   };
+  const commissioning = G.lines.filter(l => l.active && l.openCount && l.openCount < l.stationIds.length);
   // 经典成都的在建线路：每天推进工期，完工即首通段通车
   G.lines.filter(l => l.building).forEach(l => {
     l.buildLeft = Math.max(0, (l.buildLeft || 0) - 1);
     if (l.buildLeft === 0) openBuiltLine(l);
   });
   // 分期开通：剩余区间按天联调，到点全线贯通
-  G.lines.filter(l => l.active && l.openCount && l.openCount < l.stationIds.length).forEach(l => {
+  commissioning.forEach(l => {
     l.phaseLeft = Math.max(0, (l.phaseLeft || 0) - 1);
     if (l.phaseLeft === 0) {
       l.openCount = l.stationIds.length;
@@ -1378,7 +1386,7 @@ function completeDraft() {
   const needBuild = !G.city.selfBuild && G.cityId === 'chengdu';
   const days = needBuild ? Math.max(1, Math.round(buildDaysFor(info.km) * (bp ? 0.75 : 1))) : 0;
   const forecast = needBuild ? lineForecast(ids, G.cityId, bp) : null;
-  const openCount = needBuild && !isLoop ? Math.max(3, Math.ceil(ids.length * 0.62)) : null;
+  const openCount = needBuild && !isLoop ? Math.min(ids.length, Math.max(3, Math.ceil(ids.length * 0.62))) : null;
   const line = {
     id: 'L' + (seq - 1), no, color,
     stationIds: [...ids], trains: [], active: !needBuild, building: needBuild, buildLeft: days, loop: isLoop, cars: 6, costPaid: info.total, extraSpent: 0,
@@ -1395,7 +1403,7 @@ function completeDraft() {
   rebuildRoutes(false);
   saveGame();
   if (needBuild) {
-    toast(`${no} 号线开工`, `工期 ${days} 天 · 预计第 ${G.day + days} 天首通段通车（${openCount}/${ids.length} 站）${forecast ? ` · 可研 ${forecast.grade} 级，预测 ${fmtWan(forecast.daily)} 人次/日，通车补贴 ${fmtMoney(forecast.subsidy)}` : ''}。施工围挡使沿线车站客流暂时下降。`, 'gold', 6200);
+    toast(`${no} 号线开工`, `工期 ${days} 天 · 预计第 ${G.day + days} 天首通段通车（${openCount || ids.length}/${ids.length} 站）${forecast ? ` · 可研 ${forecast.grade} 级，预测 ${fmtWan(forecast.daily)} 人次/日，通车补贴 ${fmtMoney(forecast.subsidy)}` : ''}。施工围挡使沿线车站客流暂时下降。`, 'gold', 6200);
   } else if (isLoop) toast(`${no} 号线环线通车`, `环线闭合 · ${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车按顺时针上线；增购列车会交替加入逆时针方向，实现双向绕环发车。`, 'success', 5200);
   else toast(`${no} 号线通车`, `${ids.length} 座车站 · ${info.km.toFixed(1)} km · 首列车已上线。点击线路可查看详情并增购列车。`, 'success', 4600);
   refreshDisruption();
@@ -1686,7 +1694,7 @@ function focusPair(aId, bId) {
   if (!A || !B) return;
   G.highlightPair = { a: aId, b: bId };
   G.highlightUntil = performance.now() + 11000;
-  focusWorld((A.x + B.x) / 2, (A.y + B.y) / 2, Math.max(cam.tzoom, 0.96));
+  locateService(A,B);
 }
 
 /* ============================ 命中测试 ============================ */
@@ -1824,6 +1832,7 @@ function render(now) {
   drawTrains(ctx, now, nf);
   drawDraft(ctx, now, nf);
   drawExt(ctx, now, nf);
+  drawService(ctx,labelOcc);
   if (G.city.selfBuild) drawPlannerOverlayLabels(ctx, now, labelOcc);
   drawStationsBase(ctx, now, nf, labelOcc);
   if (G.city.selfBuild && G.flash) drawStationFlash(ctx, now);
@@ -2322,6 +2331,7 @@ function drawLabels(ctx, now, occ) {
   const items = [];
   for (const s of city.stations) {
     if (G.selectedStation === s.id) continue;
+    if (G.tracking && [G.jobs[G.jobIndex].a,G.jobs[G.jobIndex].b].includes(s)) continue;
     const p = worldToScreen(s.x, s.y);
     const active = stationLines(s.id).filter(l => l.active);
     const served = active.length > 0;

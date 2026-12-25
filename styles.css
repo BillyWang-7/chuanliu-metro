@@ -2098,3 +2098,28 @@ body { background: #ece5d6; }
 .panel-phase p b { color: #1c2d29; }
 .dock-blueprints button.expensive { border-color: #d9b4a2; color: #b06a4b; }
 .dock-blueprints button.expensive i { opacity: .5; }
+
+/* PC 01 · 城市委托 */
+#service { flex:none; background:#163e3a; color:#e5f0e7; padding:10px 13px; font-size:12px; border-radius:5px; border-left:4px solid #dda94f; }
+#service strong {display:block;font:700 16px/1.8 var(--font-serif);color:#fff9e8;margin:3px 0}
+#service b {float:right;color:#ffda8b}
+#service button {background:#345753;color:white;border:0;border-radius:3px;padding:3px 8px;cursor:pointer}
+#service button:hover {background:#ad432c}
+.job-head,.job-foot {display:flex;align-items:center;gap:5px}
+.job-head {letter-spacing:1px;color:#ffda8b;font-weight:700}
+.job-head button {font:18px/16px sans-serif}
+.job-head button:first-child,.job-foot button {margin-left:auto}
+#service progress {display:block;width:100%;height:5px;margin:9px 0;appearance:none}
+#service progress::-webkit-progress-bar {background:#416560}
+#service progress::-webkit-progress-value {background:#ffd06e}
+#navigator {position:absolute;bottom:26px;right:74px;width:150px;z-index:6;cursor:crosshair;outline:3px solid #fff9e9;box-shadow:0 4px 15px #142e283e}
+.city-layer .onboard-top {background:#163e3a;padding:10px 18px;color:#fdf3de;border-bottom:3px solid #cb9849}
+.city-layer .onboard-logo strong,.city-layer .onboard-logo span,.city-layer .onboard-meta span {color:#fff6e0}
+.city-layer .onboard-head h1 em {font-size:.65em;letter-spacing:.15em}
+.city-layer .city-card {border-top:4px solid var(--accent)}
+.city-layer .city-tagline {font-size:14px;color:#153b36;font-weight:700}
+.city-layer .city-intro {display:none}
+.city-layer .feature-list li {font-size:12px;line-height:1.55}
+.city-layer .preview-tag {background:#153b36;color:#fff9e7}
+.city-layer .mode-ribbon {display:none}
+.sidebar > * {flex-shrink:0}

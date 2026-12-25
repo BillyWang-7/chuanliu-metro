@@ -360,7 +360,7 @@ function paintNational(ctx) {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 18 + rng() * 26, y);
     ctx.strokeStyle = 'rgba(244,250,246,.32)'; ctx.lineWidth = 2.4; ctx.stroke();
   }
-  [[4610,930,72,44],[4720,1240,58,40],[4680,2630,64,38],[4760,4210,88,50],[4830,3040,54,34],[4520,3620,46,28]].forEach(([x,y,rx,ry]) => {
+  YQ_ISLANDS.forEach(([x,y,rx,ry]) => {
     ellipse(x, y, rx + 8, ry + 6, 'rgba(233,226,205,.55)');
     ellipse(x, y, rx, ry, '#c6d3a8', '#a9bb8d');
   });

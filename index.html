@@ -73,7 +73,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">v1.6.0</span>
+      <span class="version-dot"></span><span id="version-label">PC-01.0</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -82,6 +82,7 @@
   <main class="stage" id="stage">
     <canvas id="game-canvas" aria-label="城市地铁规划地图"></canvas>
 
+    <canvas id="navigator" width="300" hidden title="点击缩略图跳转"></canvas>
     <div class="map-plaque" id="map-plaque">
       <div class="plaque-seal" id="plaque-seal">蓉</div>
       <div class="plaque-text">
@@ -122,6 +123,7 @@
         <span class="btn-site-hint">地图选点</span>
       </button>
 
+      <section id="service" hidden></section>
       <section class="side-section zone-section hidden" id="zone-section">
         <div class="sec-head">
           <span><i class="sec-mark teal"></i>功能区图例</span>
@@ -150,7 +152,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">v1.6.0 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">PC-01.0 日志</button>
       </div>
     </aside>
 
@@ -245,8 +247,8 @@
       </div>
       <div class="onboard-head">
         <span class="eyebrow">CHOOSE A MAP · 选择地图</span>
-        <h1>选一座城，<em>从一条线开始。</em></h1>
-        <p>你被任命为这座城市的地铁总规划师：用有限的资金连接片区、安排列车、读懂早晚高峰。也可以走进「成都 · 自由大城」（2400×1500）或「云栖 · 山海自由城」（5000×5000），在既有站之上继续亲手建站，规划从都市圈到山海国土的轨道网络。</p>
+        <h1>川流地铁 <em>城市轨道规划师</em></h1>
+        <p>从成都东客站的接驳线，到雪域高原的机场线。选择一张地图，接下第一份城市委托。</p>
       </div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
@@ -256,7 +258,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">v1.6.0</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">PC-01.0</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -269,6 +271,8 @@
       <h2>玩法手册</h2>
       <p class="help-lead">不必一次规划完美。先修一条能赚钱的线，再让列车和站点跟上城市的需求。</p>
       <div class="help-grid">
+        <section class="help-wide"><span class="help-num">★</span><h3>城市委托</h3>
+        <p>三项委托同时生效，双向累计实际送达的人次，每项只奖励一次。点击「定位两站」查看起终点，红色虚线仅供定位。直达允许中途停站，换乘看实际乘坐的线路。乘客自动选择耗时较短的路径，新增直达线可能分走换乘客流。自由城可在两站之间新建车站并编入线路。放大后点击右下缩略图跳转，按 F 回全景。</p></section>
         <section>
           <span class="help-num">01</span>
           <h3>规划线路</h3>
@@ -329,7 +333,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">v1.6.0</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">PC-01.0</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -373,5 +377,6 @@
 <script src="js/engine.js"></script>
 <script src="js/changelog.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/commissions.js"></script>
 </body>
 </html>

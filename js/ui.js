@@ -169,6 +169,7 @@ function updateCorridorBars() {
   });
 }
 function renderSidebar(force) {
+  if (G) renderService();
   if (!G) return;
   $('#line-count').textContent = `${G.lines.length} 条线 · ${G.servedSet.size} 站`;
 
@@ -649,8 +650,10 @@ function updatePlaque() {
 /* ============================ 游戏载入 ============================ */
 function loadGame(cityId) {
   const saved = loadSave(cityId);
+  SEG_CACHE[cityId] = new Map();
   G = freshGame(cityId);
   if (saved) applySavedGame(saved);
+  initCommissions(saved);
   rebuildRoutes(true);
   G.selectedLine = null; G.selectedStation = null; G.confirmDemolishLine = null; G.confirmRemoveStation = null; G.highlightPair = null; G.draft = null; G.ext = null;
   G.planSite = false; G.site = null; G.zoneFocus = null;
@@ -804,7 +807,7 @@ function renderCityCards() {
     return `<article class="city-card ${isBlank ? 'new-mode' : ''}" data-city="${id}" style="--accent:${c.accent}">
       <div class="city-preview">
         <canvas id="preview-${id}"></canvas>
-        <span class="preview-tag">${isBlank ? '自由大城 · 线网示意' : isFree ? '山海自由城 · 线网示意' : '线网规划 · 示意'}</span>
+        <span class="preview-tag">${isBlank ? '成都 · 城区地形' : isFree ? '云栖 · 东海沿岸' : '线网规划 · 示意'}</span>
         ${isBlank ? '<span class="mode-ribbon">自由模式</span>' : ''}
         <span class="diff-tag">${c.difficulty} · ${isBlank ? '既有 + 自建' : isFree ? '既有 + 自建' : c.stations.length + ' 站'}</span>
       </div>
@@ -813,7 +816,7 @@ function renderCityCards() {
           <div><span class="eyebrow">${c.english} · ${sub}</span><h2>${c.name} <em>· ${place}</em></h2></div>
           <span class="city-seal">${seal}</span>
         </div>
-        <p class="city-tagline">${c.tagline}</p>
+        <p class="city-tagline">${['分期建设，打通东站与市中心。','在建设路和大学之间，选一座新站。','从东港出发，把列车开到离岛机场。'][ids.indexOf(id)]}</p>
         <p class="city-intro">${c.intro}</p>
         <ul class="feature-list">${c.features.map(f => `<li>${f}</li>`).join('')}</ul>
         <div class="city-stats">
@@ -1412,6 +1415,7 @@ function frame(ts) {
   }
   if (G.pendingVictory) { G.pendingVictory = false; openVictory(); }
   render(ts);
+  drawNavigator();
   updateSiteCard();
   updateHoverTip();
   uiAcc += dt;

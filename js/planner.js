@@ -293,7 +293,7 @@ function plannerSiteInfo(wx, wy, cityOverride) {
   if (useCache && _siteCache.key === cacheKey && _siteCache.info) return _siteCache.info;
   const existing = city.stations || [];
   const used = new Set(existing.map(s => s.name));
-  const terrainBlock = plannerTerrainBlock(wx, wy);
+  const terrainBlock = !cityOverride && plannerTerrainBlock(wx, wy);
   // 最近车站
   let near = null, nd = Infinity;
   for (const s of existing) {
@@ -672,7 +672,7 @@ function plannerDrawPlaceLabels(ctx, zoom, taken, occ) {
 function drawPlannerOverlayLabels(ctx, now, occ) {
   if (!G) return;
   const zoom = cam.zoom;
-  const taken = [];
+  const taken = occ.map(o => o.box);
   // 已建车站占位，避免地名标签压住站名与站点
   for (const s of G.city.stations) {
     const p = worldToScreen(s.x, s.y);

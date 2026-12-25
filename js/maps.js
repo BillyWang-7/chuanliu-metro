@@ -148,6 +148,13 @@ function renderCityPreview(canvas, cityId) {
   const c = canvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+  if (CITY_DEFS[cityId].selfBuild) {
+    const bg=getCityBackground(cityId);
+    const scale=cityId==='yunqi'?0.54:0.80;
+    const w=bg.width*scale,h=w*ch/cw;
+    c.drawImage(bg,cityId==='yunqi'?bg.width-w:(bg.width-w)*0.32,(bg.height-h)*0.52,w,h,0,0,cw,ch);
+    return;
+  }
   const unit = Math.min((cw - cw * 0.09) / SCHEM_W, (ch - ch * 0.17) / SCHEM_H);
   const ox = (cw - SCHEM_W * unit) / 2, oy = (ch - SCHEM_H * unit) / 2;
   const P = (p) => [ox + p[0] * unit, oy + p[1] * unit];
