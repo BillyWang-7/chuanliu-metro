@@ -7,7 +7,8 @@ Thumbs.db
 # WorkBuddy 的项目内部记录，不属于游戏代码
 .workbuddy/
 
-# 本地导出的版本压缩包（git 标签才是版本的正本）
-releases/
+# 版本压缩包由本公开归档明确跟踪；本地临时文件不纳入版本
+releases/*
+!releases/chuanliu-metro-*.zip
 node_modules/
 *.log

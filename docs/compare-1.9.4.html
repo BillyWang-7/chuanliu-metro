@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>川流地铁 · 两版实机对比</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102e31;color:#fff9e8;font:16px system-ui}main{width:min(96vw,132vh,1440px);margin:auto;padding:2vh 0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font: bold 23px serif;margin:0}select,a{background:#f3dfab;color:#163938;border:none;border-radius:6px;padding:8px 15px;font:inherit;text-decoration:none}figure{position:relative;margin:14px 0;--x:43%;overflow:hidden;border-radius:8px}img{display:block;width:100%}#before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0)}input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}figure:focus-within{outline:3px solid #efc563}i{position:absolute;left:var(--x);top:0;height:100%;width:3px;background:white;box-shadow:0 0 8px #0008}i:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:#163938;border:2px solid white;border-radius:50%;padding:7px;font:22px system-ui}footer{font-size:14px;color:#f3dfab}
+</style>
+<main><header><h1>川流地铁 · 实机对比</h1><select id="view" aria-label="对比场景"><option value="plan">首线预算</option><option value="go">列车与班距</option></select><a href="../index.html">进入游戏 ↗</a></header>
+<figure><img id="after" alt="新版"><img id="before" alt="旧版"><i></i><input type="range" value="43" aria-label="旧版画面占比"></figure>
+<footer><b>1.9.3　行车与客流</b><span>左右拖动分隔线，或用方向键调整</span><b>1.9.4　首线出发</b></footer></main>
+<script>
+const view=document.querySelector('select'), slider=document.querySelector('input');
+function show(){
+ for(const [id,version] of [['before','1.9.3'],['after','1.9.4']])
+  document.getElementById(id).src='../assets/history/'+version+'-'+view.value+'.png';
+}
+slider.oninput=()=>document.querySelector('figure').style.setProperty('--x',slider.value+'%');
+view.onchange=show;
+show();
+slider.oninput();
+</script></html>
