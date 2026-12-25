@@ -114,11 +114,7 @@ function loadColor(load) {
   return load >= 0.86 ? '#e4573d' : load >= 0.66 ? '#e6aa3f' : '#49b99b';
 }
 function lineListHTML() {
-  if (!G.lines.length) {
-    return G.city.selfBuild
-      ? '<div class="line-empty"><b>还没有线路。</b><br>点击「新建线路」把既有站连成第一条线，也可以先用「选址建站」亲手加一座新站。</div>'
-      : '<div class="line-empty"><b>还没有线路。</b><br>点击下方「新建线路」，连接你的第一对车站。</div>';
-  }
+  if (!G.lines.length) return starterHTML();
   return G.lines.map(l => {
     const load = Math.round(clamp(lineLoad(l), 0, 1) * 100);
     const rec = recommendedTrains(l);
@@ -231,6 +227,7 @@ function renderSidebar(force) {
     lineStructSig = lSig;
   }
   updateLineLoads();
+  updateFirstLine();
 
   // 城市目标
   const gs = getGoalProgress();
@@ -295,6 +292,7 @@ function stationPanelHTML(st) {
       ${inter ? `<span class="inter-chip">换乘站 · ${activeLines.length} 线交汇</span>` : ''}
     </div>
     <div class="station-reach" data-catchment></div>
+    <button class="pressure-link" id="station-pressure" hidden></button>
     ${developmentHTML(ss)}
     <p class="panel-desc">${st.desc}</p>
     <div class="metric-grid">
@@ -461,7 +459,9 @@ function updateDock() {
   if (!G) return;
   const dock = $('#build-dock'), hint = $('#map-hint'), cancelBtn = $('#dock-cancel');
   const mode = G.ext ? 'ext' : (G.draft ? 'draft' : ((G.planSite || G.site) ? 'site' : null));
+  $('#dock-options').hidden=mode!=='draft';
   if (!mode) {
+    $('#dock-options').open=false;
     dock.classList.add('hidden');
     hint.classList.remove('hidden');
     hint.textContent = G.city.selfBuild
@@ -554,16 +554,15 @@ function updateDock() {
   const color = G.draft.color || lineColorForNo(G.draft.no || G.nextLineNo, G.cityId);
   $('#dock-dot').style.background = color;
   const identEl = $('#dock-ident');
-  if (identEl) { identEl.classList.remove('hidden'); identEl.innerHTML = identHTML(G.draft.no || G.nextLineNo, color); }
+  if(identEl){
+    identEl.classList.remove('hidden');
+    const key=G.draft.no+'|'+color+'|'+G.cityId+'|'+G.lines.map(l=>l.no).join(',');
+    if(identEl.dataset.key!==key){identEl.dataset.key=key;identEl.innerHTML=identHTML(G.draft.no||G.nextLineNo,color)}
+  }
   if (bpBox) {
     bpBox.innerHTML = '<button type="button" data-blueprint="2">地理线网 · 选择线路与区段</button>' +
       (draftBlueprint()?'<span class="bp-note">经典成都 · 蓝图批复生效</span>':'');
   }
-  $('#dock-title').textContent = isLoop
-    ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 环线已闭合（${ids.length} 站）· Enter 通车`
-    : ids.length === 0 ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 第 1 步：点击一座车站作起点`
-    : ids.length === 1 ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 第 2 步：再点一座车站`
-    : `规划 ${G.draft.no || G.nextLineNo} 号线 · 第 3 步：Enter 通车，或点回起点成环（已选 ${ids.length} 站）`;
   const forecast = G.cityId === 'chengdu' && ids.length >= 2 ? lineForecast(ids, G.cityId, draftBlueprint()) : null;
   $('#dock-hint').textContent = (isLoop ? '第 1 列顺时针绕环 · 再购 1 列开启双向发车' : '依次点击车站铺设线路 · 跨江 / 穿湖 / 穿山造价更高')
     + (forecast ? ` · 可研 ${forecast.grade} 级：预测 ${fmtWan(forecast.daily)} 人次/日，通车补贴 ${fmtMoney(forecast.subsidy)}` : '');
@@ -578,11 +577,25 @@ function updateDock() {
   else if (G.city.selfBuild) noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 自建站不收接入费` : `含首列车 ${fmtMoney(TRAIN_COST)} · 自建站不再收接入费`;
   else noteEl.textContent = isLoop ? `含首列车 ${fmtMoney(TRAIN_COST)} · 闭合段只计区间造价，不再收站费` : `含首列车 ${fmtMoney(TRAIN_COST)} 与车站接入费`;
   if (bpNow && ids.length) noteEl.textContent += ' · 批复优惠 -10%';
+  const classic=G.cityId==='chengdu';
+  if(ids.length){
+    const extra=info.segs.reduce((sum,s)=>sum+Math.round(s.km*COST_PER_KM*s.mult)-Math.round(s.km*COST_PER_KM),0)*(bpNow ? .90 : 1);
+    const tags=[...new Set(info.segs.flatMap(s=>s.tags))].join('、');
+    noteEl.title=noteEl.textContent;
+    if(!over)noteEl.textContent='余 ¥'+Math.round(G.cash-info.total).toLocaleString('zh-CN')+' 万'+(bpNow?' · 已减 10%':'');
+    if(extra>0)noteEl.textContent+=' · '+tags+' +'+fmtMoney(extra);
+  }
+  const action=classic?'开工':'通车';
+  $('#dock-title').textContent=G.draft.no+' 号线 · '+ids.length+' 站 · '+info.km.toFixed(1)+' km'+(isLoop?' · 环线':'')+(ids.length>=2&&classic?' · 工期 '+Math.max(1,Math.round(buildDaysFor(info.km)*(bpNow ? .75 : 1)))+' 天':'');
+  $('.btn-new-text',$('#btn-new-line')).textContent=ids.length>=2?'确认'+action:'正在选站…';
+
+  segEl.title='';
   if (!ids.length) {
     segEl.innerHTML = '点击任意车站作为起点<span class="seg-next">跨江 ×1.55 · 穿湖 ×1.70 · 穿山 +0.55 · 3 站起可点回起点成环</span>';
   } else {
     const names = ids.map(id => city.stationMap[id].name);
-    const base = names.length > 4 ? names.slice(0, 4).join(' → ') + ` → … 共 ${names.length} 站` : names.join(' → ');
+    segEl.title=names.join(' → ');
+    const base = names.length > 4 ? names.slice(0,2).join(' → ')+' → … → '+names.at(-1) : names.join(' → ');
     const shown = isLoop ? `${base} → ${names[0]}（闭合）` : base;
     let nextLine;
     if (isLoop) {
@@ -603,7 +616,7 @@ function updateDock() {
   }
   undo.disabled = ids.length === 0;
   finish.disabled = ids.length < 2 || over;
-  $('#dock-finish-label').textContent = ids.length >= 2 ? `通车${isLoop ? '（环线）' : ''}` : '通车';
+  $('#dock-finish-label').textContent = over?'资金不足':ids.length>=2?'确认'+action:'再选 '+(2-ids.length)+' 站';
 
 }
 
@@ -1409,6 +1422,7 @@ function frame(ts) {
   const dt = Math.min(0.06, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
   if (!G) return;
+  watchTrain();
   updateCamera(dt);
   if (!overlayOpen() && !G.paused) {
     // 高倍速用稍大的子步长，保证 64× 真正跑满而不把每帧卡死
@@ -1445,7 +1459,7 @@ window.addEventListener('DOMContentLoaded', init);
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;

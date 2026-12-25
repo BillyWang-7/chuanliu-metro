@@ -89,6 +89,7 @@ function scheduleHTML(l){
     <b>${duty(l,i)}</b><button data-shift="${i}" data-delta="1" aria-label="增加${v}配车" ${duty(l,i)>=l.trains.length?'disabled':''}>+</button></div>`).join('')}
     <nav><button data-reserve aria-pressed="${!!l.auto}">自动加班 · ${l.auto?'已开启':'关闭'}</button>
     <button data-action="buy-train" ${l.trains.length>=MAX_TRAINS||G.cash<TRAIN_COST?'disabled':''}>增购列车 · 85 万</button></nav>
+    <p class="fleet-preview"></p>
     <aside data-reserve-note></aside>
     <details><summary>计划 ${projectCost(l).toFixed(2)} 万 / 日 · 较全配省 ${(1.2*l.trains.length-projectCost(l)).toFixed(2)} 万</summary>
     <footer>本线候车达本站容量 80% 时可自动加开一列，至少运行一小时。减班列车送完乘客再收车。环线保留已开行方向。运行 1.2 万、待命 0.24 万 / 列日，按实际时长结算。</footer></details></section>`;
@@ -101,6 +102,7 @@ function developmentHTML(ss){
 function liveOps(){
   const l=lineById(G.selectedLine);
   if(l && $('[data-duty]')){
+    $('.fleet-preview').textContent=fleetPreview(l);
     $('[data-duty]').textContent=running(l)+' / '+l.trains.length+' 列在途';
     const extra=l.auto && l.hold>0 && duty(l)<l.trains.length;
     $('[data-reserve-note]').textContent=extra?'加班中 · 余 '+Math.ceil(l.hold*60)+' 分钟':duty(l)===l.trains.length?'全配运行 · 减班或增购后可留备用车':'待命 '+(l.trains.length-running(l))+' 列 · 自动加班阈值 80%';

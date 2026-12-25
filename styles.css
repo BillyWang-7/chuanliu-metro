@@ -2375,3 +2375,22 @@ body { background: #ece5d6; }
 .segment-table span:first-child{text-align:left}
 .segment-table .busy,.load-alert{color:#b14120}
 .load-alert{padding:8px;background:#fbe4d2;border-radius:6px;font-size:12px;line-height:1.65}
+
+/* 1.9.4 首线与行车 */
+.starter{border-radius:10px;background:#e5efea;padding:12px;color:#183d38;font-size:13px}
+.starter p,.starter small{display:block;font-size:11.5px;line-height:1.55;color:#46645f;margin:5px 0}
+.starter button,#watch-line,.pressure-link{display:block;width:100%;border:0;cursor:pointer;text-align:left;border-radius:6px;color:#174e46;background:#fffdf7;padding:7px 9px;font:600 12px/1.5 system-ui;margin:3px 0}
+.starter button:hover,#watch-line:hover,.pressure-link:hover{background:#ffe4a2;color:#302d23}
+.starter button:disabled{color:#397c70;background:#d4e6df}
+.starter i{display:inline-grid;place-items:center;color:white;background:#16685e;border-radius:50%;width:18px;height:18px;font:600 11px system-ui;margin-right:9px}
+.starter span{float:right}
+#watch-line,.pressure-link{background:#17695f;color:white;line-height:1.6;font-size:12px;margin:7px 0}
+.pressure-link{background:#ffe6ae;color:#613916}
+.pressure-link.urgent{background:#a03422;color:white}
+#watch-line[hidden],.pressure-link[hidden]{display:none}
+#dock-options summary{cursor:pointer;font-size:11px;color:#14655c;font-weight:600}
+#dock-options:not([open]){float:right;margin-top:9px}
+#build-dock .dock-cost small{white-space:normal;font-size:11px;color:#25655c;max-width:212px}
+#build-dock .dock-cost small.over{color:#a13728}
+#build-dock .dock-seg b{font-size:12px}
+.schedule .fleet-preview{margin:6px 0;color:#15564e;font-size:11.5px;line-height:1.5;font-weight:600}

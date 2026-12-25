@@ -187,6 +187,7 @@ function lineCostFor(ids, cityId, isLoop) {
   }
   if (loop) {
     const closeInfo = segmentInfo(ids[n - 1], ids[0], cityId);
+    segs.push(closeInfo);
     total += closingSegmentCost(closeInfo);
     km += closeInfo.km;
   }
@@ -1153,7 +1154,7 @@ function startDraft(startId) {
   G.highlightPair = null;
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
-  if (!startId) toast('开始规划', '依次点击至少两座车站，按 Enter 或底部「通车」完成线路；规划中再次点击起点，可把 3 站以上的线路闭合成环线。', 'info', 4200);
+  if(!startId&&!G.lines.length&&starterStops().length===3)frameStops(starterStops().map(s=>s.id),0,160);
 }
 function draftAddStation(id) {
   if (!G || !G.draft) return;
@@ -1375,6 +1376,7 @@ function completeDraft() {
   refreshDisruption();
   checkTutorial();
   if (typeof syncUI === 'function') syncUI(true);
+  frameStops(ids,$('#detail-panel').offsetWidth+24,40);
 }
 
 /* ------------------------- 既有线路闭合成环 ------------------------- */
@@ -1644,6 +1646,7 @@ function updateCamera(dt) {
   }
 }
 function zoomAt(sx, sy, factor) {
+  if(G)G.watch=null;
   cam.anim = false;
   const f = freeRect();
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
@@ -1992,9 +1995,9 @@ function drawDraft(ctx, now, nf) {
   if (drawPts.length >= 2) {
     ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 3.4;
     ctx.beginPath(); drawPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
-    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.globalAlpha = 0.92;
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.globalAlpha = 0.98;ctx.setLineDash([12,13]);
     ctx.beginPath(); drawPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;ctx.setLineDash([]);
   }
   if (isLoop && pts.length >= 3) {
     // 闭合段柔和光晕 + 环线标签
@@ -2179,7 +2182,7 @@ function drawStationsBase(ctx, now, nf, occ) {
     const ss = G.stationState[s.id];
     let r = served ? 6.8 : 5.5;
     if(G.metro && cam.zoom>.44) r+=1.6;
-    if (inter) r = 8.2;
+    if (inter) r = 10;
     if (selected) r += 1.4;
     // 选中 / 规划末站脉冲
     if (selected || draftLast === s.id) {
@@ -2232,6 +2235,11 @@ function drawStationsBase(ctx, now, nf, occ) {
     if (plannedIds.includes(s.id)) {
       ctx.strokeStyle = draftColor; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    if(draftIds.includes(s.id)&&cam.zoom>.48){
+      ctx.save();ctx.fillStyle='#173937';ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#ffcf64';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='white';ctx.font='bold 11px sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(draftIds.indexOf(s.id)+1,p.x,p.y+.5);ctx.restore();
     }
     // 站点升级标记：等级越高，圆点左侧的金色小徽记越多
     if (ss.level > 1) {
@@ -2341,31 +2349,33 @@ function drawLabels(ctx, now, occ) {
     ctx.font = `${fw} ${fontSize}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
     const w = ctx.measureText(name).width;
     const x = it.p.x, y = it.p.y;
+    const pad=it.isDraft||it.served?17:10;
     const C = {
-      r:  { box: [x + 10, y - H / 2, x + 10 + w, y + H / 2], tx: x + 10, ty: y, align: 'left' },
-      l:  { box: [x - 10 - w, y - H / 2, x - 10, y + H / 2], tx: x - 10, ty: y, align: 'right' },
-      t:  { box: [x - w / 2, y - 10 - H, x + w / 2, y - 10], tx: x, ty: y - 10 - H / 2, align: 'center' },
-      b:  { box: [x - w / 2, y + 10, x + w / 2, y + 10 + H], tx: x, ty: y + 10 + H / 2, align: 'center' },
+      r:  { box: [x + pad, y - H / 2, x + pad + w, y + H / 2], tx: x + pad, ty: y, align: 'left' },
+      l:  { box: [x - pad - w, y - H / 2, x - pad, y + H / 2], tx: x - pad, ty: y, align: 'right' },
+      t:  { box: [x - w / 2, y - pad - H, x + w / 2, y - pad], tx: x, ty: y - pad - H / 2, align: 'center' },
+      b:  { box: [x - w / 2, y + pad, x + w / 2, y + pad + H], tx: x, ty: y + pad + H / 2, align: 'center' },
       tr: { box: [x + 8, y - 9 - H, x + 8 + w, y - 9], tx: x + 8, ty: y - 9 - H / 2, align: 'left' },
       br: { box: [x + 8, y + 9, x + 8 + w, y + 9 + H], tx: x + 8, ty: y + 9 + H / 2, align: 'left' },
       tl: { box: [x - 8 - w, y - 9 - H, x - 8, y - 9], tx: x - 8, ty: y - 9 - H / 2, align: 'right' },
       bl: { box: [x - 8 - w, y + 9, x - 8, y + 9 + H], tx: x - 8, ty: y + 9 + H / 2, align: 'right' }
     };
-    const order = it.busy ? ['l', 'b', 't', 'bl', 'br', 'tl', 'tr', 'r'] : ['r', 'l', 't', 'b', 'tr', 'br', 'tl', 'bl'];
+    const order = it.isDraft||it.served ? ['t','b','r','l','tl','tr','br','bl'] : it.busy ? ['l', 'b', 't', 'bl', 'br', 'tl', 'tr', 'r'] : ['r', 'l', 't', 'b', 'tr', 'br', 'tl', 'bl'];
     let chosen = null;
     for (const key of order) {
       const c = C[key];
       const b = [c.box[0] - 1.5, c.box[1] - 1.5, c.box[2] + 1.5, c.box[3] + 1.5];
+      if(b[0]<freeRect().x+3||b[1]<4||b[2]>view.w-4||b[3]>view.h-4)continue;
       if (occ.some(o => o.id !== it.s.id && rectsOverlap(b, o.box))) continue;
       chosen = { ...c, eb: b };
       break;
     }
     if (!chosen) continue;
-    if(G.metro && zoom>.42){
+    if(it.isDraft||it.served||(G.metro && zoom>.42)){
       const [x0,y0,x1,y1]=chosen.eb;
-      ctx.fillStyle=it.served?'#103f41f5':'#fffef2f5';
+      ctx.fillStyle=it.isDraft?'#ffd16a':it.inter?'#202835':it.served?'#103f41f5':'#fffef2f5';
       ctx.beginPath();ctx.roundRect(x0-3,y0-3,x1-x0+6,y1-y0+6,5);ctx.fill();
-      ctx.textAlign=chosen.align;ctx.fillStyle=it.served?'#ffffff':'#163c3c';
+      ctx.textAlign=chosen.align;ctx.fillStyle=it.served&&!it.isDraft?'#ffffff':'#163c3c';
       ctx.fillText(name,chosen.tx,chosen.ty+.5);
       occ.push({box:[x0-3,y0-3,x1+3,y1+3],id:it.s.id});
       continue;

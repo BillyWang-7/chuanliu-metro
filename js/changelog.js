@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.3';
-const APP_VERSION_NAME = '行车与客流';
+const APP_VERSION = '1.9.4';
+const APP_VERSION_NAME = '首线出发';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    compare:['1.9.3','plan','go'],tags:['首线建议','跟车','班距预览'],
+    summary:'选站、核对投资与余款，跟随列车观察沿线客流。',
+    groups:[
+      {title:'三张地图',items:['首线可点选推荐站或自由选站。金色站名与虚线标记草案，深色站名区分运营与换乘。','经典成都确认开工前显示工期，自由模式直接通车。']},
+      {title:'行车与调度',items:['在「线网」中可跟随列车。站台使用达到一半后，显示候车压力最大的车站和主要候车线路。','增购前可查看计划班距与每日成本变化，实际间隔仍以发车记录为准。']}
+    ]
+  },
+  {
+    version:'1.9.3',name:'行车与客流',date:'2026-12-17',
     compare:['1.9.2','chengdu','blank','service'],tags:['成都地理线网','行车间隔','闰年'],
     summary:'在两张成都地图选取真实站序，在三张地图查看列车到站预测、发车间隔和区间压力。',
     groups:[
@@ -466,4 +475,4 @@ const CHANGELOG = [
   }
 ];
 
-globalThis.bundledGallery=["1.9.3", "1.9.2", "1.9.1", "1.9.0"];
+globalThis.bundledGallery=["1.9.4", "1.9.3", "1.9.2", "1.9.1", "1.9.0"];

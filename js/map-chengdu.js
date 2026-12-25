@@ -769,7 +769,16 @@ function paintChengdu(ctx) {
   drawRoofBuilding(ctx, 800, 444, 22, 10, 0.04, ['#d7b596'], rng, { side: '#b39478' });
   drawRoofBuilding(ctx, 807, 456, 16, 8, 0.04, ['#cfae90'], rng, { side: '#aa8a6f' });
   drawOblique(ctx, 849, 416, 20, 16, 32, GLASS_PALETTES.slate, { rng });
-  pandaIcon(856, 400, 0.52);
+  // 商场露台与退台玻璃幕墙
+  ctx.save();
+  ctx.translate(854,395);ctx.transform(1,-.13,0,1,0,0);
+  ctx.fillStyle='#37536a';ctx.fillRect(-15,-9,30,21);
+  for(let j=0;j<4;j++)for(let i=0;i<9;i++){
+    ctx.fillStyle=['#a3cdda','#7599a9','#c6dce0'][(i+2*j)%3];ctx.fillRect(-14+i*3.2,-8+j*5,2.6,4);
+  }
+  ctx.fillStyle='#f2e6c9';ctx.fillRect(-17,-14,34,7);
+  ctx.fillStyle='#8baf7c';ctx.fillRect(-15,-13,30,4);ctx.restore();
+  pandaIcon(856, 391, .84);
   // 街角咖啡伞
   [[792, 432], [812, 430], [836, 414]].forEach((u, i) => {
     ctx.fillStyle = ['#e9ae45', '#e4573d', '#2a9d8f'][i];
@@ -810,6 +819,20 @@ function paintChengdu(ctx) {
   [[1024, 446], [1024, 451], [1024, 456], [1024, 461]].forEach((l, i) => drawRail([[l[0] - 12, l[1] - 2], [1150, 446 + i * 4], [1320, 462 + i * 6], [1600, 488 + i * 7]]));
   drawHall(1022, 453, 54, 16, 0.02, '#c6d5dc', '#9bafb8');
   ctx.save(); strokeSmooth(ctx, [[996, 451], [1022, 444], [1048, 451]], 'rgba(255,255,255,0.65)', 2); ctx.restore();
+
+  // 东站雨棚、采光带与进站大厅
+  ctx.save();ctx.translate(1022,452);ctx.rotate(.02);
+  ctx.fillStyle='#446476';ctx.fillRect(-29,3,58,7);
+  for(let i=-27;i<29;i+=4){ctx.fillStyle='#a3c8cc';ctx.fillRect(i,4,3,5)}
+  for(let i=-3;i<=3;i++){
+    const x=i*8.4,h=1+Math.abs(i)*.85;
+    ctx.fillStyle='#667e86';ctx.fillRect(x-4,-9-h,8,14+h);
+    ctx.fillStyle='#e6ece9';ctx.fillRect(x-4,-10-h,7,13+h);
+    ctx.fillStyle='#95b8c5';ctx.fillRect(x-2,-9-h,3,11+h);
+    ctx.fillStyle='#fffcef';ctx.fillRect(x-4,-10-h,1,14+h);
+  }
+  ctx.fillStyle='#294b58';ctx.fillRect(-15,1,30,7);
+  ctx.font='bold 5px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff3d0';ctx.fillText('成 都 东',0,6.3);ctx.restore();
 
   [[398, 446], [398, 451], [398, 456]].forEach((l, i) => drawRail([[l[0], l[1]], [250, 450 + i * 4], [110, 456 + i * 5], [0, 470 + i * 6]]));
   drawHall(414, 455, 38, 13, 0, '#d2dde0', '#a5b3b8');
