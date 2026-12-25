@@ -59,7 +59,7 @@ function hexToRgba(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 function emptyToday() {
-  return { hourly:Array(24).fill(0), trainCost:0, boarded: 0, delivered: 0, leftBehind: 0, longWait: 0, waitTotal: 0, overflowHours: 0, revenue: 0, transfers: 0 };
+  return { fractions:{},out:0,back:0,arrived:0,denied:0,hourly:Array(24).fill(0), trainCost:0, boarded: 0, delivered: 0, leftBehind: 0, longWait: 0, waitTotal: 0, overflowHours: 0, revenue: 0, transfers: 0 };
 }
 const bell = (x, c, w) => Math.exp(-0.5 * Math.pow((x - c) / w, 2));
 
@@ -389,7 +389,7 @@ function serializeGame() {
     tutorialSped: G.tutorialSped,
     stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
     lines: G.lines.map(l => ({
-      id: l.id, no: l.no, plan:l.plan, todayRiders:l.todayRiders, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
+      id: l.id, no: l.no, plan:l.plan, auto:!!l.auto,hold:l.hold||0,todayRiders:l.todayRiders, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
       blueprint: l.blueprint || null, forecast: l.forecast || null, forecastPaid: !!l.forecastPaid,
       openCount: l.openCount || null, phaseLeft: l.phaseLeft || 0,
       stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
@@ -482,7 +482,7 @@ function applySavedGame(saved) {
         blueprint: sl.blueprint || null, forecast: sl.forecast || null, forecastPaid: !!sl.forecastPaid,
         openCount: sl.openCount || null, phaseLeft: sl.phaseLeft || 0,
         costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId, !!sl.loop).total,
-        extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: sl.todayRiders||0, plan:sl.plan
+        extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: sl.todayRiders||0, plan:sl.plan,auto:!!sl.auto,hold:sl.hold||0
       };
       G.lines.push(line);
       G.nextLineNo = Math.max(G.nextLineNo, no + 1);
@@ -582,6 +582,7 @@ function rebuildRoutes(quiet) {
   G.routes = routes;
 
   reconcileTraffic();
+  rebuildCommute();
   G.hotTimer = 0;
   rebuildHotCorridors();
 }
@@ -725,6 +726,7 @@ function deliverRider(r, line, ss) {
   G.cash += rev;
   G.today.revenue += rev;
   G.today.delivered++;
+  if(r.commuter)G.today.arrived+=RIDERS_PER_TRIP;
   G.totalDelivered++;
   recordService(r.route);
   if (line) line.todayRiders = (line.todayRiders || 0) + 1;
@@ -906,6 +908,7 @@ function finishDay() {
   // 进入新的一天
   G.day += 1;
   G.today = emptyToday();
+  rebuildCommute();
   city.stations.forEach(s => {
     const ss = G.stationState[s.id];
     ss.todayIn = 0; ss.todayOut = 0; ss.changes=ss.missed=ss.overflow=0;
@@ -939,6 +942,7 @@ function simulate(dt) {
       }
     }
   }
+  commuteStep(dh);
   // 2. 列车运行
   for (const line of G.lines) {
     if (!line.active) continue;
@@ -1809,12 +1813,15 @@ function render(now) {
   const bs = bgScaleFor(G.cityId);
   ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
 
+  if(G.metro && (G.tab!=='network'||G.draft||G.ext)){
+    ctx.fillStyle='rgba(255,252,237,.26)';ctx.fillRect(tl.x,tl.y,mw,mh);
+  }
   // 昼夜光影只压暗底图，线路与站点保持通明
   const nf = nightFactor(G.hour), df = duskFactor(G.hour);
   ctx.save();
   ctx.beginPath(); ctx.rect(tl.x, tl.y, mw, mh); ctx.clip();
   if (df > 0.01) { ctx.fillStyle = `rgba(242,140,74,${df * 0.075})`; ctx.fillRect(tl.x, tl.y, mw, mh); }
-  if (nf > 0.01) { ctx.fillStyle = `rgba(16,30,72,${nf * 0.44})`; ctx.fillRect(tl.x, tl.y, mw, mh); }
+  if (nf > 0.01) { ctx.fillStyle = `rgba(16,30,72,${nf * (G.metro ? .79 : .44)})`; ctx.fillRect(tl.x, tl.y, mw, mh); }
   // 四角轻微暗角
   const vg = ctx.createRadialGradient(tl.x + mw / 2, tl.y + mh / 2, Math.min(mw, mh) * 0.38, tl.x + mw / 2, tl.y + mh / 2, Math.max(mw, mh) * 0.72);
   vg.addColorStop(0, 'rgba(20,40,35,0)'); vg.addColorStop(1, 'rgba(20,40,35,0.16)');
@@ -1831,7 +1838,8 @@ function render(now) {
     ctx.fillRect(tl.x, tl.y, mw, mh);
     ctx.restore();
   }
-  if (G.city.selfBuild) drawPlannerZones(ctx, now, nf);
+  if (G.city.selfBuild && (G.cityId!=='yunqi'||G.planSite||G.zoneFocus)) drawPlannerZones(ctx, now, nf);
+  cityLights(ctx,nf);
   drawLivingCity(ctx,nf);
   drawCorridorHighlight(ctx, now);
   drawLines(ctx, now, nf);
@@ -1839,7 +1847,8 @@ function render(now) {
   drawDraft(ctx, now, nf);
   drawExt(ctx, now, nf);
   drawService(ctx,labelOcc);
-  if (G.city.selfBuild) drawPlannerOverlayLabels(ctx, now, labelOcc);
+  drawCommute(ctx,labelOcc);
+  if (G.city.selfBuild && (G.cityId!=='yunqi'||G.planSite||G.zoneFocus||cam.zoom<.42)) drawPlannerOverlayLabels(ctx, now, labelOcc);
   drawStationsBase(ctx, now, nf, labelOcc);
   if (G.city.selfBuild && G.flash) drawStationFlash(ctx, now);
   drawLineBadges(ctx, now, labelOcc);
@@ -2206,6 +2215,7 @@ function drawStationsBase(ctx, now, nf, occ) {
     const isHover = hover.type === 'station' && hover.id === s.id;
     const ss = G.stationState[s.id];
     let r = served ? 6.8 : 5.5;
+    if(G.metro && cam.zoom>.44) r+=1.6;
     if (inter) r = 8.2;
     if (selected) r += 1.4;
     // 选中 / 规划末站脉冲
@@ -2333,7 +2343,7 @@ function drawLabels(ctx, now, occ) {
   const extAnchor = G.ext && extLine ? (G.ext.end === 'head' ? extLine.stationIds[0] : extLine.stationIds[extLine.stationIds.length - 1]) : null;
   const hl = (G.highlightPair && now < G.highlightUntil) ? [G.highlightPair.a, G.highlightPair.b] : [];
   const zoom = cam.zoom;
-  const fontSize = zoom > 1.2 ? 11.8 : 11;
+  const fontSize = G.metro && zoom>.42 ? 13 : zoom > 1.2 ? 11.8 : 11;
   const showAll = zoom >= 0.54;
   const items = [];
   for (const s of city.stations) {
@@ -2388,6 +2398,15 @@ function drawLabels(ctx, now, occ) {
       break;
     }
     if (!chosen) continue;
+    if(G.metro && zoom>.42){
+      const [x0,y0,x1,y1]=chosen.eb;
+      ctx.fillStyle=it.served?'#103f41f5':'#fffef2f5';
+      ctx.beginPath();ctx.roundRect(x0-3,y0-3,x1-x0+6,y1-y0+6,5);ctx.fill();
+      ctx.textAlign=chosen.align;ctx.fillStyle=it.served?'#ffffff':'#163c3c';
+      ctx.fillText(name,chosen.tx,chosen.ty+.5);
+      occ.push({box:[x0-3,y0-3,x1+3,y1+3],id:it.s.id});
+      continue;
+    }
     ctx.textAlign = chosen.align;
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3.4;

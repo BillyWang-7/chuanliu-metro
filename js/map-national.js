@@ -14,10 +14,19 @@ function natAirport(ctx, z, idx, rng) {
   const runways = sc === 3 ? 3 : sc === 2 ? 2 : 1;
   const ang = -0.36 + (idx % 3) * 0.09;
   ctx.save(); ctx.translate(z.cx, z.cy);
-  // 场区铺装
-  ctx.beginPath(); ctx.ellipse(0, 0, R * 1.02, R * 0.78, ang, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(250,247,237,.78)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(150,155,138,.5)'; ctx.lineWidth = 3; ctx.stroke();
+  // 绿化隔离带、地勤路、登机坪和停机位。
+  ctx.save();ctx.rotate(ang*.65);
+  ctx.beginPath();ctx.roundRect(-R*.94,-R*.64,R*1.88,R*1.24,14);
+  ctx.fillStyle='#9eaf81';ctx.fill();ctx.strokeStyle='#eee5cd';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle='#748979';ctx.lineWidth=1.3;ctx.stroke();
+  ctx.fillStyle='#bbc1b4';ctx.fillRect(-R*.76,-R*.52,R*1.52,R*.96);
+  ctx.strokeStyle='#ede4b7';ctx.lineWidth=1.4;
+  ctx.strokeRect(-R*.78,-R*.54,R*1.56,R*1.02);
+  for(let i=-4;i<=4;i++){
+    ctx.fillStyle=i%2?'#d3cbb3':'#a5aeaa';ctx.fillRect(i*R*.135-R*.065,R*.28,R*.125,R*.18);
+    ctx.fillStyle='#fce7a5';ctx.fillRect(i*R*.135,R*.28,1,R*.12);
+  }
+  ctx.restore();
   // 跑道（多跑道枢纽平行错开）
   const rl = 96 + sc * 30, rw = 8 + sc * 2.2;
   for (let k = 0; k < runways; k++) {
@@ -213,6 +222,7 @@ const NAT_ZONE_KINDS = {
 };
 function natZoneFacilities(ctx, rng) {
   PLANNER_ZONES.forEach((z, zi) => {
+    if(urbanAreas.some(([x,y,w,h])=>((z.cx-x)/w)**2+((z.cy-y)/h)**2<.95))return;
     if (z.cx > coastX(z.cy) - 20) return;
     const kinds = NAT_ZONE_KINDS[z.type] || ['blocks'];
     const n = z.tier === 1 ? 4 : 3;
@@ -359,42 +369,15 @@ function paintNational(ctx) {
   });
 
   paintSettlements(ctx);
-  // 9) 城市群：功能区地块 + 街路网
-  PLANNER_ZONES.forEach((z, i) => {
-    if (z.cx > coastX(z.cy)) return;
-    const r = Math.max(70, Math.min(180, (z.rx + z.ry) * 0.95));
-    ellipse(z.cx, z.cy, r * 1.3, r * 1.08, 'rgba(250,247,237,.14)');
-    const meta = TYPE_META[z.type] || { color: '#9a8f6d' };
-    if (z.tier === 1) ellipse(z.cx, z.cy, r * 0.72, r * 0.6, 'rgba(255,255,255,.12)');
-    ctx.save(); ctx.globalAlpha = 0.34;
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath(); ctx.moveTo(z.cx - r, z.cy + k * r * 0.34); ctx.lineTo(z.cx + r, z.cy + k * r * 0.34);
-      ctx.moveTo(z.cx + k * r * 0.38, z.cy - r * 0.8); ctx.lineTo(z.cx + k * r * 0.38, z.cy + r * 0.8);
-      ctx.strokeStyle = '#cfc5ae'; ctx.lineWidth = k === 0 ? 5 : 2.4; ctx.stroke();
-    }
-    ctx.restore();
-    // 城市色点，让不同用地一眼可辨
-    ellipse(z.cx, z.cy, 9, 9, meta.color);
-    // 高层建筑群剪影
-    if (z.tier === 1) {
-      for (let k = 0; k < 6; k++) {
-        const bx = z.cx + (rng() - 0.5) * r * 1.2, by = z.cy + (rng() - 0.5) * r;
-        const bw = 10 + rng() * 16, bh = 18 + rng() * 46;
-        rect(bx, by - bh, bw, bh, 'rgba(90,112,104,.38)');
-      }
-    }
-  });
+  paintBoroughs(ctx);
+  paintWaterfront(ctx);
+  paintBoulevards(ctx);
 
   // 10) 跨区域交通：高铁与国道
   const trunk = [[700,760],[1900,3700],[2500,2860],[3250,2300],[4000,2360],[4350,2210]];
   strokeSmooth(ctx, trunk, 'rgba(251,247,236,.9)', 18);
   strokeSmooth(ctx, trunk, '#9a8c76', 9);
   ctx.setLineDash([18, 16]); strokeSmooth(ctx, trunk, '#f6efdd', 4); ctx.setLineDash([]);
-  [[530,650],[1400,1100],[2500,2200],[2600,4660],[4050,1810],[4720,1240]].forEach(([x,y]) => {
-    ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fillStyle = '#fbf7ec'; ctx.fill();
-    ctx.strokeStyle = '#6f7f74'; ctx.lineWidth = 4; ctx.stroke();
-  });
-
   // 11) 空港：每个片区都有机场，繁华地区为多跑道 + 大航站楼的国际枢纽
   PLANNER_ZONES.filter(z => z.type === 'airport').forEach((z, i) => natAirport(ctx, z, i, rng));
   PLANNER_ZONES.filter(z => z.id === 'matou' || z.id === 'shengang' || z.id === 'yunhe').forEach(z => {

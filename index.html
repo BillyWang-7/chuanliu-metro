@@ -73,7 +73,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">PC-02.0</span>
+      <span class="version-dot"></span><span id="version-label">PC-03.0</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -100,9 +100,10 @@
 
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<nav id="work-tabs" aria-label="运营工作区"><button data-tab="network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h11a4 4 0 0 1 0 8H7a3 3 0 0 0 0 6h6 M3 5h4v4H3z M12 19h4v4h-4z"/></svg>线网</button><button data-tab="commute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-5-5M21 16H4l5 5"/></svg>通勤</button><button data-tab="dispatch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z"/></svg>调度</button><button data-tab="flow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9m7 7V4m7 12v-5"/></svg>客流</button><button data-tab="growth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V10h6v11M10 21V3h9v18M13 7h3m-3 4h3m-3 4h3"/></svg>发展</button></nav>
     <aside class="sidebar" id="sidebar">
-      <nav id="work-tabs" aria-label="运营工作区"><button data-tab="network">线网</button><button data-tab="dispatch">调度</button><button data-tab="flow">客流</button><button data-tab="growth">发展</button></nav>
       <div id="ops"></div>
+      <button id="city-report" hidden></button>
       <div class="side-head">
         <div>
           <span class="eyebrow">NETWORK</span>
@@ -125,7 +126,7 @@
         <span class="btn-site-hint">地图选点</span>
       </button>
 
-      <div id="districts" hidden></div>
+      <details id="district-menu" open><summary>前往片区</summary><div id="districts" hidden></div></details>
       <section id="service" hidden></section>
       <section class="side-section zone-section hidden" id="zone-section">
         <div class="sec-head">
@@ -155,7 +156,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">PC-02.0 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">PC-03.0 日志</button>
       </div>
     </aside>
 
@@ -246,13 +247,14 @@
           </svg>
           <div><strong>川流地铁</strong><span>CITY RAIL ATLAS · 城市轨道图集</span></div>
         </div>
-        <div class="onboard-meta"><span>PC 02</span><i></i><span>轨道与街区</span><i></i><span>离线可玩</span></div>
+        <div class="onboard-meta"><span>PC 03</span><i></i><span>通勤之城</span><i></i><span>离线可玩</span></div>
       </div>
       <div class="onboard-head">
-        <span class="eyebrow">CHOOSE A MAP · 选择地图</span>
-        <h1>川流地铁 <em>城市轨道规划师</em></h1>
-        <p>安排高峰班次，追踪站台客流，看城市沿着轨道生长。</p>
+        <span class="eyebrow">CHUANLIU METRO　/　03</span>
+        <h1>川流地铁</h1>
+        <p>通勤之城　·　城市轨道规划师</p>
       </div>
+      <div class="pick-title"><strong>选择城市</strong><span>参考线网仅作规划示意</span></div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
         <div class="how-step"><b>01</b><div><strong>选站连线</strong><span>点击两座以上车站，修一条属于你的线路</span></div></div>
@@ -261,7 +263,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">PC-02.0</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">PC-03.0</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -273,7 +275,8 @@
       <span class="eyebrow">FIELD MANUAL</span>
       <h2>玩法手册</h2>
       <p class="help-lead">不必一次规划完美。先修一条能赚钱的线，再让列车和站点跟上城市的需求。</p>
-      <div class="help-grid">
+      <div class="help-grid"><section class="help-wide"><span class="help-num">★</span><h3>云栖 · 职住通勤</h3>
+<p>在「通勤」查看需求缺口，按橙色居住圈和蓝色就业圈选站。每个功能区由圈内最近的运营站服务。接通两个不同车站，往返可达后开始通勤。上班 06–10 时，返家 16–20 时，周末降至 28%。可在调度中授权自动调用 1 列备用车。站区成长会改变人口和岗位。F 查看全城。</p></section>
         <section class="help-wide"><span class="help-num">★</span><h3>调度、客流与发展</h3>
         <p>在线路详情增购列车，再用 − 减少平峰配车。满配时段会自动使用新车，减班列车送完乘客后待命。客流页比较今昨进站量，满载滞留按每次未能上车累计。发展页选择车站指定用途，每日到访和换乘带动成长，升级车站有加成，拥挤会拖慢建设。达到 30、85、165 点，沿线建筑、客流和商业收入同步成长。离线期间模拟暂停。</p></section>
         <section class="help-wide"><span class="help-num">★</span><h3>城市委托</h3>
@@ -338,7 +341,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">PC-02.0</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">PC-03.0</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -385,5 +388,8 @@
 <script src="js/commissions.js"></script>
 <script src="js/operations.js"></script>
 <script src="js/living.js"></script>
+<img id="block-art" hidden src="assets/blocks.png" alt="">
+<script src="js/atlas.js"></script>
+<script src="js/commute.js"></script>
 </body>
 </html>

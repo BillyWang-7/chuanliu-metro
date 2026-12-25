@@ -2195,3 +2195,98 @@ body { background: #ece5d6; }
 #districts:not([hidden]) {display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #districts button {border:1px solid #ccd6cb;background:#fffdf7;color:#28524c;font-size:11px;padding:5px 0;border-radius:3px;cursor:pointer}
 #districts button:hover {background:#18484b;color:white}
+
+/* PC 03 — 江岸图册 */
+#city-modal {background:#ede9de;padding:0 24px;overflow-y:auto}
+#city-modal .city-bg-lines,#city-modal .onboard-top,#city-modal .feature-list,
+#city-modal .how-step,#city-modal .how-arrow {display:none}
+#city-modal .city-dialog {width:min(94vw,1580px);padding:18px 0 10px}
+#city-modal .onboard-head {min-height:185px;height:clamp(185px,32vh,430px);background:linear-gradient(90deg,#062f35b8,transparent 48%),url("assets/yunqi.png") center 53%/cover;border-radius:16px;display:flex;flex-direction:column;justify-content:center;padding:0 4%;box-shadow:0 3px 10px #213f3e15}
+#city-modal .onboard-head h1 {font:900 clamp(44px,4.8vw,88px)/1.2 var(--font-serif);letter-spacing:.1em;margin:8px 0;color:#fff6db;text-shadow:0 3px 22px #083c44}
+#city-modal .onboard-head p {font-size:15px;color:#fff7e5;letter-spacing:.15em;font-weight:600}
+#city-modal .onboard-head .eyebrow {font-size:11px;color:#ffd786;letter-spacing:3px}
+#city-modal .city-close {top:36px;right:18px;background:#fff8e9;color:#18373a;z-index:3}
+.pick-title {display:flex;align-items:baseline;gap:16px;margin:17px 0 10px;color:#213e3d}
+.pick-title strong {font:800 22px var(--font-serif);letter-spacing:2px}
+.pick-title span {color:#697575;font-size:12px}
+#city-modal .city-grid {margin-top:0;gap:20px}
+#city-modal .city-card {border:1px solid #d6d4c8;box-shadow:0 4px 14px #1e403810;border-radius:14px;background:#fffdf6}
+#city-modal .city-card:hover {box-shadow:0 8px 25px #183b3933;border-color:var(--accent)}
+#city-modal .city-body {padding:15px 19px}
+#city-modal .city-preview {max-height:24vh;background:#f6f4e9}
+#city-modal .city-title-row h2 {font-size:25px}
+#city-modal .city-tagline {color:#64706c;font-size:13px;font-weight:500;margin:6px 0 12px}
+#city-modal .city-actions {margin-top:8px}
+#city-modal .how-strip {border:0;justify-content:flex-end;margin:9px 0 0;padding:0}
+#city-modal :is(.how-version,.how-manual) {color:#174043;background:none;border:0;font-weight:600;font-size:12px}
+@media(max-height:820px){
+ #city-modal .city-dialog {padding:10px 0}
+ #city-modal .onboard-head {height:28vh}
+ #city-modal .city-body {padding:10px 14px}
+ #city-modal .city-stats {padding:5px 0}
+ #city-modal .city-grid {gap:14px}
+ #city-modal .pick-title {margin:10px 0 8px}
+}
+#app .topbar {height:66px;background:#fffdf6;border:0;box-shadow:0 2px 16px #12373329}
+#app .topbar :is(.brand-text strong,.city-switch,.stat-value strong,.time-main,.version-btn,.help-btn) {color:#173c3b}
+#app .topbar :is(.brand-text span,.stat-label,.stat-value small,.time-sub,.stat-label em) {color:#596f6c}
+#app .topbar .stat-label {font-size:11px}
+#app .topbar #stat-cash {color:#b1472e}
+#app .topbar :is(#stat-profit.pos,#stat-sat-note.good){color:#15755a}
+#app .topbar #stat-profit.neg {color:#bd3e24}
+#app .topbar :is(.city-switch,.version-btn,.help-btn) {background:#e7f0e9;border:1px solid #cfdcd3}
+#app .topbar .version-btn #version-label {color:#194e49}
+#app .topbar .brand-text strong {font-size:21px}
+#app .topbar .speed-play {background:#bd4528;color:white}
+#app #work-tabs {position:absolute;inset:0 auto 0 0;margin:0;display:flex;flex-direction:column;width:62px;padding:13px 6px;gap:6px;z-index:31;background:#12393b}
+#work-tabs button {border:none;border-radius:9px;font-size:12px;padding:10px 0;letter-spacing:1px;color:#d2e4da}
+#work-tabs svg {display:block;width:21px;height:21px;margin:0 auto 6px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;pointer-events:none}
+#work-tabs button[aria-pressed=true] {background:#fbdb94;color:#143737;border:0}
+#app #sidebar {left:62px;width:256px;padding:15px 12px;gap:12px;background:#fffcf2f7;border:0;box-shadow:5px 0 18px #06343819}
+#app #sidebar .side-head h2 {font-size:19px}
+#app #sidebar .line-empty {background:#f2f0e7;border:0;border-radius:8px;padding:12px}
+#sidebar .side-head .eyebrow,#sidebar .btn-new-hint,#sidebar .btn-site-hint {display:none}
+#sidebar :is(.btn-new-line,.btn-site) {justify-content:center;border-radius:8px;min-height:40px}
+#sidebar .btn-new-line {background:#bf492c}
+#sidebar .btn-site {border-color:#217365;color:#18675d}
+#sidebar .line-card {padding:8px 5px}
+#sidebar .line-meta {font-size:10px}
+#sidebar #service {border:0;border-radius:10px;background:#154849;padding:10px}
+#service strong {font-size:14px}
+#service .job-foot {font-size:11px}
+#district-menu summary {cursor:pointer;font-weight:650;font-size:13px;color:#224743}
+#districts:not([hidden]) {grid-template-columns:repeat(3,1fr);gap:5px;margin-top:9px}
+#districts button {border-radius:5px;background:#edf1e9;border:0;padding:6px 0}
+#districts button:hover {background:#285951}
+#city-report {background:linear-gradient(90deg,#0d383cee,#0d383c85),url("assets/yunqi.png") center/cover;text-align:left;border:0;padding:13px 10px;color:#fff7de;border-radius:10px;cursor:pointer}
+#city-report span {font-size:11px;color:#ffe0a2}
+#city-report strong {display:block;font-size:15px;margin-top:7px}
+#city-report small {font-size:10px}
+#ops .census {display:flex;gap:8px;font-size:12px;color:#697269}
+#ops .census div {flex:1;padding:10px;background:#f2ede1;border-radius:8px}
+#ops .census strong {display:block;font-size:18px;margin-top:4px;color:#163c3a}
+#ops .reach {background:#144849;color:#e9f3e9;padding:13px 11px;font-size:11px;margin-top:10px;border-radius:8px}
+#ops .reach b {float:right;font-size:15px;color:#ffda8c}
+#ops progress {width:100%;accent-color:#e9a041;height:7px;margin:9px 0}
+.pair-switch {display:flex;gap:5px}
+.pair-switch button,.schedule button[data-reserve] {flex:1;padding:7px;border:1px solid #d4ddd5;border-radius:6px;cursor:pointer;color:#204542;background:#fffdf7}
+.pair-switch button[aria-pressed=true],.schedule button[data-reserve][aria-pressed=true] {background:#126962;color:white}
+#ops .row[aria-pressed=true] {border-color:#d58454;background:#ffefd9}
+#ops .row {border-radius:8px;font-size:12px}
+#ops .row small {font-size:10.5px}
+.station-reach:not(:empty) {font-weight:650;font-size:12px;color:#a04928;padding-top:8px}
+.schedule button[data-reserve] {width:100%;margin-top:8px}
+#app .map-plaque {display:none}
+#app .paused-banner {top:auto;bottom:20px;left:calc(50% + 148px);background:#fffcf1;border-radius:22px}
+#app .map-hint,#app .zoom-chip {display:none}
+#app #detail-panel {border-radius:14px;box-shadow:0 8px 26px #172f3540}
+#app .map-controls {border-radius:12px}
+#app #navigator {border-radius:7px}
+#app .stage {isolation:isolate}
+#app #sidebar[data-tab=commute] :is(#btn-new-line,#btn-build-site) {display:flex;order:-1;flex:none;min-height:36px;height:36px}
+#sidebar[data-tab=commute] #ops h3 {margin:1px 0 10px}
+#sidebar[data-tab=commute] #ops .row small {font-size:11px}
+#ops .row:focus-visible {outline:2px solid #14685f}
+#app .topbar .stat-value small {white-space:nowrap}
+#sidebar .line-meta {white-space:normal}
+#sidebar .line-card .line-badge {flex-shrink:0}

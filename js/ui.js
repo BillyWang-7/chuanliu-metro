@@ -293,6 +293,7 @@ function stationPanelHTML(st) {
       ${isCustom ? `<span class="inter-chip self-chip">自建站 · ${fmtMoney(st.buildCost || 0)}</span>` : (isPreset ? '<span class="inter-chip preset-chip">既有站 · 免费接入</span>' : '')}
       ${inter ? `<span class="inter-chip">换乘站 · ${activeLines.length} 线交汇</span>` : ''}
     </div>
+    <div class="station-reach" data-catchment></div>
     ${developmentHTML(ss)}
     <p class="panel-desc">${st.desc}</p>
     <div class="metric-grid">
@@ -375,6 +376,7 @@ function updatePanelLive() {
     const st = G.city.stationMap[G.selectedStation];
     if (!st) return;
     const ss = G.stationState[st.id];
+    $('[data-catchment]').textContent=catchmentText(st.id);
     setLive('stIn', `${fmtWan(ss.todayIn * RIDERS_PER_TRIP)} 人次`);
     const cap = waitCap(ss.level), n = ss.waiting.length, ratio = n / cap;
     let lab = '畅通', cls = '';
@@ -635,7 +637,7 @@ function updatePlaque() {
   if (!G) return;
   const c = G.city;
   $('#plaque-name').textContent = c.fullName;
-  $('#plaque-sub').textContent = G.cityId === 'blank' ? 'CHENGDU · OPEN CITY' : c.selfBuild ? 'YUNQI · NATION RAIL PLAN' : c.english + ' RAIL PLAN';
+  $('#plaque-sub').textContent = G.cityId === 'blank' ? 'CHENGDU · OPEN CITY' : c.selfBuild ? 'YUNQI · METRO RAIL PLAN' : c.english + ' RAIL PLAN';
   const seal = $('#plaque-seal');
   seal.textContent = G.cityId === 'yunqi' ? '栖' : '蓉';
   seal.style.background = c.accent;
@@ -723,14 +725,14 @@ function updateSiteCard() {
   x = clamp(x, 8, Math.max(8, stage.width - W - 8));
   y = clamp(y, 8, Math.max(8, stage.height - H - 8));
   el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  const sig = `${info.name}|${info.zoneName}|${info.demand}|${info.cost}|${info.rating}|${info.valid}|${over}|${Math.round(G.cash)}`;
+  const sig = `${info.x}|${info.y}|${info.name}|${info.zoneName}|${info.demand}|${info.cost}|${info.rating}|${info.valid}|${over}|${Math.round(G.cash)}`;
   if (sig === siteCardSig) return;
   siteCardSig = sig;
   const okColor = info.valid && !over ? (info.zone ? info.meta.color : '#8b7a46') : '#c24b32';
   $('#site-card-dot').style.background = okColor;
   $('#site-card-name').textContent = `${info.name}站`;
   $('#site-card-stars').textContent = '★'.repeat(info.rating) + '☆'.repeat(5 - info.rating);
-  $('#site-card-meta').innerHTML = `${info.zoneName} · <b>${info.meta.label}</b><br>日客流基数 <b>${info.demand}</b>${info.placeBonus ? '（近地名 +' + info.placeBonus + '）' : ''} · 建站 <b>${fmtMoney(info.cost)}</b>`;
+  $('#site-card-meta').innerHTML = `${info.zoneName} · <b>${info.meta.label}</b><br>日客流基数 <b>${info.demand}</b>${info.placeBonus ? '（近地名 +' + info.placeBonus + '）' : ''} · 建站 <b>${fmtMoney(info.cost)}</b>${previewCatchment(info.x,info.y)}`;
   const ok = $('#site-card-ok');
   ok.disabled = !info.valid || over;
   $('#site-card-ok-label').textContent = over ? '资金不足' : `确认建站 · ${fmtMoney(info.cost)}`;
@@ -812,7 +814,7 @@ function renderCityCards() {
           <div><span class="eyebrow">${c.english} · ${sub}</span><h2>${c.name} <em>· ${place}</em></h2></div>
           <span class="city-seal">${seal}</span>
         </div>
-        <p class="city-tagline">${['分期建设，打通东站与市中心。','在建设路和大学之间，选一座新站。','从东港出发，把列车开到离岛机场。'][ids.indexOf(id)]}</p>
+        <p class="city-tagline">${['分期建设，打通东站与市中心。','在建设路和大学之间，选一座新站。','连接卧城与金融街，疏解通勤潮。'][ids.indexOf(id)]}</p>
         <p class="city-intro">${c.intro}</p>
         <ul class="feature-list">${c.features.map(f => `<li>${f}</li>`).join('')}</ul>
         <div class="city-stats">
@@ -879,6 +881,10 @@ function startCity(cityId) {
   G.speed = clamp(G.speed || 1, 1, 64);
   const sm = $('#speed-menu'); if (sm) sm.classList.add('hidden');
   fitCamera(true);
+  if(cityId==='yunqi'){
+    focusWorld(2510,2120,Math.min(1.2,freeRect().w/1020));
+    Object.assign(cam,{zoom:cam.tzoom,x:cam.tx,y:cam.ty,anim:false});
+  }
   if (info.hadSave) {
     toast(G.cityId === 'blank' ? '欢迎回到成都自由大城' : G.city.selfBuild ? '欢迎回到山海自由城' : `欢迎回到${G.city.name}`, `第 ${G.day} 天 · ${G.lines.length} 条线路${G.city.selfBuild ? ' · ' + G.city.stations.length + ' 座车站（自建 ' + G.city.stations.filter(s => s.custom).length + '）' : ''} · 近3日日均 ${fmtWan(G.avgRiders)} 人次。`, 'info', 3800);
   } else if (G.tutorialDone) {

@@ -11,7 +11,7 @@ function duty(l,i=shiftAt(G.hour)) {
 }
 function running(l) {return l.active?l.trains.filter(t=>!t.parked).length:0}
 function syncFleet(l) {
-  const target=duty(l);
+  const target=Math.min(l.trains.length,duty(l)+(l.auto && l.hold>0?1:0));
   l.trains.forEach((t,i)=>{
     t.retiring=i>=target;
     // 待收车的列车先送完车上乘客，在站内待命。保留原位置、方向和行驶进度。
@@ -21,7 +21,7 @@ function syncFleet(l) {
   });
 }
 function dispatch(l,dt) {
-  syncFleet(l);
+  reserveStep(l,dt);syncFleet(l);
   for(const t of l.trains){
     G.today.trainCost+=dt*(t.parked?.24:1.2)/24;
     if(!t.parked)updateTrain(t,l,dt);
@@ -64,6 +64,8 @@ function saveOps(){
 }
 function initOps(saved){
   G.tab='network';
+  $('[data-tab=commute]').hidden=G.cityId!=='yunqi';
+  document.body.classList.toggle('in-yunqi',G.cityId==='yunqi');
   const tours=$('#districts');
   tours.hidden=G.cityId!=='yunqi';
   if(!tours.hidden)tours.innerHTML=PLANNER_DISTRICTS.map((d,i)=>`<button data-place="${i}">${d.name}</button>`).join('');
@@ -85,6 +87,8 @@ function scheduleHTML(l){
     ${SHIFTS.map((v,i)=>`<div data-period="${i}"><span>${v} <small>${['06:48–09:00','其余时段','16:30–19:30'][i]}</small></span>
     <button data-shift="${i}" data-delta="-1" aria-label="减少${v}配车" ${duty(l,i)<=fleetFloor(l)?'disabled':''}>−</button>
     <b>${duty(l,i)}</b><button data-shift="${i}" data-delta="1" aria-label="增加${v}配车" ${duty(l,i)>=l.trains.length?'disabled':''}>+</button></div>`).join('')}
+    <button data-reserve aria-pressed="${!!l.auto}">自动加班 · ${l.auto?'已开启':'关闭'}</button>
+    <footer data-reserve-note></footer>
     <footer>满日计划约 ${projectCost(l).toFixed(2)} 万，较全配节省 ${(1.2*l.trains.length-projectCost(l)).toFixed(2)} 万。实际按运行时长结算。</footer>
     <footer>${l.trains.length<=fleetFloor(l)?'增购列车后可分时减班。': '减班后送完车上乘客再收车。'}${l.loop?'环线保留已开行方向。':''} 运转 1.2 万、待命 0.24 万 / 列日。</footer>
     <button data-action="buy-train" ${l.trains.length>=MAX_TRAINS||G.cash<TRAIN_COST?'disabled':''}>增购列车 · 85 万</button></section>`;
@@ -98,6 +102,7 @@ function liveOps(){
   const l=lineById(G.selectedLine);
   if(l && $('[data-duty]')){
     $('[data-duty]').textContent=running(l)+' / '+l.trains.length+' 列在途';
+    $('[data-reserve-note]').textContent=l.auto && l.hold>0 && duty(l)<l.trains.length?'加班中 · 计划外增开 1 列，按运行时长计费。':duty(l)===l.trains.length?'当前无备用车。减班时段可自动调用待命列车。':'本站乘本线候车达站台容量 80% 时，可增开 1 列，至少运行 1 小时。';
     $$('[data-period]').forEach(el=>el.classList.toggle('current',Number(el.dataset.period)===shiftAt(G.hour)));
   }
   const ss=G.stationState[G.selectedStation];
@@ -111,14 +116,16 @@ function liveOps(){
 $('#detail-panel').addEventListener('click',e=>{
   const b=e.target.closest('button');
   if(!b)return;
-  if(b.dataset.shift!=null){
+  if(b.hasAttribute('data-reserve')){
+    const l=lineById(G.selectedLine);l.auto=!l.auto;reserveStep(l,0);syncFleet(l);
+  }else if(b.dataset.shift!=null){
     const l=lineById(G.selectedLine),i=+b.dataset.shift;
     l.plan=l.plan||[null,null,null];
     const n=clamp(duty(l,i)+Number(b.dataset.delta),fleetFloor(l),l.trains.length);
     l.plan[i]=n===l.trains.length?null:n;
     syncFleet(l);
   }else if(b.dataset.use){
-    G.stationState[G.selectedStation].use=b.dataset.use;
+    G.stationState[G.selectedStation].use=b.dataset.use;rebuildCommute();
   }else return;
   saveGame();syncUI(true);
 });
@@ -130,13 +137,14 @@ function chart(){
     <div class="axis">00<span>06</span><span>12</span><span>18</span>24</div><p>青色为今日，灰色为昨日 · 悬停查看数值</p>`;
 }
 function renderOps(){
+  renderCensus();
   const tab=G.tab, box=$('#ops');
   $('#sidebar').dataset.tab=tab;
   $$('#work-tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
   if(tab==='network')return;
   const t=G.today, served=servedList();
   let html='';
-  if(tab==='dispatch'){
+  if(tab==='commute'){html=commuteHTML()}else if(tab==='dispatch'){
     html=`<h3>行车调度 <small>${SHIFTS[shiftAt(G.hour)]}</small></h3>
       <p>点选线路调整三个时段的配车。新增列车自动加入全配时段。</p>
       <div class="op-stat">今日车辆成本 <b>${t.trainCost.toFixed(2)} 万</b></div>`;
@@ -161,15 +169,17 @@ function renderOps(){
         <small>${flow?'进 '+fmtWan(ss.todayIn*100)+'　出 '+fmtWan(ss.todayOut*100)+'　换乘 '+fmtWan((ss.changes||0)*100)+'　滞留 '+fmtWan((ss.missed||0)*100):LAND_USE[ss.use||'mixed']+' · 昨日 +'+(ss.lastGain||0)+' · 今日到访 '+fmtWan(ss.todayOut*100)}</small></button>`;
     }).join('');
   }
-  if(!served.length)html+='<p>在线网页新建线路，通车后即可查看运营数据。</p>';
+  if(!served.length && tab!=='commute')html+='<p>在线网页新建线路，通车后即可查看运营数据。</p>';
   if(!sidebarPointerDown && box._html!==html){box.innerHTML=html;box._html=html}
 }
 $('#work-tabs').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  G.tab=b.dataset.tab;$('#sidebar').scrollTop=0;renderOps();
+  G.tab=b.dataset.tab;if(G.tab==='commute')focusCommute(pickCommute());$('#sidebar').scrollTop=0;renderOps();
 };
 $('#ops').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode){G.commuteMode=b.dataset.mode;focusCommute(pickCommute());renderOps()}
+  if(b.dataset.pair)focusCommute(G.metro.pairs.find(p=>p.key===b.dataset.pair));
   if(b.dataset.route){selectLine(b.dataset.route);$('#detail-panel').scrollTop=0;}
   if(b.dataset.stop){
     const s=G.city.stationMap[b.dataset.stop];
@@ -182,7 +192,7 @@ function saveTraffic(){
   const paths=[],index=new Map();
   function pack(r){
     if(!index.has(r.route)){index.set(r.route,paths.length);paths.push(r.route)}
-    return [index.get(r.route),r.leg,r.waitStart,r.fare];
+    return [index.get(r.route),r.leg,r.waitStart,r.fare,r.commuter];
   }
   const queues=Object.fromEntries(servedList().map(s=>[s.id,G.stationState[s.id].waiting.map(pack)]));
   const trains=Object.fromEntries(G.lines.map(l=>[l.id,l.trains.map(t=>({
@@ -193,9 +203,9 @@ function saveTraffic(){
 }
 function restoreTraffic(data){
   if(!data)return;
-  function unpack([path,leg,waitStart,fare]){
+  function unpack([path,leg,waitStart,fare,commuter]){
     const route=data.paths[path];
-    return {id:G.nextRiderId++,route,dest:route.stations.at(-1),leg,waitStart,fare};
+    return {id:G.nextRiderId++,route,dest:route.stations.at(-1),leg,waitStart,fare,commuter};
   }
   for(const s of servedList()){
     G.stationState[s.id].waiting=(data.queues[s.id]||[]).map(unpack);
@@ -260,6 +270,6 @@ $('#districts').onclick=e=>{
   if(!b)return;
   const i=+b.dataset.place,d=PLANNER_DISTRICTS[i];
   clearSelection();
-  const [x,y,z]=({3:[2540,2070,.9],7:[4660,2740,.66],10:[2850,1660,1.5]})[i]||[d.x,d.y,.82];
+  const [x,y,z]=({3:[2510,2130,1.08],7:[4660,2740,.66],10:[2850,1660,1.5]})[i]||[d.x,d.y,.82];
   focusWorld(x,y,z);
 };

@@ -149,7 +149,7 @@ const CITY_DEFS = {
     name: '云栖',
     fullName: '云栖 · 山海自由城',
     modeName: '山海自由城',
-    english: 'YUNQI · NATION',
+    english: 'YUNQI · METRO',
     tagline: '一片 5000×5000 的山海国土：雪域、草原、水乡与东海在此相连。',
     intro: '西有雪山冰川与戈壁绿洲，中部是云栖老城、大学城与科创谷，南接雨林与边疆口岸，东临大海、港口与群岛。既有车站已经亮灯，剩下横跨国家的轨道由你亲手补完。',
     difficulty: '自由',

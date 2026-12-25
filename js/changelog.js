@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = 'PC-02.0';
-const APP_VERSION_NAME = '轨道与街区';
+const APP_VERSION = 'PC-03.0';
+const APP_VERSION_NAME = '通勤之城';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-16',
+    tags:['人口与岗位','通勤','地图重绘','调度'],
+    summary:'在城市的早晚潮汐中寻找下一条地铁线。',
+    groups:[
+      {title:'云栖都市圈',items:['重绘老城、住宅区、金融街与公园校园，增设环路、跨江主干道和港区。进城对准主城区，F 看全域。','通勤页展示职住需求和已接通走廊。早上去上班、傍晚回家，周末需求减少。']},
+      {title:'运营调度',items:['支持自动增开一列待命车，以分担站台压力。全新选城画面和工作区，保留三张参考线网。']}
+    ]
+  },
+  {
+    version:'PC-02.0',name:'轨道与街区',date:'2026-12-16',
     tags:['分时调度','站城发展','客流分析','云栖'],
     summary:'为早晚高峰配车，跟踪客流，看车站周围长出街区。',
     groups:[

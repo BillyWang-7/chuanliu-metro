@@ -13,7 +13,7 @@ const CITY_WORLD = {
   yunqi: { w: 5000, h: 5000 },
   blank: { w: 2400, h: 1500 }   // 成都 · 自由大城
 };
-const BG_SCALES = { chengdu: 2, yunqi: 0.72, blank: 2 };
+const BG_SCALES = { chengdu: 2, yunqi: 1.04, blank: 2 };
 function bgScaleFor(cityId) { return BG_SCALES[cityId] || 1; }
 function worldOf(cityId) {
   return CITY_WORLD[cityId] || CITY_WORLD.chengdu;
