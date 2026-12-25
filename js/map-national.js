@@ -326,14 +326,7 @@ function paintNational(ctx) {
   ellipse(960, 3250, 105, 72, '#a9c39b', '#8aa37c');
   ellipse(1480, 4160, 90, 58, '#a9c39b', '#8aa37c');
 
-  // 6) 农田肌理：中部与江南的规整田格
-  for (let y = 1600; y < 4000; y += 86) {
-    for (let x = 2050 + (y % 172 ? 40 : 0); x < 4050; x += 128) {
-      if (x > coastX(y) - 60) continue;
-      if (x > 2500 && x < 3300 && y > 1700 && y < 3000) continue;
-      rect(x, y, 92, 48, rng() > 0.5 ? '#e3dcad' : '#dbe4bb');
-    }
-  }
+  paintCountryside(ctx);
 
   // 7) 湖泊与河流
   const ter = terrainFor('yunqi');
@@ -365,13 +358,14 @@ function paintNational(ctx) {
     ellipse(x, y, rx, ry, '#c6d3a8', '#a9bb8d');
   });
 
+  paintSettlements(ctx);
   // 9) 城市群：功能区地块 + 街路网
   PLANNER_ZONES.forEach((z, i) => {
     if (z.cx > coastX(z.cy)) return;
     const r = Math.max(70, Math.min(180, (z.rx + z.ry) * 0.95));
-    ellipse(z.cx, z.cy, r * 1.3, r * 1.08, 'rgba(250,247,237,.48)');
+    ellipse(z.cx, z.cy, r * 1.3, r * 1.08, 'rgba(250,247,237,.14)');
     const meta = TYPE_META[z.type] || { color: '#9a8f6d' };
-    if (z.tier === 1) ellipse(z.cx, z.cy, r * 0.72, r * 0.6, 'rgba(255,255,255,.30)');
+    if (z.tier === 1) ellipse(z.cx, z.cy, r * 0.72, r * 0.6, 'rgba(255,255,255,.12)');
     ctx.save(); ctx.globalAlpha = 0.34;
     for (let k = -2; k <= 2; k++) {
       ctx.beginPath(); ctx.moveTo(z.cx - r, z.cy + k * r * 0.34); ctx.lineTo(z.cx + r, z.cy + k * r * 0.34);

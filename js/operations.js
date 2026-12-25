@@ -1,0 +1,265 @@
+'use strict';
+
+const SHIFTS = ['早高峰','平峰','晚高峰'];
+const STAGES = ['起步','街坊','街区','片区中心'];
+const MILESTONES = [0,30,85,165];
+const LAND_USE = {mixed:'综合',homes:'住宅',shops:'商业'};
+function shiftAt(h) { return h>=6.8 && h<9 ? 0 : h>=16.5 && h<19.5 ? 2 : 1; }
+function fleetFloor(l) {return Math.min(l.trains.length,l.loop?2:1)}
+function duty(l,i=shiftAt(G.hour)) {
+  return clamp(l.plan?.[i]??l.trains.length,fleetFloor(l),l.trains.length);
+}
+function running(l) {return l.active?l.trains.filter(t=>!t.parked).length:0}
+function syncFleet(l) {
+  const target=duty(l);
+  l.trains.forEach((t,i)=>{
+    t.retiring=i>=target;
+    // 待收车的列车先送完车上乘客，在站内待命。保留原位置、方向和行驶进度。
+    const was=t.parked;
+    t.parked=t.retiring && !t.riders.length && t.state==='dwell';
+    if(was && !t.parked && l.active)boardTrain(t,l,t.atIdx,true);
+  });
+}
+function dispatch(l,dt) {
+  syncFleet(l);
+  for(const t of l.trains){
+    G.today.trainCost+=dt*(t.parked?.24:1.2)/24;
+    if(!t.parked)updateTrain(t,l,dt);
+  }
+}
+function stage(ss){
+  const value=ss.growth||0;
+  return value>=MILESTONES[3]?3:value>=MILESTONES[2]?2:value>=MILESTONES[1]?1:0;
+}
+function benefit(ss) {
+  const n=stage(ss);
+  return {origin:n*(ss.use==='homes'?.12:ss.use==='shops'?.03:.07),
+    dest:n*(ss.use==='shops'?.12:ss.use==='homes'?.03:.07),
+    income:n*(ss.use==='shops'?1.1:ss.use==='homes'?.3:.65)};
+}
+function develop(served) {
+  let income=0;
+  const changes=[];
+  for(const s of served){
+    const ss=G.stationState[s.id], before=stage(ss);
+    income+=benefit(ss).income;
+    const arrivals=ss.todayOut+(ss.changes||0)*.5;
+    const stress=(ss.overflow||0)/Math.max(1,ss.todayIn);
+    const gain=Math.round(Math.min(20,arrivals/10)*(1+.15*(ss.level-1))*clamp(1-stress,.25,1));
+    ss.lastGain=gain;
+    ss.growth=Math.min(165,(ss.growth||0)+gain);
+    if(stage(ss)>before) changes.push(s.name+' · '+STAGES[stage(ss)]);
+  }
+  if(changes.length)toast('沿线发展 · '+changes.length+' 站',changes.slice(0,3).join('　'),'success',4000);
+  return income;
+}
+function dailyStation(ss) {
+  return {todayIn:ss.todayIn,todayOut:ss.todayOut,changes:ss.changes||0,missed:ss.missed||0,overflow:ss.overflow||0};
+}
+function saveOps(){
+  return {today:G.today,traffic:saveTraffic(),stations:Object.fromEntries(G.city.stations.map(s=>{
+    const ss=G.stationState[s.id];
+    return [s.id,{...dailyStation(ss),growth:ss.growth||0,use:ss.use||'mixed',lastGain:ss.lastGain||0}];
+  }))};
+}
+function initOps(saved){
+  G.tab='network';
+  const tours=$('#districts');
+  tours.hidden=G.cityId!=='yunqi';
+  if(!tours.hidden)tours.innerHTML=PLANNER_DISTRICTS.map((d,i)=>`<button data-place="${i}">${d.name}</button>`).join('');
+  G.today={...emptyToday(),...saved?.ops?.today};
+  for(const s of G.city.stations){
+    const data=saved?.ops?.stations?.[s.id];
+    if(data)Object.assign(G.stationState[s.id],data);
+  }
+  for(const l of G.lines)syncFleet(l);
+  $('#sidebar').scrollTop=0;
+}
+function projectCost(l){
+  const hours=[2.2,18.8,3];
+  return hours.reduce((cost,h,i)=>cost+h*(duty(l,i)*.96+l.trains.length*.24)/24,0);
+}
+function scheduleHTML(l){
+  if(!l.active)return '';
+  return `<section class="schedule"><header>分时配车 <b data-duty></b></header>
+    ${SHIFTS.map((v,i)=>`<div data-period="${i}"><span>${v} <small>${['06:48–09:00','其余时段','16:30–19:30'][i]}</small></span>
+    <button data-shift="${i}" data-delta="-1" aria-label="减少${v}配车" ${duty(l,i)<=fleetFloor(l)?'disabled':''}>−</button>
+    <b>${duty(l,i)}</b><button data-shift="${i}" data-delta="1" aria-label="增加${v}配车" ${duty(l,i)>=l.trains.length?'disabled':''}>+</button></div>`).join('')}
+    <footer>满日计划约 ${projectCost(l).toFixed(2)} 万，较全配节省 ${(1.2*l.trains.length-projectCost(l)).toFixed(2)} 万。实际按运行时长结算。</footer>
+    <footer>${l.trains.length<=fleetFloor(l)?'增购列车后可分时减班。': '减班后送完车上乘客再收车。'}${l.loop?'环线保留已开行方向。':''} 运转 1.2 万、待命 0.24 万 / 列日。</footer>
+    <button data-action="buy-train" ${l.trains.length>=MAX_TRAINS||G.cash<TRAIN_COST?'disabled':''}>增购列车 · 85 万</button></section>`;
+}
+function developmentHTML(ss){
+  return `<section class="schedule land"><header>站城发展 <b data-growth></b></header><progress max="165" data-grown></progress>
+    <nav>${Object.entries(LAND_USE).map(([id,v])=>`<button data-use="${id}" aria-pressed="${(ss.use||'mixed')===id}">${v}</button>`).join('')}</nav>
+    <footer data-yield></footer><footer>住宅侧重进站，商业吸引到访。每晚按出站、换乘与积压结算，停运暂停发展。</footer></section>`;
+}
+function liveOps(){
+  const l=lineById(G.selectedLine);
+  if(l && $('[data-duty]')){
+    $('[data-duty]').textContent=running(l)+' / '+l.trains.length+' 列在途';
+    $$('[data-period]').forEach(el=>el.classList.toggle('current',Number(el.dataset.period)===shiftAt(G.hour)));
+  }
+  const ss=G.stationState[G.selectedStation];
+  if(ss && $('[data-growth]')){
+    const b=benefit(ss);
+    $('[data-growth]').textContent=STAGES[stage(ss)]+' · '+(ss.growth||0)+'/165';
+    $('[data-grown]').value=ss.growth||0;
+    $('[data-yield]').textContent='进站 +'+Math.round(100*b.origin)+'% · 到访权重 +'+Math.round(100*b.dest)+'% · 商业 +'+b.income.toFixed(2)+' 万/日';
+  }
+}
+$('#detail-panel').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(b.dataset.shift!=null){
+    const l=lineById(G.selectedLine),i=+b.dataset.shift;
+    l.plan=l.plan||[null,null,null];
+    const n=clamp(duty(l,i)+Number(b.dataset.delta),fleetFloor(l),l.trains.length);
+    l.plan[i]=n===l.trains.length?null:n;
+    syncFleet(l);
+  }else if(b.dataset.use){
+    G.stationState[G.selectedStation].use=b.dataset.use;
+  }else return;
+  saveGame();syncUI(true);
+});
+function chart(){
+  const today=G.today.hourly, old=G.lastReport?.hourly||[];
+  const max=Math.max(1,...today,...old);
+  return `<div class="chart-head">每小时进站 <span>今日峰值 ${fmtWan(Math.max(...today)*100)}</span></div>
+    <div class="hourbars">${today.map((v,h)=>`<div title="${h} 时 · 今日 ${v*100} / 昨日 ${(old[h]||0)*100} 人次"><i style="height:${100*(old[h]||0)/max}%"></i><b style="height:${100*v/max}%"></b></div>`).join('')}</div>
+    <div class="axis">00<span>06</span><span>12</span><span>18</span>24</div><p>青色为今日，灰色为昨日 · 悬停查看数值</p>`;
+}
+function renderOps(){
+  const tab=G.tab, box=$('#ops');
+  $('#sidebar').dataset.tab=tab;
+  $$('#work-tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
+  if(tab==='network')return;
+  const t=G.today, served=servedList();
+  let html='';
+  if(tab==='dispatch'){
+    html=`<h3>行车调度 <small>${SHIFTS[shiftAt(G.hour)]}</small></h3>
+      <p>点选线路调整三个时段的配车。新增列车自动加入全配时段。</p>
+      <div class="op-stat">今日车辆成本 <b>${t.trainCost.toFixed(2)} 万</b></div>`;
+    html+=G.lines.map(l=>`<button data-route="${l.id}" class="row" style="border-left:4px solid ${l.color}"><strong>${l.no} 号线</strong><b>${l.active?running(l)+' / '+l.trains.length+' 列运行':l.building?'施工中':'已停运'}</b><small>${l.active?'早 / 平 / 晚　'+SHIFTS.map((_,i)=>duty(l,i)).join(' / ')+'　满载率 '+Math.round(lineLoad(l)*100)+'%':'点击查看线路'}</small></button>`).join('');
+  }else{
+    const flow=tab==='flow';
+    const rows=served.map(s=>({s,ss:G.stationState[s.id]}));
+    if(flow){
+      rows.sort((a,b)=>b.ss.waiting.length/waitCap(b.ss.level)-a.ss.waiting.length/waitCap(a.ss.level));
+      html=`<h3>客流分析 <small>今日</small></h3>${chart()}
+        <div class="op-stat">换乘 <b>${fmtWan(t.transfers*100)}</b>　满载滞留 <b>${fmtWan(t.leftBehind*100)}</b></div>
+        <h4>实时站台压力</h4><p>圆环由青转红表示候车人数接近或超过容量。点击查看车站及其线路。</p>`;
+    }else{
+      rows.sort((a,b)=>(b.ss.growth||0)-(a.ss.growth||0));
+      html=`<h3>沿线发展 <small>${rows.filter(r=>stage(r.ss)).length} 站成长</small></h3>
+        <div class="op-stat">沿线商业预期 <b>+${rows.reduce((a,r)=>a+benefit(r.ss).income,0).toFixed(2)} 万/日</b></div>
+        <p>点击车站指定住宅、综合或商业。到访和换乘带动建设，站台积压拖慢进度。</p><h4>30 街坊　85 街区　165 片区中心</h4>`;
+    }
+    html+=rows.map(({s,ss})=>{
+      const pressure=Math.round(100*ss.waiting.length/waitCap(ss.level));
+      return `<button class="row" data-stop="${s.id}"><strong>${s.name}</strong><b>${flow?'候车 '+ss.waiting.length*100+' · '+pressure+'%':STAGES[stage(ss)]+' '+(ss.growth||0)}</b>
+        <small>${flow?'进 '+fmtWan(ss.todayIn*100)+'　出 '+fmtWan(ss.todayOut*100)+'　换乘 '+fmtWan((ss.changes||0)*100)+'　滞留 '+fmtWan((ss.missed||0)*100):LAND_USE[ss.use||'mixed']+' · 昨日 +'+(ss.lastGain||0)+' · 今日到访 '+fmtWan(ss.todayOut*100)}</small></button>`;
+    }).join('');
+  }
+  if(!served.length)html+='<p>在线网页新建线路，通车后即可查看运营数据。</p>';
+  if(!sidebarPointerDown && box._html!==html){box.innerHTML=html;box._html=html}
+}
+$('#work-tabs').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  G.tab=b.dataset.tab;$('#sidebar').scrollTop=0;renderOps();
+};
+$('#ops').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.route){selectLine(b.dataset.route);$('#detail-panel').scrollTop=0;}
+  if(b.dataset.stop){
+    const s=G.city.stationMap[b.dataset.stop];
+    selectStation(s.id);focusWorld(s.x,s.y,Math.max(cam.zoom,1.25));
+  }
+};
+
+// 乘客复用同一路径，避免每个乘客重复序列化完整站序。
+function saveTraffic(){
+  const paths=[],index=new Map();
+  function pack(r){
+    if(!index.has(r.route)){index.set(r.route,paths.length);paths.push(r.route)}
+    return [index.get(r.route),r.leg,r.waitStart,r.fare];
+  }
+  const queues=Object.fromEntries(servedList().map(s=>[s.id,G.stationState[s.id].waiting.map(pack)]));
+  const trains=Object.fromEntries(G.lines.map(l=>[l.id,l.trains.map(t=>({
+    atIdx:t.atIdx,toIdx:t.toIdx,state:t.state,dir:t.dir,dwell:t.dwell,progress:t.progress,
+    riders:t.riders.map(pack)
+  }))]));
+  return {paths,queues,trains,spawn:G.spawnAcc};
+}
+function restoreTraffic(data){
+  if(!data)return;
+  function unpack([path,leg,waitStart,fare]){
+    const route=data.paths[path];
+    return {id:G.nextRiderId++,route,dest:route.stations.at(-1),leg,waitStart,fare};
+  }
+  for(const s of servedList()){
+    G.stationState[s.id].waiting=(data.queues[s.id]||[]).map(unpack);
+    G.spawnAcc[s.id]=data.spawn[s.id]||0;
+  }
+  for(const l of G.lines){
+    l.trains.forEach((t,i)=>{
+      const saved=data.trains[l.id]?.[i];
+      if(saved)Object.assign(t,saved,{riders:saved.riders.map(unpack),parked:false});
+    });
+    syncFleet(l);
+  }
+}
+
+// 停运、拆线或环线重新布车时，按列车最后经过的车站安置乘客。
+function unloadFleet(l){
+  const seq=lineSeq(l);
+  for(const t of l.trains){
+    const ss=G.stationState[seq[t.atIdx]];
+    for(const r of t.riders){
+      r.waitStart=G.clock;
+      ss.waiting.push(r);
+    }
+    t.riders=[];
+  }
+}
+function reconcileTraffic(){
+  // 未被改动的行程继续原路运行，只有失效的后续区段需要改乘。
+  const valid=r=>{
+    const {stations,lines}=r.route;
+    for(let i=r.leg;i<lines.length;i++){
+      if(!G.adj[stations[i]]?.some(e=>e.lineId===lines[i]&&e.to===stations[i+1]))return false;
+    }
+    return true;
+  };
+  for(const l of G.lines){
+    if(!l.active){unloadFleet(l);continue}
+    const seq=lineSeq(l);
+    for(const t of l.trains)t.riders=t.riders.filter(r=>{
+      if(valid(r))return true;
+      const ss=G.stationState[seq[t.atIdx]];
+      r.waitStart=G.clock;ss.waiting.push(r);
+      return false;
+    });
+  }
+  for(const s of G.city.stations){
+    const ss=G.stationState[s.id];
+    ss.waiting=ss.waiting.filter(r=>{
+      if(valid(r))return true;
+      const replacement=G.routes[s.id]?.[r.dest];
+      if(!replacement)return false;
+      // 保留已乘坐的区段，委托仍以完整行程为准。
+      r.route={stations:r.route.stations.slice(0,r.leg).concat(replacement.stations),
+        lines:r.route.lines.slice(0,r.leg).concat(replacement.lines)};
+      return true;
+    });
+  }
+}
+
+$('#districts').onclick=e=>{
+  const b=e.target.closest('[data-place]');
+  if(!b)return;
+  const i=+b.dataset.place,d=PLANNER_DISTRICTS[i];
+  clearSelection();
+  const [x,y,z]=({3:[2540,2070,.9],7:[4660,2740,.66],10:[2850,1660,1.5]})[i]||[d.x,d.y,.82];
+  focusWorld(x,y,z);
+};

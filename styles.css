@@ -2123,3 +2123,75 @@ body { background: #ece5d6; }
 .city-layer .preview-tag {background:#153b36;color:#fff9e7}
 .city-layer .mode-ribbon {display:none}
 .sidebar > * {flex-shrink:0}
+
+/* PC 02 · 行车控制中心 */
+#app .topbar {background:#102f36;border-bottom:3px solid #ca9a4c;box-shadow:0 2px 15px #192e3521}
+#app .topbar :is(.brand-text strong,.city-switch,.stat-value strong,.time-main,.version-badge,.help-btn) {color:#fcf8e9}
+#app .topbar :is(.brand-text span,.stat-label,.stat-value small,.time-sub,.stat-label em) {color:#bed6d1}
+#app .topbar #stat-cash {color:#ffd692}
+#app .topbar :is(#stat-profit.pos,#stat-sat-note.good) {color:#76debb}
+#app .topbar #stat-profit.neg {color:#ff957b}
+#app .topbar :is(.help-btn,.version-badge,.city-switch) {background:#20434a;border-color:#567278}
+#app .sidebar {background:#f6f5ef;padding:0 15px 15px;gap:14px;border-right:1px solid #bdc9c3;box-shadow:4px 0 16px #172e3914}
+#work-tabs {margin:0 -15px;position:sticky;top:0;z-index:5;background:#183e46;display:grid;grid-template-columns:repeat(4,1fr)}
+#work-tabs button {background:transparent;padding:15px 0 12px;color:#c4d7d6;font-size:14px;font-weight:650;border-bottom:3px solid transparent}
+#work-tabs button:hover {background:#29535b}
+#work-tabs button[aria-pressed=true] {background:#29535b;color:#fff3d3;border-color:#ffbb53}
+#sidebar:not([data-tab=network])>:not(#work-tabs,#ops,.side-foot),#sidebar[data-tab=network] #ops {display:none}
+#sidebar .btn-new-line {background:#007668;color:white}
+#sidebar .btn-new-hint {color:#e2f7f3}
+#sidebar .btn-new-line:hover {background:#07574f}
+#sidebar .line-empty {font-size:12px;line-height:1.7}
+#sidebar .line-card {padding:10px;background:white;border:1px solid #d8dfd8}
+#sidebar .line-card.active {border-color:#14776b;background:#e1f1ec}
+#ops {font-variant-numeric:tabular-nums;color:#123740}
+#ops h3 {font:700 21px var(--font-serif);margin:3px 0 16px}
+#ops h3 small,#ops .row b,.chart-head span {float:right;font:600 12px/22px sans-serif;color:#08786a}
+#ops h4,.chart-head {font-size:13px;margin:18px 0 8px}
+#ops p,.schedule footer {font-size:12px;line-height:1.7;color:#506767;margin:7px 0 12px}
+#ops .row {display:block;width:100%;text-align:left;padding:10px;margin-bottom:5px;background:white;color:#153942;border:1px solid #d7dfdc;border-radius:5px;font-size:13px;line-height:22px}
+#ops .row:hover {background:#e1f1ec;border-color:#6caaa0}
+#ops .row small {display:block;font-size:11px;color:#526563;line-height:1.7}
+.op-stat {background:#153b42;padding:12px;color:#f9f6e7;font-size:12px;border-radius:5px;margin:10px 0}
+.op-stat b {color:#ffcf83}
+.hourbars {display:flex;gap:2px;height:90px;border-bottom:1px solid #849b97;background:repeating-linear-gradient(0deg,#bcc9be55 0 1px,transparent 1px 30px)}
+.hourbars div {flex:1;position:relative}
+.hourbars div:hover {background:#f0d9af}
+.hourbars i,.hourbars b {position:absolute;bottom:0;width:100%;background:#bdccc8}
+.hourbars b {width:65%;background:#008376}
+.axis {display:flex;justify-content:space-between;color:#526866;font-size:11px;margin-top:4px}
+#detail-panel {background:#fcfaf3;border:1px solid #c7d3cb;box-shadow:0 12px 38px #183e4636}
+.schedule {padding:11px;margin:11px 0;background:#e7f1ed;border-radius:6px;color:#163c40;font-size:12px}
+.schedule header,.schedule div,.schedule nav {display:flex;align-items:center;gap:7px}
+.schedule header {font-weight:700;justify-content:space-between;margin-bottom:8px;font-size:14px}
+.schedule div {padding:4px 6px;border-radius:3px}
+.schedule div.current {background:#cce1d9}
+.schedule span {margin-right:auto}
+.schedule small {font-size:10px;color:#4e6463}
+.schedule button {background:#14685f;color:white;border-radius:4px;padding:5px 10px}
+.schedule button:disabled {background:#ced9d6;color:#71847e;cursor:default}
+.schedule button:hover:not(:disabled) {background:#104f4a}
+.schedule button[data-action] {width:100%;padding:8px}
+.schedule progress {width:100%;accent-color:#038672;margin:4px 0 10px}
+.schedule nav button {flex:1;background:white;color:#28474c}
+.schedule nav button[aria-pressed=true],.schedule nav button:hover {background:#14685f;color:white}
+#city-modal {background-color:#112f36;background-image:linear-gradient(90deg,#ffffff07 1px,transparent 1px),linear-gradient(#ffffff07 1px,transparent 1px);background-size:36px 36px}
+#city-modal .onboard-top {background:transparent;border-color:#90aba05e;padding:6px 0 13px}
+#city-modal .onboard-head h1,#city-modal .how-step b,#city-modal .how-manual {color:#fff9eb}
+#city-modal .onboard-head h1 em,#city-modal .onboard-head .eyebrow,#city-modal .how-version {color:#f5be72}
+#city-modal .onboard-head p,#city-modal .how-step span {color:#c3d9d6}
+#city-modal .city-card {background:#fcf9ef;box-shadow:0 14px 30px #07161950;border-radius:8px}
+#city-modal .city-card:hover {transform:translateY(-3px)}
+#city-modal .city-preview {border-bottom:1px solid #bfc9be}
+#city-modal .city-stats {padding:9px 0}
+#city-modal .city-actions .btn-primary {min-width:50%;font-size:14px}
+#city-modal .onboard-how {border-color:#658282}
+#work-tabs button,.schedule button {border:none;cursor:pointer}
+#work-tabs button {border-bottom:3px solid transparent}
+#work-tabs button[aria-pressed=true] {border-bottom-color:#ffbb53}
+#city-modal .how-step strong,#app .version-btn #version-label {color:#f4e9cf}
+#app .version-btn .version-dot {background:#f3b052}
+#city-modal .how-strip {border-top-color:#678486}
+#districts:not([hidden]) {display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#districts button {border:1px solid #ccd6cb;background:#fffdf7;color:#28524c;font-size:11px;padding:5px 0;border-radius:3px;cursor:pointer}
+#districts button:hover {background:#18484b;color:white}

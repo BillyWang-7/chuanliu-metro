@@ -153,7 +153,7 @@ function renderCityPreview(canvas, cityId) {
     const scale=cityId==='yunqi'?0.54:0.80;
     const w=bg.width*scale,h=w*ch/cw;
     c.drawImage(bg,cityId==='yunqi'?bg.width-w:(bg.width-w)*0.32,(bg.height-h)*0.52,w,h,0,0,cw,ch);
-    return;
+    c.fillStyle="rgba(252,248,235,.57)";c.fillRect(0,0,cw,ch);
   }
   const unit = Math.min((cw - cw * 0.09) / SCHEM_W, (ch - ch * 0.17) / SCHEM_H);
   const ox = (cw - SCHEM_W * unit) / 2, oy = (ch - SCHEM_H * unit) / 2;
@@ -163,6 +163,7 @@ function renderCityPreview(canvas, cityId) {
   const hubR = clamp(unit * 0.255, 2.4, 3.7);
 
   // 1) 纸面：淡色片区、点阵网格与一条写意的江河，像图集里的线网页
+  if(!CITY_DEFS[cityId].selfBuild){
   c.fillStyle = '#f5efe1'; c.fillRect(0, 0, cw, ch);
   const tints = cityId === 'yunqi'
     ? [[0.16,0.24,'#d8e0d2'],[0.5,0.48,'#e6dfc7'],[0.84,0.55,'#cbdcda']]
@@ -196,6 +197,7 @@ function renderCityPreview(canvas, cityId) {
     });
   }
 
+  }
   // 2) 线路：白色衬线 + 线路色，全部横平竖直 / 45°
   const lines = sc.lines.map((l, i) => ({ ...l, color: schemColor(cityId, l, i), poly: l.pts.slice() }));
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';

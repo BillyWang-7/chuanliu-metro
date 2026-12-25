@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = 'PC-01.0';
-const APP_VERSION_NAME = '城市委托';
+const APP_VERSION = 'PC-02.0';
+const APP_VERSION_NAME = '轨道与街区';
 const CHANGELOG = [
   {
-    version: APP_VERSION, name: APP_VERSION_NAME, date:'2026-12-16',
+    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-16',
+    tags:['分时调度','站城发展','客流分析','云栖'],
+    summary:'为早晚高峰配车，跟踪客流，看车站周围长出街区。',
+    groups:[
+      {title:'运营工作区',items:['线网、调度、客流和发展四个视图。按时段配置自有列车，待命期间节省车辆费用。','查看今昨每小时进站量、分站换乘与滞留，按站台压力定位瓶颈。']},
+      {title:'沿线生活',items:['站区可选综合、住宅或商业，出站和换乘带动街坊成长。','恢复三张选城卡的参考线网，云栖增加城镇路网、建筑与动态交通。']}
+    ]
+  },
+  {
+    version: 'PC-01.0', name: '城市委托', date:'2026-12-16',
     tags:['运营','地图','修复'],
     summary:'九项城市委托，按实际送达的人次领取奖励。',
     groups:[

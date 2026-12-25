@@ -73,7 +73,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">PC-01.0</span>
+      <span class="version-dot"></span><span id="version-label">PC-02.0</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -101,6 +101,8 @@
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
     <aside class="sidebar" id="sidebar">
+      <nav id="work-tabs" aria-label="运营工作区"><button data-tab="network">线网</button><button data-tab="dispatch">调度</button><button data-tab="flow">客流</button><button data-tab="growth">发展</button></nav>
+      <div id="ops"></div>
       <div class="side-head">
         <div>
           <span class="eyebrow">NETWORK</span>
@@ -123,6 +125,7 @@
         <span class="btn-site-hint">地图选点</span>
       </button>
 
+      <div id="districts" hidden></div>
       <section id="service" hidden></section>
       <section class="side-section zone-section hidden" id="zone-section">
         <div class="sec-head">
@@ -152,7 +155,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">PC-01.0 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">PC-02.0 日志</button>
       </div>
     </aside>
 
@@ -243,12 +246,12 @@
           </svg>
           <div><strong>川流地铁</strong><span>CITY RAIL ATLAS · 城市轨道图集</span></div>
         </div>
-        <div class="onboard-meta"><span>两幅底图</span><i></i><span>三种节奏</span><i></i><span>离线可玩</span></div>
+        <div class="onboard-meta"><span>PC 02</span><i></i><span>轨道与街区</span><i></i><span>离线可玩</span></div>
       </div>
       <div class="onboard-head">
         <span class="eyebrow">CHOOSE A MAP · 选择地图</span>
         <h1>川流地铁 <em>城市轨道规划师</em></h1>
-        <p>从成都东客站的接驳线，到雪域高原的机场线。选择一张地图，接下第一份城市委托。</p>
+        <p>安排高峰班次，追踪站台客流，看城市沿着轨道生长。</p>
       </div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
@@ -258,7 +261,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">PC-01.0</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">PC-02.0</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -271,6 +274,8 @@
       <h2>玩法手册</h2>
       <p class="help-lead">不必一次规划完美。先修一条能赚钱的线，再让列车和站点跟上城市的需求。</p>
       <div class="help-grid">
+        <section class="help-wide"><span class="help-num">★</span><h3>调度、客流与发展</h3>
+        <p>在线路详情增购列车，再用 − 减少平峰配车。满配时段会自动使用新车，减班列车送完乘客后待命。客流页比较今昨进站量，满载滞留按每次未能上车累计。发展页选择车站指定用途，每日到访和换乘带动成长，升级车站有加成，拥挤会拖慢建设。达到 30、85、165 点，沿线建筑、客流和商业收入同步成长。离线期间模拟暂停。</p></section>
         <section class="help-wide"><span class="help-num">★</span><h3>城市委托</h3>
         <p>三项委托同时生效，双向累计实际送达的人次，每项只奖励一次。点击「定位两站」查看起终点，红色虚线仅供定位。直达允许中途停站，换乘看实际乘坐的线路。乘客自动选择耗时较短的路径，新增直达线可能分走换乘客流。自由城可在两站之间新建车站并编入线路。放大后点击右下缩略图跳转，按 F 回全景。</p></section>
         <section>
@@ -333,7 +338,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">PC-01.0</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">PC-02.0</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -378,5 +383,7 @@
 <script src="js/changelog.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/commissions.js"></script>
+<script src="js/operations.js"></script>
+<script src="js/living.js"></script>
 </body>
 </html>

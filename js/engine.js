@@ -59,7 +59,7 @@ function hexToRgba(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 function emptyToday() {
-  return { boarded: 0, delivered: 0, leftBehind: 0, longWait: 0, waitTotal: 0, overflowHours: 0, revenue: 0, transfers: 0 };
+  return { hourly:Array(24).fill(0), trainCost:0, boarded: 0, delivered: 0, leftBehind: 0, longWait: 0, waitTotal: 0, overflowHours: 0, revenue: 0, transfers: 0 };
 }
 const bell = (x, c, w) => Math.exp(-0.5 * Math.pow((x - c) / w, 2));
 
@@ -368,7 +368,7 @@ function serializeGame() {
   if (!G) return null;
   return {
     v: 2,
-    modeRev: 4,
+    modeRev: 4, ops:saveOps(),
     commissions: Object.fromEntries(G.jobs.map(j => [j.key,j.count])),
     cityId: G.cityId,
     cash: Math.round(G.cash * 10) / 10,
@@ -389,7 +389,7 @@ function serializeGame() {
     tutorialSped: G.tutorialSped,
     stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
     lines: G.lines.map(l => ({
-      id: l.id, no: l.no, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
+      id: l.id, no: l.no, plan:l.plan, todayRiders:l.todayRiders, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
       blueprint: l.blueprint || null, forecast: l.forecast || null, forecastPaid: !!l.forecastPaid,
       openCount: l.openCount || null, phaseLeft: l.phaseLeft || 0,
       stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
@@ -405,7 +405,7 @@ function serializeGame() {
 }
 function saveGame() {
   if (!G) return;
-  try { localStorage.setItem(SAVE_PREFIX + G.cityId, JSON.stringify(serializeGame())); } catch (e) { /* 本机存储不可用则跳过 */ }
+  try { localStorage.setItem(SAVE_PREFIX + G.cityId, JSON.stringify(serializeGame())); } catch (e) { if(!G.saveFailed)toast('进度未保存','浏览器存储不可用或空间不足，请保留当前窗口。','warn',8000); G.saveFailed=true; }
 }
 function loadSave(cityId) {
   try {
@@ -482,7 +482,7 @@ function applySavedGame(saved) {
         blueprint: sl.blueprint || null, forecast: sl.forecast || null, forecastPaid: !!sl.forecastPaid,
         openCount: sl.openCount || null, phaseLeft: sl.phaseLeft || 0,
         costPaid: sl.costPaid || lineCostFor(sl.stationIds, G.cityId, !!sl.loop).total,
-        extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: 0
+        extraSpent: sl.extraSpent || 0, openedDay: sl.openedDay || 1, todayRiders: sl.todayRiders||0, plan:sl.plan
       };
       G.lines.push(line);
       G.nextLineNo = Math.max(G.nextLineNo, no + 1);
@@ -581,9 +581,7 @@ function rebuildRoutes(quiet) {
   }
   G.routes = routes;
 
-  // 线网变化后让所有乘客重新规划路径
-  city.stations.forEach(s => { G.stationState[s.id].waiting.length = 0; });
-  G.lines.forEach(l => l.trains.forEach(t => { t.riders.length = 0; }));
+  reconcileTraffic();
   G.hotTimer = 0;
   rebuildHotCorridors();
 }
@@ -637,7 +635,7 @@ function spawnPassenger(origin, ss, weekend, env) {
     const f = demandFactors(d.type, G.hour, weekend);
     const dss = G.stationState[did];
     const km = routes[did].distKm;
-    let w = Math.pow(d.demand, 0.9) * f.d * (1 + 0.15 * (dss.level - 1)) * Math.exp(-km / 26);
+    let w = Math.pow(d.demand, 0.9) * (1+benefit(dss).dest) * f.d * (1 + 0.15 * (dss.level - 1)) * Math.exp(-km / 26);
     if (km < 2) w *= 0.5;
     total += w;
     cand.push([did, w]);
@@ -650,6 +648,7 @@ function spawnPassenger(origin, ss, weekend, env) {
   const rider = { id: G.nextRiderId++, dest: chosen, route, leg: 0, waitStart: G.clock, fare };
   ss.waiting.push(rider);
   ss.todayIn++;
+  G.today.hourly[Math.min(23,Math.floor(G.hour))]++;
 }
 
 function extraTrainStart(line) {
@@ -680,10 +679,11 @@ function addTrainToLine(line, startIdx, silent) {
     state: 'dwell', dwell: 0.58, progress: 0, riders: [], capacity: trainCapForLine(line)
   };
   line.trains.push(tr);
-  boardTrain(tr, line, idx, false);
+  if (!silent && k < duty(line)) boardTrain(tr, line, idx, true);
   return tr;
 }
 function boardTrain(train, line, idx, count) {
+  if(train.retiring)return;
   const seq = lineSeq(line), n = seq.length;
   const loop = line.loop && n >= 3;
   let nextIdx;
@@ -717,6 +717,7 @@ function boardTrain(train, line, idx, count) {
       if (r.route.lines[r.leg] === line.id && r.route.stations[r.leg + 1] === nextSid) left++;
     }
     G.today.leftBehind += left;
+    ss.missed=(ss.missed||0)+left;
   }
 }
 function deliverRider(r, line, ss) {
@@ -748,6 +749,7 @@ function handleArrival(train, line, idx) {
           r.waitStart = G.clock;
           ss.waiting.push(r);
           G.today.transfers++;
+          ss.changes=(ss.changes||0)+1;
         }
       } else remain.push(r);
     }
@@ -856,19 +858,20 @@ function checkGoals() {
 function finishDay() {
   const city = G.city;
   const served = servedList();
-  let commercial = 0;
+  const landRevenue=develop(served);
+  let commercial = landRevenue;
   served.forEach(s => { commercial += (G.stationState[s.id].level - 1) * 0.8; });
   const fares = G.today.revenue;
   const revenue = fares + commercial;
-  const trainCount = G.lines.reduce((a, l) => a + l.trains.length, 0);
+
   const pausedCount = G.lines.filter(l => !l.active).length;
-  const expense = served.length * 0.9 + trainCount * 1.2 + pausedCount * 0.2;
+  const expense = served.length * 0.9 + G.today.trainCost + pausedCount * 0.2;
   const net = revenue - expense;
   G.cash = Math.max(0, G.cash + commercial - expense);
   const riders = G.today.delivered * RIDERS_PER_TRIP;
   const sat = Math.round(G.satisfaction);
   const rep = {
-    day: G.day, riders, revenue, commercial, fares, expense, net, satisfaction: sat, cash: G.cash,
+    day: G.day, riders, revenue, commercial, landRevenue, trainCost:G.today.trainCost, hourly:G.today.hourly, fares, expense, net, satisfaction: sat, cash: G.cash,
     boarded: G.today.boarded, lines: G.lines.length, served: served.length, lineCount: G.lines.length
   };
   const commissioning = G.lines.filter(l => l.active && l.openCount && l.openCount < l.stationIds.length);
@@ -905,7 +908,7 @@ function finishDay() {
   G.today = emptyToday();
   city.stations.forEach(s => {
     const ss = G.stationState[s.id];
-    ss.todayIn = 0; ss.todayOut = 0;
+    ss.todayIn = 0; ss.todayOut = 0; ss.changes=ss.missed=ss.overflow=0;
     G.spawnAcc[s.id] = 0;
   });
   G.lines.forEach(l => { l.todayRiders = 0; });
@@ -927,7 +930,7 @@ function simulate(dt) {
       if (!adj || !adj.length) { G.spawnAcc[st.id] = 0; continue; }
       const ss = G.stationState[st.id];
       const f = demandFactors(st.type, G.hour, weekend);
-      const rate = st.demand * f.o * (1 + 0.28 * (ss.level - 1)) * env * (G.disruptSet && G.disruptSet.has(st.id) ? 0.78 : 1);
+      const rate = st.demand * (1+benefit(ss).origin) * f.o * (1 + 0.28 * (ss.level - 1)) * env * (G.disruptSet && G.disruptSet.has(st.id) ? 0.78 : 1);
       G.spawnAcc[st.id] = (G.spawnAcc[st.id] || 0) + rate * dh;
       let guard = 0;
       while (G.spawnAcc[st.id] >= 1 && guard++ < 24) {
@@ -939,14 +942,14 @@ function simulate(dt) {
   // 2. 列车运行
   for (const line of G.lines) {
     if (!line.active) continue;
-    for (const tr of line.trains) updateTrain(tr, line, dh);
+    dispatch(line,dh);
   }
   // 3. 站台积压统计与满意度
   let over = 0;
   for (const st of G.city.stations) {
     const ss = G.stationState[st.id];
     const cap = waitCap(ss.level);
-    if (ss.waiting.length > cap) over += ss.waiting.length - cap;
+    if (ss.waiting.length > cap) { over += ss.waiting.length - cap; ss.overflow=(ss.overflow||0)+(ss.waiting.length-cap)*dh; }
   }
   G.today.overflowHours += over * dh;
   const target = computeSatisfactionTarget();
@@ -1342,14 +1345,14 @@ function confirmExtension() {
     // 起点侧新增站后，原有列车索引整体后移；正停在旧起点的列车直接掉头开往新站
     line.trains.forEach(tr => {
       tr.atIdx += shift; tr.toIdx += shift;
-      if (tr.state === 'dwell' && tr.atIdx === shift) { tr.dir = -1; tr.toIdx = tr.atIdx; tr.progress = 0; }
+      if (!tr.riders.length && tr.state === 'dwell' && tr.atIdx === shift) { tr.dir = -1; tr.toIdx = tr.atIdx; tr.progress = 0; }
     });
   } else {
     const oldLast = old.length - 1;
     line.stationIds = [...old, ...ids];
     // 正停在旧终点的列车直接向新终点方向发车
     line.trains.forEach(tr => {
-      if (tr.state === 'dwell' && tr.atIdx === oldLast) { tr.dir = 1; tr.toIdx = tr.atIdx; tr.progress = 0; }
+      if (!tr.riders.length && tr.state === 'dwell' && tr.atIdx === oldLast) { tr.dir = 1; tr.toIdx = tr.atIdx; tr.progress = 0; }
     });
   }
   G.ext = null;
@@ -1437,6 +1440,7 @@ function closeLoop(lineId) {
   const lastName = G.city.stationMap[line.stationIds[line.stationIds.length - 1]].name;
   G.cash -= cInfo.cost;
   line.costPaid = (line.costPaid || 0) + cInfo.cost;
+  unloadFleet(line);
   line.loop = true;
   // 列车改为绕环运行：按顺、逆时针交替重新部署，原有站点与列车数量不变
   const count = line.trains.length;
@@ -1537,6 +1541,7 @@ function demolishLine(lineId) {
   const line = G.lines[idx];
   const refund = Math.round(((line.costPaid || 0) + (line.extraSpent || 0)) * 0.35);
   G.cash += refund;
+  unloadFleet(line);
   G.lines.splice(idx, 1);
   G.confirmDemolishLine = null;
   if (G.selectedLine === lineId) { G.selectedLine = null; G.selectedStation = null; }
@@ -1774,7 +1779,7 @@ function lineLoad(line) {
   if (!line.trains.length) return 0;
   let total = 0;
   for (const t of line.trains) total += t.riders.length / t.capacity;
-  return total / line.trains.length;
+  return total / Math.max(1,running(line));
 }
 function rectsOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
 
@@ -1827,6 +1832,7 @@ function render(now) {
     ctx.restore();
   }
   if (G.city.selfBuild) drawPlannerZones(ctx, now, nf);
+  drawLivingCity(ctx,nf);
   drawCorridorHighlight(ctx, now);
   drawLines(ctx, now, nf);
   drawTrains(ctx, now, nf);
@@ -1930,6 +1936,7 @@ function drawTrains(ctx, now, nf) {
     const seq = lineSeq(line);
     if (seq.length < 2) continue;
     for (const tr of line.trains) {
+      if(tr.parked)continue;
       let px, py, ang;
       if (tr.state === 'moving') {
         const A = city.stationMap[seq[tr.atIdx]], B = city.stationMap[seq[tr.toIdx]];
