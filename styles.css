@@ -2290,3 +2290,55 @@ body { background: #ece5d6; }
 #app .topbar .stat-value small {white-space:nowrap}
 #sidebar .line-meta {white-space:normal}
 #sidebar .line-card .line-badge {flex-shrink:0}
+
+/* 线路驾驶台 */
+#detail-panel:has(.line-vitals){width:clamp(340px,28vw,408px);font-variant-numeric:tabular-nums}
+#detail-panel:has(.line-vitals) .panel-head{padding:11px 14px 5px}
+#detail-panel:has(.line-vitals) .panel-head>div{display:flex;align-items:baseline;gap:12px;flex-direction:row-reverse}
+#detail-panel:has(.line-vitals) .tag-row{margin:2px 14px 9px}
+#detail-panel .line-vitals{grid-template-columns:1.28fr 1fr .9fr 1fr;gap:0;background:#163f40;border-radius:8px;margin:0 12px;color:white}
+#detail-panel .line-vitals>div{padding:9px 0 8px 9px;background:none;border:none}
+#detail-panel .line-vitals span{color:#c6ded5;font-size:11px}
+#detail-panel .line-vitals strong{color:#fff9df;font-size:14px}
+#detail-panel .line-vitals .pressure-bar{height:3px}
+.line-vitals+.schedule{margin:8px 12px;padding:10px}
+.line-vitals+.schedule header{margin:0 0 4px}
+.line-vitals+.schedule div{padding:2px 6px}
+.line-vitals+.schedule nav{margin:6px 0}
+.line-vitals+.schedule nav button{margin:0;white-space:nowrap;padding:8px 3px;font-size:12px}
+.line-vitals+.schedule nav button[data-action]{background:#14685f;color:white}
+.line-vitals+.schedule nav button:disabled{opacity:.55}
+.line-vitals+.schedule aside{margin:4px 0;color:#47716a;font-size:11px}
+#detail-panel summary{cursor:pointer;line-height:1.8;font-weight:600}
+.platforms,.line-tools{margin:5px 15px 10px;font-size:12px;color:#24454a}
+.platforms>div{display:grid;grid-template-columns:1fr 1fr 108px;align-items:center;gap:6px;min-height:25px;border-bottom:1px solid #e4e6db}
+.platforms meter{width:100%}
+.platforms b{text-align:right;font-size:11px}
+.platforms .busy{color:#ba4225}
+.line-tools{padding:6px 0}
+#weather,#comparison select,#comparison button{background:#e5efea;color:#154743;border:1px solid #c5d7ce;border-radius:6px;padding:6px;font-size:12px;cursor:pointer}
+#weather{width:92px;flex:none}
+#comparison:empty{display:none}
+#comparison{background:#113539;color:#fff2cc;padding:10px;border-radius:10px;margin:10px 0 18px}
+#comparison header{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+#comparison figure{position:relative;margin:9px 0 0;overflow:hidden}
+#comparison img{display:block;width:100%}
+#comparison img+img{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#comparison i{position:absolute;top:0;left:var(--split);height:100%;width:2px;background:white;box-shadow:0 0 6px #0007}
+#comparison i:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:#164544;border:2px solid white;border-radius:50%;padding:6px;font:20px system-ui}
+#comparison input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#comparison figure:focus-within{outline:2px solid #eec165}
+#comparison.large{position:absolute;inset:0;margin:0;z-index:20;display:grid;place-content:center}
+#comparison.large header,#comparison.large figure{width:min(94vw,140vh)}
+.changelog-dialog:has(.large#comparison){width:98vw;max-width:98vw;height:98vh;max-height:98vh}
+#weather{width:110px;font-size:11.5px}
+#ops .row[aria-current=true]{background:#d6e9df}
+#ops .train-strip{padding:9px 10px;background:#edf3ed;border-radius:6px;margin:6px 0;font-size:12px}
+.train-strip b{float:right;color:#14685f}
+.train-strip span{display:block;margin:5px 0}
+.train-strip progress{width:100%;height:6px;accent-color:#16776a}
+.train-strip.hot progress{accent-color:#d55c32}
+.train-strip.hot b{color:#ba4225}
+#comparison:not(.large) figure{max-width:min(100%,calc((100vh - 448px)*1.6));margin:9px auto 0}
+#comparison:not(.large){min-width:0}
+@media(max-height:600px){#comparison:not(.large) figure{max-width:100%}}

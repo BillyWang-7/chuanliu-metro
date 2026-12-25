@@ -50,6 +50,7 @@
       </div>
     </div>
 
+    <select id="weather" aria-label="天气与普通进站需求"></select>
     <div class="time-box">
       <div class="time-main"><span id="stat-day">第 1 天</span><i></i><span id="stat-clock">06:00</span></div>
       <div class="time-sub"><span class="period-dot" id="period-dot"></span><span id="stat-period">清晨首班</span></div>
@@ -73,7 +74,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">PC-03.0</span>
+      <span class="version-dot"></span><span id="version-label">1.9.1</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -156,7 +157,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">PC-03.0 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.1 日志</button>
       </div>
     </aside>
 
@@ -250,7 +251,7 @@
         <div class="onboard-meta"><span>PC 03</span><i></i><span>通勤之城</span><i></i><span>离线可玩</span></div>
       </div>
       <div class="onboard-head">
-        <span class="eyebrow">CHUANLIU METRO　/　03</span>
+        <span class="eyebrow">CHUANLIU METRO　/　通勤之城</span>
         <h1>川流地铁</h1>
         <p>通勤之城　·　城市轨道规划师</p>
       </div>
@@ -263,7 +264,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">PC-03.0</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.1</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -341,7 +342,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">PC-03.0</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.1</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -388,7 +389,7 @@
 <script src="js/commissions.js"></script>
 <script src="js/operations.js"></script>
 <script src="js/living.js"></script>
-<img id="block-art" hidden src="assets/blocks.png" alt="">
+<script src="js/weather.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/commute.js"></script>
 </body>

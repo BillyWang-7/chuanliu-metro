@@ -1,10 +1,22 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = 'PC-03.0';
-const APP_VERSION_NAME = '通勤之城';
+const APP_VERSION = '1.9.1';
+const APP_VERSION_NAME = '城灯与风雨';
 const CHANGELOG = [
   {
-    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-16',
+    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    compare:['1.9.0','dispatch','core','night'],
+    tags:['调度','街景','天气'],
+    summary:'查看每站候车压力，让备用车应对雨天客流。拖动画面比较两版实机。',
+    groups:[
+      {title:'行车调度',items:['配车、满载率、站序和逐站候车数集中显示。展开计费规则或编号与颜色可查看细节。']},
+      {title:'云栖街景',items:['逐栋绘制楼宇和庭院，沿街布灯，夜间亮起住宅窗灯和商务楼灯带。']},
+      {title:'天气',items:['顶部天气菜单可切换自动与指定天气。降水会增加普通进站需求，通勤配对保持不变。']}
+    ]
+  },
+  {
+    version:'1.9.0',name:'通勤之城',date:'2026-12-16',
+    compare:['1.8.0','core','start','dispatch'],
     tags:['人口与岗位','通勤','地图重绘','调度'],
     summary:'在城市的早晚潮汐中寻找下一条地铁线。',
     groups:[
@@ -13,7 +25,7 @@ const CHANGELOG = [
     ]
   },
   {
-    version:'PC-02.0',name:'轨道与街区',date:'2026-12-16',
+    version:'1.8.0',name:'轨道与街区',date:'2026-12-16',
     tags:['分时调度','站城发展','客流分析','云栖'],
     summary:'为早晚高峰配车，跟踪客流，看车站周围长出街区。',
     groups:[
@@ -22,7 +34,7 @@ const CHANGELOG = [
     ]
   },
   {
-    version: 'PC-01.0', name: '城市委托', date:'2026-12-16',
+    version: '1.7.0', name: '城市委托', date:'2026-12-16',
     tags:['运营','地图','修复'],
     summary:'九项城市委托，按实际送达的人次领取奖励。',
     groups:[

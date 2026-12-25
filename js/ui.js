@@ -338,16 +338,16 @@ function linePanelHTML(line) {
       ${line.forecast ? `<span class="inter-chip fore-chip">可研 ${line.forecast.grade} 级 · 补贴 ${fmtMoney(line.forecast.subsidy)}</span>` : ''}
       ${!line.building && line.openCount && line.openCount < line.stationIds.length ? `<span class="inter-chip phase-chip">首通段 ${line.openCount}/${line.stationIds.length} 站</span>` : ''}
     </div>
-    ${scheduleHTML(line)}
-    <div class="panel-ident"><span class="panel-subhead"><span>编号与颜色</span><em>随时可改</em></span>${identHTML(line.no, line.color)}</div>
-    <div class="metric-grid">
+    <div class="metric-grid line-vitals">
       <div><span>今日客流</span><strong data-live="lnRiders">0 人次</strong></div>
       <div><span>当前满载率</span><strong data-live="lnLoad">0%</strong><div class="pressure-bar" data-live="lnBar"><i style="width:0%"></i></div></div>
-      <div><span>列车数</span><strong>${line.trains.length} 列 <small>/ 最多 ${MAX_TRAINS} 列</small></strong></div>
-      <div><span>建议运力</span><strong>${rec} 列 <small>高峰前补足</small></strong></div>
+      <div><span>列车数</span><strong>${line.trains.length} 列</strong></div>
+      <div><span>建议运力</span><strong>${rec} 列</strong></div>
     </div>
-    <div class="panel-subhead"><span>停靠站序</span><em>${line.trains.length >= rec ? '运力配置合理' : '高峰可能拥挤'}</em></div>
-    <div class="station-seq">${seq.map((id, i) => `<span class="seq-station">${G.city.stationMap[id].name}</span>${i < seq.length - 1 ? '<span class="seq-arrow">→</span>' : ''}`).join('')}${line.loop ? '<span class="seq-arrow loop-arrow">↺</span>' : ''}</div>
+    ${scheduleHTML(line)}
+    <div class="panel-subhead"><span>${line.active?"逐站候车 · 本线":"停靠站序"}${line.loop?" ↺":""}</span><em data-queue></em></div>
+    <div class="platforms">${seq.map(id=>`<div data-platform="${id}"><span>${G.city.stationMap[id].name}</span><meter ${line.active?"":"hidden"} min="0" max="100" high="80" optimum="0"></meter><b></b></div>`).join('')}</div>
+    <details class="line-tools"><summary>编号与颜色 · ${line.no} 号线</summary><div class="panel-ident">${identHTML(line.no,line.color)}</div></details>
     ${line.forecast || (!line.building && line.openCount && line.openCount < line.stationIds.length) ? `<div class="panel-phase"><span class="panel-subhead"><span>工程进度</span><em>经典成都</em></span>
       ${line.forecast ? `<p>可研评审 <b>${line.forecast.grade} 级</b> · 预测日均 ${fmtWan(line.forecast.daily)} 人次 · 通车补贴 ${fmtMoney(line.forecast.subsidy)}${line.forecastPaid ? '（已到账）' : ''}</p>` : ''}
       ${!line.building && line.openCount && line.openCount < line.stationIds.length ? `<p>首通段运营中：<b>${line.openCount}/${line.stationIds.length} 站</b> · 预计 <b>${line.phaseLeft}</b> 天后全线贯通；未开通区间在地图上以虚线显示。</p>` : ''}
@@ -433,7 +433,10 @@ function renderDetail(force) {
     sig = ['ln', line.id,line.buildLeft,line.phaseLeft,line.openCount, line.active ? 1 : 0, line.loop ? 1 : 0, line.cars === 8 ? 8 : 6, canExpand ? 1 : 0, line.trains.length, line.stationIds.length, Math.round(lineLengthKm(line) * 10), canBuy ? 1 : 0, canClose ? 1 : 0, G.confirmDemolishLine === line.id ? 1 : 0, currentTutStep()].join('|');
   }
   if (force || sig !== panelSig || mode !== panelMode) {
+    const keep=panelSig.split('|')[1]===line?.id && mode==='line' && panelMode==='line'
+      ? [...panel.querySelectorAll('details')].map(d=>d.open):[];
     panel.innerHTML = html;
+    panel.querySelectorAll('details').forEach((d,i)=>d.open=!!keep[i]);
     panelSig = sig;
     panelMode = mode;
   }
@@ -968,7 +971,9 @@ function renderChangelog(version) {
       <div class="vd-meta">${v.date ? `<span>${v.date}</span>` : ''}${tags}</div>
       ${v.summary ? `<p class="vd-summary">${v.summary}</p>` : ''}
     </div>
+    <div id="comparison"></div>
     <div class="vd-groups">${groups}</div>`;
+  if(v.compare)mountComparison(v);
   detail.scrollTop = 0;
 }
 function openChangelog(version) {
@@ -977,6 +982,7 @@ function openChangelog(version) {
   const d = $('#version-detail'); if (d) d.scrollTop = 0;
 }
 function closeChangelog() {
+  $('#comparison')?.classList.remove('large');
   $('#changelog-modal').classList.add('hidden');
   if (G) tickUI();
 }
@@ -1355,8 +1361,9 @@ function bindEvents() {
   // 键盘
   window.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if ((tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') && e.key!=='Escape') return;
     if (e.key === 'Escape') {
+      if ($('#comparison.large')) { $('#comparison button').click(); e.preventDefault();return; }
       if (!$('#help-modal').classList.contains('hidden')) { closeHelp(); e.preventDefault(); return; }
       if (!$('#victory-modal').classList.contains('hidden')) { closeVictory(); e.preventDefault(); return; }
       if (!$('#changelog-modal').classList.contains('hidden')) { closeChangelog(); e.preventDefault(); return; }
@@ -1435,3 +1442,19 @@ function init() {
 }
 
 window.addEventListener('DOMContentLoaded', init);
+
+function mountComparison(v){
+  const [prev,...scenes]=v.compare, box=$('#comparison');
+  const titles={dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
+    <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
+    <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;
+  const select=box.querySelector('select'),range=box.querySelector('input'),btn=box.querySelector('button');
+  select.onchange=()=>box.querySelectorAll('img').forEach((img,i)=>img.src='assets/history/'+(i?prev:v.version)+'-'+select.value+'.png');
+  range.oninput=()=>box.style.setProperty('--split',range.value+'%');
+  btn.onclick=()=>{
+    btn.textContent=box.classList.toggle('large')?'收起对比':'放大查看';
+    range.focus();
+  };
+  select.onchange();range.oninput();
+}

@@ -1,11 +1,5 @@
 'use strict';
 
-// 地块坐标与车站共用世界单位，图集仅提供屋顶、庭院和公园的材质。
-const blockArt=document.getElementById('block-art');
-blockArt.addEventListener('load',()=>{
-  delete CITY_BACKGROUNDS.yunqi;
-  if(!$('#city-modal').classList.contains('hidden'))rerenderCityPreviews();
-});
 const urbanAreas=[
   // 中心、东西半径、南北半径、街道偏转、街坊尺度
   [2520,2160,777,692,-.12,96],[4025,2250,307,617,.13,100],
@@ -16,38 +10,155 @@ const urbanAreas=[
 ];
 function urbanType(x,y,rng){
   const d=(a,b)=>Math.hypot(x-a,y-b);
-  if(rng()<.13)return 3;
+  if(rng()<.09)return 3;
   if(d(2400,2070)<179 || d(3520,3460)<146)return 0;
   if(d(2760,2010)<238 || d(2460,2590)<155 || d(4010,2360)<190)return 2;
   if(d(2100,2410)<170)return 3;
   return rng()<.17?0:1;
 }
+// 道路、楼体和夜景共用街坊坐标。只缓存有建筑的组团灯光。
+const boroughLights=[];
 function paintBoroughs(c){
   const rng=mulberry32(320643),air=PLANNER_ZONES.filter(z=>z.type==='airport');
-  const sw=blockArt.naturalWidth/4,sh=blockArt.naturalHeight/4;
-  if(!sw)return;
-  c.save();
-  c.imageSmoothingQuality='high';
+  boroughLights.length=0;
+  const disk=(x,y,r,color)=>{
+    c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  };
+  function tree(x,y){
+    const r=1.7+rng()*2.9;
+    disk(x+1.6,y+1.9,r,'#334a4244');
+    disk(x,y,r,pick(['#518569','#649261','#88a452','#4e8978','#afaa54'],rng));
+    disk(x-.6,y-.85,r*.69,'#e0ef863f');
+  }
   for(const [cx,cy,rx,ry,angle,step] of urbanAreas){
+    const tile=document.createElement('canvas');
+    tile.width=2*(rx+125);tile.height=2*(ry+125);
+    const l=tile.getContext('2d');
+    l.translate(tile.width/2,tile.height/2);
+    boroughLights.push({cx,cy,angle,tile});
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    const world=(u,v)=>[cx+u*cos-v*sin,cy+u*sin+v*cos];
+    const free=(x,y)=>{
+      if(!dryLand('yunqi',x,y)||air.some(a=>Math.hypot(a.cx-x,a.cy-y)<112))return false;
+      for(const [a,b,w,h,t] of ringRoads){
+        const dx=x-a,dy=y-b;
+        if(Math.abs(Math.hypot((dx*Math.cos(t)+dy*Math.sin(t))/w,(dy*Math.cos(t)-dx*Math.sin(t))/h)-1)*h<13)return false;
+      }
+      return !arterials.some(p=>distToPolyline(x,y,p)<12);
+    };
     c.save();c.translate(cx,cy);c.rotate(angle);
-    for(let j=-Math.floor(ry/step);j<=ry/step;j++){
-      const v=j*step,shift=(j%3)*step*.15;
-      for(let i=-Math.floor(rx/step);i<=rx/step;i++){
-        const u=i*step+shift;
-        if((u/rx)**2+(v/ry)**2>.87+rng()*.25)continue;
-        const x=cx+u*Math.cos(angle)-v*Math.sin(angle),y=cy+u*Math.sin(angle)+v*Math.cos(angle);
-        if(isOcean(x,y)||air.some(a=>Math.hypot(a.cx-x,a.cy-y)<115))continue;
-        const type=urbanType(x,y,rng),col=Math.floor(4*rng()),w=step-5;
-        if((u/rx)**2+(v/ry)**2>.69 && rng()<.42)continue;
-        c.fillStyle='#fff5de';c.fillRect(u-step/2,v-step/2,step,step);
-        c.save();c.translate(u,v);
-        if(rng()<.5)c.scale(-1,1);
-        c.globalAlpha=.76+rng()*.14;
-        c.drawImage(blockArt,sw*col+3,sh*type+3,sw-6,sh-6,-w/2,-w/2,w,w);
-        c.restore();
+    for(let top=-ry;top<ry;){
+      const h=step*(.6+rng()*.55),v=top+h/2;
+      top+=h;
+      for(let left=-rx-rng()*40;left<rx;){
+        const w=step*(.68+rng()*.98),u=left+w/2;
+        left+=w;
+        const edge=(u/rx)**2+(v/ry)**2;
+        if(edge>1.07+rng()*.11)continue;
+        const [x,y]=world(u,v);
+        if(isOcean(x,y)||air.some(a=>Math.hypot(a.cx-x,a.cy-y)<94))continue;
+        const type=urbanType(x,y,rng),park=type===3,office=type===2,old=type===0;
+        const sparse=Math.max(0,(edge-.6)*1.5);
+        c.save();c.translate(u,v);l.save();l.translate(u,v);
+        c.fillStyle='#faf4de';c.fillRect(-w/2,-h/2,w,h);
+        c.fillStyle=park?'#aaca8b':office?'#c9d4c9':old?'#e3ceb0':pick(['#c5d3ad','#ced5b3','#d8d7b8'],rng);
+        c.beginPath();c.roundRect(-w/2+2.7,-h/2+2.7,w-5.4,h-5.4,5);c.fill();
+        if(park){
+          for(let k=0;k<w*h/95;k++)tree((rng()-.5)*(w-13),(rng()-.5)*(h-13));
+          c.beginPath();c.moveTo(-w/2,h*.2);c.bezierCurveTo(0,-h*.5,-w*.18,h*.55,w/2,-h*.15);
+          c.strokeStyle='#f8ebc1';c.lineWidth=3;c.stroke();
+          const feature=rng();
+          if(feature<.35){
+            c.save();c.rotate((rng()-.5)*.89);
+            const r=Math.min(w,h)*.29;
+            c.beginPath();c.moveTo(-r,0);
+            c.bezierCurveTo(-r,-r*1.2,-r*.3,r*.2,r*.5,-r*.73);
+            c.bezierCurveTo(r*1.4,-r*.9,r*1.35,r*.5,r*.34,r*.42);
+            c.bezierCurveTo(-r*.3,r*.33,-r*.95,r*1.1,-r,0);
+            c.fillStyle='#5aadb0';c.fill();c.stroke();
+            c.fillStyle='#fff6da80';for(let j=0;j<5;j++)c.fillRect((rng()-.5)*r,rng()*r*.25,4,.9);
+            if(rng()<.55)street(c,[-4,-r*.55],[2,r*.62],2);
+            c.restore();
+          }else if(feature<.74){
+            disk(0,0,15,'#ebe1bd');
+            if(feature<.47)drawPagoda(c,0,6,.56);
+            else {
+              disk(0,0,10,'#7fbabd');disk(0,0,6,'#b8e1d8');disk(0,0,2,'#fff8db');
+              street(c,[0,10],[0,h/2],3);
+            }
+          }else{
+            c.beginPath();c.roundRect(-24,-14,48,28,13);c.fillStyle='#ba755c';c.fill();
+            c.fillStyle='#86aa65';c.fillRect(-16,-10,32,20);
+            c.strokeStyle='#fffce4';c.lineWidth=.8;c.strokeRect(-16,-10,32,20);c.strokeRect(-16,-10,16,20);
+          }
+        }else{
+          // 半数院落沿纵向小街分割，建筑仍保持一致的日照方向。
+          const vertical=rng()<.39,across=vertical?h:w,along=vertical?w:h;
+          const rows=Math.max(2,Math.round(along/(old?17:office?39:27)));
+          const courtyard=rng()<.28;
+          if(courtyard){
+            disk(0,0,Math.min(w,h)*.27,'#94b780');
+            for(let j=0;j<16;j++)tree((rng()-.5)*w*.36,(rng()-.5)*h*.32);
+          }
+          const palette=pick(office?['slate','teal','cobalt']:['sand','slate','sand','coral'],rng);
+          for(let j=0;j<rows;j++){
+            const base=(j+.5)*(along-10)/rows-along/2+5;
+            const cols=Math.max(2,Math.round(across/((old?17:office?34:28)*(.85+.36*rng()))));
+            const pitch=(across-10)/cols;
+            const curb=base-(along-10)/rows/2;
+            if(vertical)street(c,[curb,-h/2],[curb,h/2],1.7);
+            else street(c,[-w/2,curb],[w/2,curb],1.7);
+            for(let i=0;i<cols;i++){
+              const pos=(i+.5)*pitch-across/2+5;
+              const a=(vertical?base:pos)+rng()*3-1.5,b=(vertical?pos:base)+rng()*4-2;
+              if(courtyard&&Math.hypot(a/w,b/h)<.22)continue;
+              if(!free(...world(u+a,v+b))||rng()<sparse+.07){
+                for(let k=0;k<5;k++)tree(a+(rng()-.5)*pitch,b+(rng()-.5)*12);
+                continue;
+              }
+              const bw=(vertical?(along-10)/rows:pitch)*(.51+.32*rng());
+              const d=Math.min((vertical?pitch:(along-10)/rows)*(.42+.26*rng()),office?19:14);
+              const height=old?0:office?19+32*rng():7+13*rng();
+              if(old){
+                drawRoofBuilding(c,a,b,bw,d,0,['#a05d45','#7a7980','#c4835e','#62767c'],rng);
+                c.fillStyle='#ffedcda8';c.fillRect(a-bw/2,b,bw,.9);
+              }else{
+                const skin=rng()<.72?palette:pick(office?['teal','slate','jade']:['sand','coral','slate'],rng);
+                drawOblique(c,a,b,bw,d,height,GLASS_PALETTES[skin],{rng});
+                const roofX=a-height*.24,roofY=b-height*.58;
+                c.fillStyle='#394d5659';c.fillRect(roofX-bw*.24,roofY-d*.22,bw*.55,d*.54);
+                c.fillStyle=office?'#cce2df':'#f9e6c3';c.fillRect(roofX-bw*.31,roofY-d*.36,bw*.54,d*.51);
+                if(office&&rng()<.44){
+                  c.fillStyle='#516f7a';c.fillRect(roofX,roofY-9,1,9);
+                  l.fillStyle='#ff8558';l.fillRect(roofX-1,roofY-9,2,2);
+                }
+              }
+              const light=l.createRadialGradient(a,b,0,a,b,16);
+              light.addColorStop(0,office?'#4bcaff6e':'#ffad474f');light.addColorStop(1,'#ffbf4200');
+              l.fillStyle=light;l.fillRect(a-16,b-16,32,32);
+              l.fillStyle=office?'#9ee8ff':'#ffda78';
+              for(let floor=0;floor<=height*.54;floor+=3.5)
+                for(let win=1;win<bw-1;win+=4)if(rng()<.58)
+                  l.fillRect(a-bw/2+win-floor*.41,b+d/2-floor,2.1,1.65);
+              if(office){l.fillStyle='#77deff';l.fillRect(a-height*.24-bw/2,b-height*.58+d/2,bw,1.3)}
+              tree(a+pitch*.41,b+4);
+            }
+          }
+        }
+        for(let a=-w/2+6;a<w/2-2;a+=10){
+          tree(a,h/2-5);
+          if(free(...world(u+a,v+h/2))){l.fillStyle='#ffc96c';l.fillRect(a,h/2-2,2.7,2)}
+        }
+        l.restore();c.restore();
       }
     }
     c.restore();
+  }
+  c.save();
+  c.fillStyle='#ead8ae';c.fillRect(2370,2012,40,31);
+  drawPagoda(c,2390,2031,1.03);
+  for(const [x,y,h] of [[2685,1906,78],[2711,1898,55]]){
+    drawOblique(c,x,y,20,16,h,{...GLASS_PALETTES.teal,crown:'#e2eef0'},{rng});
   }
   c.restore();
 }
@@ -80,6 +191,12 @@ function paintWaterfront(c){
   c.restore();
 }
 const ringRoads=[[2530,2100,335,260,-.12,9],[2530,2170,662,561,-.12,12],[4000,2230,234,396,.08,8],[3510,3320,281,211,-.3,8]];
+const arterials=[
+    [[1510,2220],[2060,2145],[2380,2105],[2710,2062],[3230,1990],[3490,2015],[3910,2210],[4220,2300]],
+    [[2520,1260],[2530,1530],[2542,1920],[2610,2440],[2550,2870],[2590,3290]],
+    [[1860,2640],[2080,2490],[2320,2320],[2500,2160],[2760,1880],[2900,1710]],
+    [[2070,1600],[2300,1850],[2700,2260],[3040,2560],[3540,2920],[3800,3310]]
+  ];
 function paintBoulevards(c){
   c.save();c.lineCap='round';c.lineJoin='round';
   const draw=(w)=>{
@@ -90,12 +207,7 @@ function paintBoulevards(c){
   for(const [x,y,rx,ry,a,w] of ringRoads){
     c.beginPath();c.ellipse(x,y,rx,ry,a,0,Math.PI*2);draw(w);
   }
-  for(const road of [
-    [[1510,2220],[2060,2145],[2380,2105],[2710,2062],[3230,1990],[3490,2015],[3910,2210],[4220,2300]],
-    [[2520,1260],[2530,1530],[2542,1920],[2610,2440],[2550,2870],[2590,3290]],
-    [[1860,2640],[2080,2490],[2320,2320],[2500,2160],[2760,1880],[2900,1710]],
-    [[2070,1600],[2300,1850],[2700,2260],[3040,2560],[3540,2920],[3800,3310]]
-  ]){
+  for(const road of arterials){
     c.beginPath();road.forEach(([x,y])=>c.lineTo(x,y));draw(7);
   }
   // 环路换道匝道和桥面伸缩缝。
@@ -137,18 +249,22 @@ function cityLights(c,nf){
     c.lineWidth=w;c.strokeStyle='#ffae4d65';c.stroke();
     c.setLineDash([2,7]);c.strokeStyle='#ffe197';c.lineWidth=3;c.stroke();c.setLineDash([]);
   }
-  for(const z of PLANNER_ZONES){
-    const px=z.cx*cam.zoom+offset.x,py=z.cy*cam.zoom+offset.y,r=cam.zoom*145;
-    if(px<310-r||px>view.w+r||py< -r||py>view.h+r)continue;
-    const rng=mulberry32(z.cx*53+z.cy);
-    const light=c.createRadialGradient(z.cx,z.cy,0,z.cx,z.cy,128);
-    light.addColorStop(0,z.type==='office'?'#82c5f154':'#ffc85147');light.addColorStop(1,'#ffa44300');
-    c.fillStyle=light;c.fillRect(z.cx-128,z.cy-128,256,256);
-    c.fillStyle=z.type==='office'?'#b6f3ff':'#ffda80';
-    for(let i=0;i<28;i++){
-      const x=z.cx+(rng()-.5)*184,y=z.cy+(rng()-.5)*165;
-      for(let j=0;j<4;j++)if(rng()>.3)c.fillRect(x+4*j,y-j*.48,2.3,1.8);
-    }
+  for(const {cx,cy,angle,tile} of boroughLights){
+    const p=worldToScreen(cx,cy),r=cam.zoom*Math.hypot(tile.width,tile.height)/2;
+    if(p.x<-r||p.y<-r||p.x>view.w+r||p.y>view.h+r)continue;
+    c.save();c.translate(cx,cy);c.rotate(angle);c.drawImage(tile,-tile.width/2,-tile.height/2);c.restore();
+  }
+  for(let i=0;i<4;i++){
+    c.fillStyle='#ffbb49';c.fillRect(2379+i*2,2022-i*13,22-i*4,2);
+  }
+  for(const [x,y,h] of [[2685,1906,78],[2711,1898,55]]){
+    c.fillStyle='#95ffff';
+    for(let j=0;j<h*.58;j+=4)c.fillRect(x-9-j*.41,y+7-j,18,1.4);
+  }
+  for(const road of arterials){
+    c.beginPath();road.forEach(([x,y])=>c.lineTo(x,y));
+    c.strokeStyle='#ffb44570';c.lineWidth=7;c.stroke();
+    c.setLineDash([2,9]);c.lineWidth=2.5;c.strokeStyle='#fff5aa';c.stroke();c.setLineDash([]);
   }
   c.restore();
 }

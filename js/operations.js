@@ -87,11 +87,11 @@ function scheduleHTML(l){
     ${SHIFTS.map((v,i)=>`<div data-period="${i}"><span>${v} <small>${['06:48–09:00','其余时段','16:30–19:30'][i]}</small></span>
     <button data-shift="${i}" data-delta="-1" aria-label="减少${v}配车" ${duty(l,i)<=fleetFloor(l)?'disabled':''}>−</button>
     <b>${duty(l,i)}</b><button data-shift="${i}" data-delta="1" aria-label="增加${v}配车" ${duty(l,i)>=l.trains.length?'disabled':''}>+</button></div>`).join('')}
-    <button data-reserve aria-pressed="${!!l.auto}">自动加班 · ${l.auto?'已开启':'关闭'}</button>
-    <footer data-reserve-note></footer>
-    <footer>满日计划约 ${projectCost(l).toFixed(2)} 万，较全配节省 ${(1.2*l.trains.length-projectCost(l)).toFixed(2)} 万。实际按运行时长结算。</footer>
-    <footer>${l.trains.length<=fleetFloor(l)?'增购列车后可分时减班。': '减班后送完车上乘客再收车。'}${l.loop?'环线保留已开行方向。':''} 运转 1.2 万、待命 0.24 万 / 列日。</footer>
-    <button data-action="buy-train" ${l.trains.length>=MAX_TRAINS||G.cash<TRAIN_COST?'disabled':''}>增购列车 · 85 万</button></section>`;
+    <nav><button data-reserve aria-pressed="${!!l.auto}">自动加班 · ${l.auto?'已开启':'关闭'}</button>
+    <button data-action="buy-train" ${l.trains.length>=MAX_TRAINS||G.cash<TRAIN_COST?'disabled':''}>增购列车 · 85 万</button></nav>
+    <aside data-reserve-note></aside>
+    <details><summary>计划 ${projectCost(l).toFixed(2)} 万 / 日 · 较全配省 ${(1.2*l.trains.length-projectCost(l)).toFixed(2)} 万</summary>
+    <footer>本线候车达本站容量 80% 时可自动加开一列，至少运行一小时。减班列车送完乘客再收车。环线保留已开行方向。运行 1.2 万、待命 0.24 万 / 列日，按实际时长结算。</footer></details></section>`;
 }
 function developmentHTML(ss){
   return `<section class="schedule land"><header>站城发展 <b data-growth></b></header><progress max="165" data-grown></progress>
@@ -102,7 +102,19 @@ function liveOps(){
   const l=lineById(G.selectedLine);
   if(l && $('[data-duty]')){
     $('[data-duty]').textContent=running(l)+' / '+l.trains.length+' 列在途';
-    $('[data-reserve-note]').textContent=l.auto && l.hold>0 && duty(l)<l.trains.length?'加班中 · 计划外增开 1 列，按运行时长计费。':duty(l)===l.trains.length?'当前无备用车。减班时段可自动调用待命列车。':'本站乘本线候车达站台容量 80% 时，可增开 1 列，至少运行 1 小时。';
+    const extra=l.auto && l.hold>0 && duty(l)<l.trains.length;
+    $('[data-reserve-note]').textContent=extra?'加班中 · 余 '+Math.ceil(l.hold*60)+' 分钟':duty(l)===l.trains.length?'全配运行 · 减班或增购后可留备用车':'待命 '+(l.trains.length-running(l))+' 列 · 自动加班阈值 80%';
+    let total=0;
+    $$('[data-platform]').forEach(row=>{
+      const ss=G.stationState[row.dataset.platform];
+      const n=ss.waiting.filter(r=>r.route.lines[r.leg]===l.id).length;
+      total+=n;
+      const pressure=Math.round(100*n/waitCap(ss.level));
+      row.querySelector('meter').value=pressure;
+      row.querySelector('b').textContent=n*RIDERS_PER_TRIP+' 人 · '+pressure+'%';
+      row.classList.toggle('busy',pressure>=80);
+    });
+    $('[data-queue]').textContent=total*RIDERS_PER_TRIP+' 人 · 占站台容量';
     $$('[data-period]').forEach(el=>el.classList.toggle('current',Number(el.dataset.period)===shiftAt(G.hour)));
   }
   const ss=G.stationState[G.selectedStation];
@@ -136,6 +148,17 @@ function chart(){
     <div class="hourbars">${today.map((v,h)=>`<div title="${h} 时 · 今日 ${v*100} / 昨日 ${(old[h]||0)*100} 人次"><i style="height:${100*(old[h]||0)/max}%"></i><b style="height:${100*v/max}%"></b></div>`).join('')}</div>
     <div class="axis">00<span>06</span><span>12</span><span>18</span>24</div><p>青色为今日，灰色为昨日 · 悬停查看数值</p>`;
 }
+function trainBoard(l){
+  const seq=lineSeq(l);
+  const name=i=>G.city.stationMap[seq[i]].name;
+  return `<h4>${l.no} 号线 · 列车实况</h4>`+l.trains.map((tr,i)=>{
+    const dutyState=tr.parked?'待命':tr.retiring?'收车中':i>=duty(l)?'加班':tr.state==='moving'?'行驶':'停靠';
+    const load=Math.round(tr.riders.length*100/tr.capacity);
+    const position=name(tr.atIdx)+(tr.state==='moving'?' → '+name(tr.toIdx):'');
+    return `<div class="train-strip ${load>=85?'hot':''}"><b>${load}%</b>${String(i+1).padStart(2,'0')} · ${dutyState}
+      <span>${position}</span><progress value="${load}" max="100" aria-label="载客率"></progress></div>`;
+  }).join('');
+}
 function renderOps(){
   renderCensus();
   const tab=G.tab, box=$('#ops');
@@ -148,7 +171,9 @@ function renderOps(){
     html=`<h3>行车调度 <small>${SHIFTS[shiftAt(G.hour)]}</small></h3>
       <p>点选线路调整三个时段的配车。新增列车自动加入全配时段。</p>
       <div class="op-stat">今日车辆成本 <b>${t.trainCost.toFixed(2)} 万</b></div>`;
-    html+=G.lines.map(l=>`<button data-route="${l.id}" class="row" style="border-left:4px solid ${l.color}"><strong>${l.no} 号线</strong><b>${l.active?running(l)+' / '+l.trains.length+' 列运行':l.building?'施工中':'已停运'}</b><small>${l.active?'早 / 平 / 晚　'+SHIFTS.map((_,i)=>duty(l,i)).join(' / ')+'　满载率 '+Math.round(lineLoad(l)*100)+'%':'点击查看线路'}</small></button>`).join('');
+    html+=G.lines.map(l=>`<button data-route="${l.id}" aria-current="${G.selectedLine===l.id}" class="row" style="border-left:4px solid ${l.color}"><strong>${l.no} 号线</strong><b>${l.active?running(l)+' / '+l.trains.length+' 列运行':l.building?'施工中':'已停运'}</b><small>${l.active?'早 / 平 / 晚　'+SHIFTS.map((_,i)=>duty(l,i)).join(' / ')+'　满载率 '+Math.round(lineLoad(l)*100)+'%':'点击查看线路'}</small></button>`).join('');
+    const current=lineById(G.selectedLine);
+    if(current?.active)html+=trainBoard(current);
   }else{
     const flow=tab==='flow';
     const rows=served.map(s=>({s,ss:G.stationState[s.id]}));
