@@ -8,7 +8,7 @@ const skies=[
 const skyMenu=$('#weather');
 skyMenu.innerHTML='<option value="auto">自动</option>'+skies.map(([name,lift],i)=>`<option value="${i}">${name}${lift?' +'+lift+'%':''}</option>`).join('');
 skyMenu.onchange=()=>{G.sky=skyMenu.value;skyMenu.blur();saveGame()};
-// 固定平年。气候参数用于游戏模拟，不代表实测气象值。
+// 公历闰年周期。气候参数用于游戏模拟，不代表实测气象值。
 const climates=[
   ['成都盆地',17,10,.28],['西部雪域',-3,11,.33],['北境草原',6,18,.19],
   ['戈壁绿洲',13,17,.06],['云栖主城',14,14,.26],['江南水乡',17,12,.34],
@@ -23,16 +23,20 @@ function climateAt(x,y){
   if(x>=3850)return 6;
   return y>=3000?5:4;
 }
+// 虚拟纪元的第 1 年元旦是周一，与旧档周末相位一致。2000 年恰为五个公历周期。
 function calendar(day){
-  const date=new Date(Date.UTC(2025,0,(day-1)%365+1)),m=date.getUTCMonth()+1;
-  return {year:1+Math.floor((day-1)/365),date:m+'月'+date.getUTCDate()+'日',season:['冬','春','夏','秋','冬'][Math.floor(m/3)]};
+  const d=new Date(Date.UTC(2001,0,day)),year=d.getUTCFullYear()-2000,m=d.getUTCMonth()+1;
+  const days=year%4===0&&(year%100!==0||year%400===0)?366:365;
+  const ordinal=1+(d-Date.UTC(year+2000,0,1))/86400000;
+  return {year,days,ordinal,date:m+'月'+d.getUTCDate()+'日',season:['冬','春','夏','秋','冬'][Math.floor(m/3)]};
 }
 let climateKey='',observations;
 function conditions(){
   const slot=Math.floor(G.hour/6),key=[G.day,slot,G.sky].join('/');
   if(climateKey===key)return observations;
   climateKey=key;
-  const summer=-Math.cos((G.day-18)*Math.PI*2/365);
+  const {ordinal,days}=calendar(G.day);
+  const summer=-Math.cos((ordinal-18)*Math.PI*2/days);
   observations=climates.map(([name,mean,amp,wet],i)=>{
     const rnd=mulberry32(G.day*8573+i*117);
     let temp=Math.round(mean+amp*summer+(rnd()-.5)*8+[-3,0,4,1][slot%4]);
@@ -138,7 +142,7 @@ function drawSky(c,now,nf){
   if(skyMenu.options[0].text!==title)skyMenu.options[0].text=title;
   if(skyMenu.value!==G.sky)skyMenu.value=G.sky;
   const i=climateAt(cam.x,cam.y),{name,temp}=conditions()[i],cal=calendar(G.day);
-  const line=cal.season+' · '+cal.date+'　'+name+' '+temp+'°C'+(G.snow[i]>.05?'　积雪 '+G.snow[i].toFixed(1)+' cm':'');
+  const line=cal.year+'年 · '+cal.season+' · '+cal.date+'　'+name+' '+temp+'°C'+(G.snow[i]>.05?'　积雪 '+G.snow[i].toFixed(1)+' cm':'');
   const out=$('#climate');
   if(out.textContent!==line)out.textContent=line;
   skyMenu.title='第 '+cal.year+' 年 · '+line+' · '+label+' · 普通进站需求 +'+lift+'% · 自动天气每 6 小时更新';

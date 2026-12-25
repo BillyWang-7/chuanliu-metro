@@ -47,6 +47,7 @@ function toast(title, msg, type, dur) {
 }
 
 function overlayOpen() {
+  if(geoDialog.open)return true;
   const ids = ['city-modal', 'help-modal', 'victory-modal', 'changelog-modal'];
   return ids.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
 }
@@ -475,7 +476,7 @@ function updateDock() {
   dock.classList.toggle('slim', mode === 'site');
   const identBox = $('#dock-ident'), bpBox = $('#dock-blueprints');
   if (identBox && mode !== 'draft') identBox.classList.add('hidden');
-  if (bpBox) bpBox.classList.toggle('hidden', mode !== 'draft' || G.cityId !== 'chengdu');
+  if (bpBox) bpBox.classList.toggle('hidden', mode !== 'draft' || G.cityId === 'yunqi');
 
   if (mode === 'site') {
     const info = G.site ? plannerSiteInfo(G.site.x, G.site.y) : null;
@@ -555,14 +556,8 @@ function updateDock() {
   const identEl = $('#dock-ident');
   if (identEl) { identEl.classList.remove('hidden'); identEl.innerHTML = identHTML(G.draft.no || G.nextLineNo, color); }
   if (bpBox) {
-    const bps = (typeof CD_BLUEPRINTS !== 'undefined' && G.cityId === 'chengdu') ? CD_BLUEPRINTS : [];
-    const cur = draftBlueprint();
-    bpBox.innerHTML = `<span class="bp-label">现实蓝图</span>` + bps.map(b => {
-      const usable = blueprintUsable(b);
-      const cost = usable ? Math.round(lineCostFor(blueprintIds(b), G.cityId, !!b.loop).total * 0.9) : 0;
-      const poor = usable && cost > G.cash;
-      return `<button type="button" data-blueprint="${b.no}" ${usable ? '' : 'disabled'} class="${cur && cur.no === b.no ? 'on' : ''} ${poor ? 'expensive' : ''}" title="${b.title} · ${b.names.length} 站${b.loop ? ' · 环线' : ''}${usable ? ` · 约 ${fmtMoney(cost)}${poor ? '（当前资金不足）' : ''}` : ' · 编号已占用'}"><i style="background:${lineColorForNo(b.no, 'chengdu')}"></i>${b.no}</button>`;
-    }).join('') + (cur ? '<span class="bp-note">批复已生效 · 造价 -10% / 工期 -25%</span>' : '<span class="bp-note">按现实编号与走向一键铺线</span>');
+    bpBox.innerHTML = '<button type="button" data-blueprint="2">地理线网 · 选择线路与区段</button>' +
+      (draftBlueprint()?'<span class="bp-note">经典成都 · 蓝图批复生效</span>':'');
   }
   $('#dock-title').textContent = isLoop
     ? `规划 ${G.draft.no || G.nextLineNo} 号线 · 环线已闭合（${ids.length} 站）· Enter 通车`
@@ -973,7 +968,11 @@ function renderChangelog(version) {
     </div>
     <div id="comparison"></div>
     <div class="vd-groups">${groups}</div>`;
-  if(v.compare)mountComparison(v);
+  if(v.compare){
+    if(globalThis.bundledGallery&&!globalThis.bundledGallery.includes(v.version))
+      $('#comparison').textContent='此组画面已归档，可在对应版本的历史包中查看。';
+    else mountComparison(v);
+  }
   detail.scrollTop = 0;
 }
 function openChangelog(version) {
@@ -1204,7 +1203,7 @@ function bindEvents() {
   // 经典成都：现实线网蓝图一键铺线
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-blueprint]');
-    if (btn && !btn.disabled && G && G.draft) applyBlueprint(+btn.dataset.blueprint);
+    if (btn && !btn.disabled && G && G.draft) openGeo();
   });
 
   // 编号输入框：回车或失焦即生效（不在输入过程中重绘，避免打断打字）
@@ -1360,6 +1359,7 @@ function bindEvents() {
 
   // 键盘
   window.addEventListener('keydown', e => {
+    if(geoDialog.open)return;
     const tag = (e.target && e.target.tagName) || '';
     if ((tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') && e.key!=='Escape') return;
     if (e.key === 'Escape') {
@@ -1445,12 +1445,12 @@ window.addEventListener('DOMContentLoaded', init);
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;
   const select=box.querySelector('select'),range=box.querySelector('input'),btn=box.querySelector('button');
-  select.onchange=()=>box.querySelectorAll('img').forEach((img,i)=>img.src='assets/history/'+(i?prev:v.version)+'-'+select.value+'.png');
+  select.onchange=()=>box.querySelectorAll('img').forEach((img,i)=>img.src='assets/history/'+(i?prev:v.version)+'-'+select.value+'.webp');
   range.oninput=()=>box.style.setProperty('--split',range.value+'%');
   btn.onclick=()=>{
     btn.textContent=box.classList.toggle('large')?'收起对比':'放大查看';

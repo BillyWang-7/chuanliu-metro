@@ -22,6 +22,7 @@ const REAL_LINE_COLORS = {
   6: '#a0522d', 7: '#00a0e9', 8: '#7dbb3b', 9: '#f2c230', 10: '#3b4fa0',
   17: '#3aa6a0', 18: '#2e7d5b', 19: '#c9a227'
 };
+for(const [key,[color]] of Object.entries(CD_GEO.lines))REAL_LINE_COLORS[parseInt(key)]=color;
 /* 可供玩家选择的线路色：通用色板 + 现实配色去重 */
 const LINE_PALETTE = Array.from(new Set(LINE_COLORS.concat(Object.values(REAL_LINE_COLORS))));
 function lineColorForNo(no, cityId) {

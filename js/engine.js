@@ -124,7 +124,7 @@ function segmentInfo(aId, bId, cityId) {
   const A = city.stationMap[aId], B = city.stationMap[bId];
   if (!A || !B) return { a: aId, b: bId, km: 0, mult: 1, tags: [], river: false, lake: false, mountain: false, cost: 0 };
   const lenPx = Math.hypot(A.x - B.x, A.y - B.y);
-  const km = lenPx * KM_PER_PX;
+  const km = cityId!=='yunqi'&&geoPoint(A)&&geoPoint(B)?geoKm(geoPoint(A),geoPoint(B)):lenPx*KM_PER_PX;
   const ter = terrainFor(cityId);
   let river = false, lake = false, mountain = false;
   const N = 26;
@@ -199,20 +199,12 @@ function lineLengthKm(line) {
   if (line.loop && seq.length >= 3) km += segmentInfo(seq[seq.length - 1], seq[0], G.cityId).km;
   return km;
 }
-function recommendedTrains(line) {
-  const seq = lineSeq(line), n = seq.length;
-  if (n < 2) return 1;
-  if (line.loop && n >= 3) {
-    // 环线顺、逆时针交替发车：每个方向都要有足够列车，建议至少 2 列
-    let loopTime = 0;
-    for (let i = 0; i < n; i++) loopTime += 0.6 + 0.036 * segmentInfo(seq[i], seq[(i + 1) % n], G.cityId).km;
-    loopTime += n * 0.5;
-    return clamp(Math.ceil(loopTime / 4.5) * 2, 2, MAX_TRAINS);
-  }
-  let rt = 0;
-  for (let i = 0; i < n - 1; i++) rt += 2 * (0.6 + 0.036 * segmentInfo(seq[i], seq[i + 1], G.cityId).km);
-  rt += n * 2 * 0.5;
-  return clamp(Math.ceil(rt / 4.5), 2, MAX_TRAINS);
+function recommendedTrains(line){
+  const seq=lineSeq(line);
+  let cycle=0;
+  for(let i=1;i<seq.length;i++)cycle+=runTime(seq[i-1],seq[i])+STOP_TIME;
+  if(line.loop)cycle+=runTime(seq.at(-1),seq[0])+STOP_TIME;
+  return clamp(line.loop?2*Math.ceil(cycle/.4):Math.ceil(2*cycle/.4),2,MAX_TRAINS);
 }
 
 /* ============================ 客流模型 ============================ */
@@ -275,7 +267,7 @@ function freshGame(cityId) {
   const def = CITY_DEFS[cityId];
   const selfBuild = !!def.selfBuild;
   // 自由大城每次开局都使用独立的运行时城市对象，避免不同存档之间互相污染
-  const city = selfBuild ? Object.assign({}, def, { stations: [], stationMap: {} }) : def;
+  const city = selfBuild ? Object.assign({}, def, { stations: [], stationMap: {} }) : {...def,stations:[...def.stations],stationMap:{...def.stationMap}};
   const seen = hasSeenTutorial();
   const g = {
     cityId, city,
@@ -391,17 +383,18 @@ function serializeGame() {
     tutorialSped: G.tutorialSped,
     stationLevels: Object.fromEntries(G.city.stations.map(s => [s.id, G.stationState[s.id].level])),
     lines: G.lines.map(l => ({
+      service:l.service,
       id: l.id, no: l.no, plan:l.plan, auto:!!l.auto,hold:l.hold||0,todayRiders:l.todayRiders, color: l.color, building: !!l.building, buildLeft: l.buildLeft || 0,
       blueprint: l.blueprint || null, forecast: l.forecast || null, forecastPaid: !!l.forecastPaid,
       openCount: l.openCount || null, phaseLeft: l.phaseLeft || 0,
       stationIds: [...l.stationIds], active: !!l.active, loop: !!l.loop, cars: l.cars === 8 ? 8 : 6, costPaid: l.costPaid || 0,
       extraSpent: l.extraSpent || 0, extraTrains: Math.max(0, l.trains.length - 1), openedDay: l.openedDay || 1
     })),
-    stations: G.city.selfBuild ? G.city.stations.map(s => ({
+    stations: G.city.stations.filter(s=>(G.city.selfBuild||s.id.startsWith("geo-"))&&!G.draft?.temporary?.includes(s.id)).map(s => ({
       id: s.id, name: s.name, x: s.x, y: s.y, district: s.district, type: s.type, demand: s.demand,
       desc: s.desc, custom: !!s.custom, preset: !!s.preset, zoneId: s.zoneId, zoneName: s.zoneName,
       buildCost: s.buildCost, builtDay: s.builtDay, rating: s.rating
-    })) : undefined,
+    })),
     nextStationNo: G.nextStationNo || 1
   };
 }
@@ -447,6 +440,9 @@ function applySavedGame(saved) {
     }
   }
   G.cash = saved.cash != null ? saved.cash : G.cash;
+  if(G.cityId==='chengdu')for(const s of saved.stations||[]){
+    if(s?.id==='geo-'+s.name&&CD_GEO.points[s.name])addStationRecord(geoRecord(s.name));
+  }
   G.day = saved.day || 1;
   G.snow=climates.map((_,i)=>clamp(Number(saved.snow?.[i])||0,0,22));
   G.sky=skies[saved.sky]?String(saved.sky):"auto";
@@ -480,7 +476,7 @@ function applySavedGame(saved) {
       const seqNum = /^L(\d+)$/.exec(id);
       if (seqNum) G.nextLineSeq = Math.max(G.nextLineSeq, +seqNum[1] + 1);
       const line = {
-        id, no, color: sl.color || lineColorForNo(no, G.cityId),
+        service:sl.service, id, no, color: sl.color || lineColorForNo(no, G.cityId),
         stationIds: [...sl.stationIds], trains: [], active: sl.active !== false, loop: !!sl.loop && sl.stationIds.length >= 3, cars: sl.cars === 8 ? 8 : 6,
         building: !!sl.building, buildLeft: sl.buildLeft || 0,
         blueprint: sl.blueprint || null, forecast: sl.forecast || null, forecastPaid: !!sl.forecastPaid,
@@ -681,7 +677,7 @@ function addTrainToLine(line, startIdx, silent) {
   else if (idx > 0) dir = idx < n / 2 ? 1 : -1;
   const tr = {
     id: G.nextTrainId++, lineId: line.id, atIdx: idx, toIdx: idx, dir,
-    state: 'dwell', dwell: 0.58, progress: 0, riders: [], capacity: trainCapForLine(line)
+    state: 'dwell', dwell: STOP_TIME, progress: 0, riders: [], capacity: trainCapForLine(line)
   };
   line.trains.push(tr);
   if (!silent && k < duty(line)) boardTrain(tr, line, idx, true);
@@ -761,33 +757,30 @@ function handleArrival(train, line, idx) {
     }
     train.riders = remain;
   }
-  boardTrain(train, line, idx, true);
 }
-function updateTrain(tr, line, dt) {
-  const seq = lineSeq(line), n = seq.length;
-  if (n < 2) return;
-  const loop = line.loop && n >= 3;
-  if (tr.state === 'dwell') {
-    tr.dwell -= dt;
-    if (tr.dwell <= 0) {
-      if (!loop) { if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1; }
-      let next = tr.atIdx + tr.dir;
-      if (loop) next = (next + n) % n;
-      tr.toIdx = next;
-      tr.progress = 0;
-      tr.state = 'moving';
-    }
-  } else {
-    const info = segmentInfo(seq[tr.atIdx], seq[tr.toIdx], G.cityId);
-    const travel = 0.6 + info.km * 0.036;
-    tr.progress += dt / travel;
-    if (tr.progress >= 1) {
-      tr.atIdx = tr.toIdx;
-      tr.progress = 0;
-      tr.state = 'dwell';
-      tr.dwell = 0.5;
-      if (!loop) { if (tr.atIdx === 0) tr.dir = 1; else if (tr.atIdx === n - 1) tr.dir = -1; }
-      handleArrival(tr, line, tr.atIdx);
+
+function updateTrain(tr,line,dt){
+  const seq=lineSeq(line),n=seq.length;
+  if(n<2)return;
+  // 跨越到站或发车时保留本步剩余时间，避免高倍速累计漂移。
+  while(dt>1e-8){
+    if(tr.state==='dwell'){
+      const used=Math.min(dt,Math.max(0,tr.dwell));
+      tr.dwell-=used;dt-=used;
+      if(tr.dwell>1e-8)return;
+      if(!line.loop){if(!tr.atIdx)tr.dir=1;else if(tr.atIdx===n-1)tr.dir=-1}
+      tr.toIdx=(tr.atIdx+tr.dir+n)%n;
+      boardTrain(tr,line,tr.atIdx,true);
+      tr.progress=0;tr.state='moving';
+      recordDeparture(line,tr,G.clock-dt);
+    }else{
+      const travel=runTime(seq[tr.atIdx],seq[tr.toIdx]);
+      const used=Math.min(dt,Math.max(0,(1-tr.progress)*travel));
+      tr.progress+=used/travel;dt-=used;
+      if(tr.progress<1-1e-8)return;
+      tr.atIdx=tr.toIdx;tr.progress=0;tr.state='dwell';tr.dwell=STOP_TIME;
+      handleArrival(tr,line,tr.atIdx);
+      if(tr.retiring&&!tr.riders.length){tr.parked=true;return}
     }
   }
 }
@@ -1008,51 +1001,10 @@ function currentTutStep() {
    经典成都 · 现实线网蓝图（按真实成都地铁的编号 / 走向编排）
    站名取自本地图已有的地标站，走向与换乘关系贴近现实线网。
    ============================================================ */
-const CD_BLUEPRINTS = [
-  { no: 1, title: '南北干线', names: ['火车北站','文殊院','天府广场','省体育馆','倪家桥','桐梓林','火车南站','高新','金融城','孵化园','锦城广场','世纪城','天府三街','天府五街','西博城','科学城'] },
-  { no: 2, title: '西北—东南', names: ['犀浦','茶店子','一品天下','金沙遗址','人民公园','天府广场','春熙路','牛王庙','成都东客站','东安湖','龙泉驿'] },
-  { no: 3, title: '新都—双流', names: ['新都','成都医学院','动物园','建设路','春熙路','省体育馆','川大望江校区','三瓦窑','琉璃场','双流广场','双流机场'] },
-  { no: 4, title: '温江—龙泉', names: ['温江','涌泉','蔡桥','成都西站','金沙遗址','杜甫草堂','宽窄巷子','文殊院','建设路','东郊记忆','成都大学','东安湖','龙泉驿'] },
-  { no: 5, title: '北部—城南', names: ['郫都','红光','九里堤','火车北站','文殊院','宽窄巷子','锦里','省体育馆','锦城湖','怡心湖','万安','中和','麓湖'] },
-  { no: 6, title: '郫都—天府新区', names: ['郫都','犀浦','红光','九里堤','文殊院','建设路','牛王庙','九眼桥','琉璃场','锦城湖','中和','万安','麓湖'] },
-  { no: 7, title: '中心环线', loop: true, names: ['火车北站','九里堤','茶店子','一品天下','金沙遗址','杜甫草堂','锦里','三瓦窑','火车南站','琉璃场','成都东客站','建设路'] },
-  { no: 8, title: '东北—西南', names: ['龙潭寺','建设路','东郊记忆','九眼桥','川大望江校区','倪家桥','三瓦窑','双流机场'] },
-  { no: 9, title: '西南半环', names: ['成都西站','蔡桥','杜甫草堂','锦里','怡心湖','锦城湖','金融城','孵化园'] },
-  { no: 10, title: '双流机场线', names: ['锦里','三瓦窑','双流广场','双流机场'] },
-  { no: 18, title: '天府机场快线', names: ['火车南站','孵化园','世纪城','西博城','兴隆湖','三岔湖','天府机场北','天府机场'] }
-];
-function blueprintIds(bp) {
-  if (!G || !bp) return [];
-  return bp.names.map(n => {
-    const st = G.city.stations.find(x => x.name === n);
-    return st ? st.id : null;
-  }).filter(Boolean);
-}
-function blueprintUsable(bp) {
-  if (!bp || !G || G.cityId !== 'chengdu') return false;
-  if (lineNoTaken(bp.no)) return false;
-  return blueprintIds(bp).length === bp.names.length;
-}
-function applyBlueprint(no) {
-  const bp = CD_BLUEPRINTS.find(b => b.no === +no);
-  if (!G || !G.draft || !bp || !blueprintUsable(bp)) return;
-  const ids = blueprintIds(bp);
-  G.draft.ids = ids;
-  G.draft.no = bp.no;
-  G.draft.color = lineColorForNo(bp.no, G.cityId);
-  G.draft.loop = !!bp.loop;
-  G.draft.hover = null;
-  G.draft.blueprint = bp.no;
-  G.draft.blueprintIds = ids.join(',');
-  toast(`${bp.no} 号线 · 规划蓝图已载入`, `${bp.title} · ${ids.length} 座车站已按现实走向排好。已有规划批复：造价 -10%、工期 -25%；按 Enter 开工，或继续手动调整站序。`, 'gold', 5200);
-  if (typeof updateDock === 'function') updateDock();
-}
-function draftBlueprint() {
-  const d = G && G.draft;
-  if (!d || G.cityId !== 'chengdu' || !d.blueprint) return null;
-  const bp = CD_BLUEPRINTS.find(b => b.no === d.blueprint);
-  if (!bp || d.no !== bp.no || d.blueprintIds !== d.ids.join(',')) return null;
-  return bp;
+function draftBlueprint(){
+  const d=G?.draft;
+  if(G.cityId!=='chengdu'||!d?.blueprint||d.no!==d.blueprint||d.blueprintIds!==d.ids.join(',')||d.loop!==d.geoLoop)return null;
+  return {no:d.blueprint};
 }
 /* 可研评审：按沿线车站客流基数与枢纽数量预测日均客流，评级决定通车补贴 */
 function lineForecast(ids, cityId, blueprint) {
@@ -1251,6 +1203,7 @@ function draftUndo() {
 }
 function cancelDraft() {
   if (!G || !G.draft) return;
+  discardGeoDraft();
   G.draft = null;
   if (typeof syncUI === 'function') syncUI(true);
 }
@@ -1408,6 +1361,7 @@ function completeDraft() {
   G.nextLineNo = Math.max(G.nextLineNo, no + 1);
   G.lines.push(line);
   if (!needBuild) addTrainToLine(line, 0, true);
+  discardGeoDraft(ids);
   G.draft = null;
   G.selectedLine = line.id;
   G.selectedStation = null;

@@ -2201,7 +2201,7 @@ body { background: #ece5d6; }
 #city-modal .city-bg-lines,#city-modal .onboard-top,#city-modal .feature-list,
 #city-modal .how-step,#city-modal .how-arrow {display:none}
 #city-modal .city-dialog {width:min(94vw,1580px);padding:18px 0 10px}
-#city-modal .onboard-head {min-height:185px;height:clamp(185px,32vh,430px);background:linear-gradient(90deg,#062f35b8,transparent 48%),url("assets/yunqi.png") center 53%/cover;border-radius:16px;display:flex;flex-direction:column;justify-content:center;padding:0 4%;box-shadow:0 3px 10px #213f3e15}
+#city-modal .onboard-head {min-height:185px;height:clamp(185px,32vh,430px);background:linear-gradient(90deg,#062f35b8,transparent 48%),url("assets/yunqi.webp") center 53%/cover;border-radius:16px;display:flex;flex-direction:column;justify-content:center;padding:0 4%;box-shadow:0 3px 10px #213f3e15}
 #city-modal .onboard-head h1 {font:900 clamp(44px,4.8vw,88px)/1.2 var(--font-serif);letter-spacing:.1em;margin:8px 0;color:#fff6db;text-shadow:0 3px 22px #083c44}
 #city-modal .onboard-head p {font-size:15px;color:#fff7e5;letter-spacing:.15em;font-weight:600}
 #city-modal .onboard-head .eyebrow {font-size:11px;color:#ffd786;letter-spacing:3px}
@@ -2258,7 +2258,7 @@ body { background: #ece5d6; }
 #districts:not([hidden]) {grid-template-columns:repeat(3,1fr);gap:5px;margin-top:9px}
 #districts button {border-radius:5px;background:#edf1e9;border:0;padding:6px 0}
 #districts button:hover {background:#285951}
-#city-report {background:linear-gradient(90deg,#0d383cee,#0d383c85),url("assets/yunqi.png") center/cover;text-align:left;border:0;padding:13px 10px;color:#fff7de;border-radius:10px;cursor:pointer}
+#city-report {background:linear-gradient(90deg,#0d383cee,#0d383c85),url("assets/yunqi.webp") center/cover;text-align:left;border:0;padding:13px 10px;color:#fff7de;border-radius:10px;cursor:pointer}
 #city-report span {font-size:11px;color:#ffe0a2}
 #city-report strong {display:block;font-size:15px;margin-top:7px}
 #city-report small {font-size:10px}
@@ -2347,3 +2347,31 @@ body { background: #ece5d6; }
 .climate-box{display:grid;justify-items:center;gap:3px;flex:none}
 .climate-box #weather{padding:3px 5px;width:119px}
 #climate{color:#40605a;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#geo-open,#geo-dialog button,#geo-dialog select{cursor:pointer;background:#e6efe9;border:1px solid #b6cfc3;border-radius:6px;color:#164344;padding:8px;font-size:13px}
+#geo-open{width:100%;margin:5px 0;font-weight:bold}
+.in-yunqi #geo-open{display:none}
+#geo-dialog{margin:auto;background:#fbf9ef;color:#163e40;border:none;border-radius:16px;width:min(1120px,96vw);padding:18px;box-shadow:0 20px 60px #102d3980}
+#geo-dialog::backdrop{background:#102c36aa;backdrop-filter:blur(5px)}
+#geo-dialog header,#geo-dialog label{display:flex;align-items:center;gap:12px}
+#geo-dialog header{margin-bottom:14px}
+#geo-dialog header div{margin-right:auto}
+#geo-dialog h2{margin:3px 0;font:700 23px serif}
+#geo-dialog section{display:grid;grid-template-columns:1fr 260px;gap:18px}
+#geo-canvas{display:block;width:100%;height:min(65vh,580px);object-fit:contain;background-color:#edf1e9;background-image:radial-gradient(#c2d5cf 1px,transparent 1px);background-size:21px 21px;border-radius:8px}
+#geo-dialog aside{display:flex;flex-direction:column;gap:10px;height:min(70vh,610px);font-size:13px}
+#geo-dialog select{flex:1;background:white;min-width:0}
+#geo-line{flex:none!important}
+#geo-dialog footer,#geo-dialog small{font-size:11px;color:#55726d;line-height:1.6}
+#geo-dialog footer{padding:6px 0}
+#geo-stops{overflow:auto;flex:1}
+#geo-stops div{padding:7px 3px;border-top:1px solid #e0e5dc}
+#geo-stops b{color:#c3502e;margin-right:10px}
+#geo-stops small{float:right}
+#geo-dialog #geo-plan{background:#12665e;color:white;font-weight:bold;padding:11px}
+#geo-dialog #geo-plan:disabled{opacity:.6}
+.train-strip small{display:block;color:#3a6761;margin:3px 0}
+.segment-table{font-size:11px;font-variant-numeric:tabular-nums}
+.segment-table>div{display:grid;grid-template-columns:1fr 46px 39px;text-align:right;align-items:center;border-bottom:1px solid #d9dfd3;padding:6px 0}
+.segment-table span:first-child{text-align:left}
+.segment-table .busy,.load-alert{color:#b14120}
+.load-alert{padding:8px;background:#fbe4d2;border-radius:6px;font-size:12px;line-height:1.65}

@@ -74,7 +74,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">1.9.2</span>
+      <span class="version-dot"></span><span id="version-label">1.9.3</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -113,6 +113,7 @@
         <span class="side-count" id="line-count">0 条线</span>
       </div>
 
+      <button id="geo-open">成都地理线网 · 选段建线 ↗</button>
       <div class="line-list" id="line-list"></div>
 
       <button class="btn-new-line" id="btn-new-line" type="button">
@@ -157,7 +158,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.2 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.3 日志</button>
       </div>
     </aside>
 
@@ -264,7 +265,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.2</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.3</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -342,7 +343,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.2</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.3</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -374,7 +375,19 @@
 
 </div>
 
+<dialog id="geo-dialog" aria-label="成都地理线网">
+<header><div><small>CHENGDU　/　2026.12</small><h2>成都 · 地理线网</h2></div>
+<label><input id="geo-full" type="checkbox"> 全网视野</label>
+<button id="geo-close">关闭 ×</button></header>
+<section><div><canvas id="geo-canvas" width="1520" height="1160"></canvas>
+<footer><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a target="_blank" rel="noopener" href="https://zouzou.app/zh/data">Zouzou</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>　站点按经纬度定位，连线和里程按站间直线估算。</footer></div>
+<aside><select id="geo-line" aria-label="线路"></select>
+<label>起点<select id="geo-a"></select></label><label>终点<select id="geo-b"></select></label>
+<strong id="geo-stat"></strong><div id="geo-stops"></div>
+<small>导入后站位适配经营底图，客流和造价为游戏设定。确认建设前可修改或取消。</small><button id="geo-plan">导入建设草案</button></aside></section>
+</dialog>
 <script src="js/core.js"></script>
+<script src="js/chengdu-data.js"></script>
 <script src="js/cities.js"></script>
 <script src="js/fabric.js"></script>
 <script src="js/map-chengdu.js"></script>
@@ -387,6 +400,8 @@
 <script src="js/changelog.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/commissions.js"></script>
+<script src="js/geography.js"></script>
+<script src="js/service.js"></script>
 <script src="js/operations.js"></script>
 <script src="js/living.js"></script>
 <script src="js/weather.js"></script>

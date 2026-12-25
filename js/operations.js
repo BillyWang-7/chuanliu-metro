@@ -156,7 +156,7 @@ function trainBoard(l){
     const load=Math.round(tr.riders.length*100/tr.capacity);
     const position=name(tr.atIdx)+(tr.state==='moving'?' → '+name(tr.toIdx):'');
     return `<div class="train-strip ${load>=85?'hot':''}"><b>${load}%</b>${String(i+1).padStart(2,'0')} · ${dutyState}
-      <span>${position}</span><progress value="${load}" max="100" aria-label="载客率"></progress></div>`;
+      <span>${position}</span>${etaText(tr,seq)}<progress value="${load}" max="100" aria-label="载客率"></progress></div>`;
   }).join('');
 }
 function renderOps(){
@@ -173,7 +173,7 @@ function renderOps(){
       <div class="op-stat">今日车辆成本 <b>${t.trainCost.toFixed(2)} 万</b></div>`;
     html+=G.lines.map(l=>`<button data-route="${l.id}" aria-current="${G.selectedLine===l.id}" class="row" style="border-left:4px solid ${l.color}"><strong>${l.no} 号线</strong><b>${l.active?running(l)+' / '+l.trains.length+' 列运行':l.building?'施工中':'已停运'}</b><small>${l.active?'早 / 平 / 晚　'+SHIFTS.map((_,i)=>duty(l,i)).join(' / ')+'　满载率 '+Math.round(lineLoad(l)*100)+'%':'点击查看线路'}</small></button>`).join('');
     const current=lineById(G.selectedLine);
-    if(current?.active)html+=trainBoard(current);
+    if(current?.active)html+=trainBoard(current)+segmentBoard(current);
   }else{
     const flow=tab==='flow';
     const rows=served.map(s=>({s,ss:G.stationState[s.id]}));

@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.2';
-const APP_VERSION_NAME = '街巷与地标';
+const APP_VERSION = '1.9.3';
+const APP_VERSION_NAME = '行车与客流';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    compare:['1.9.2','chengdu','blank','service'],tags:['成都地理线网','行车间隔','闰年'],
+    summary:'在两张成都地图选取真实站序，在三张地图查看列车到站预测、发车间隔和区间压力。',
+    groups:[
+      {title:'成都两种模式',items:['在「线网」中打开成都地理线网，可按线路、起点、终点导入草案。参考视图采用站点经纬度，经营底图仍为示意。']},
+      {title:'全地图更新',items:['调度页跟踪最近两班同向列车间隔与各区间最近发车满载率。保留高倍速跨站剩余时间，调整行驶与停站时长。','每四年增加 2 月 29 日，整百年只在能被 400 整除时置闰。对比图改用离线 WebP。']}
+    ]
+  },
+  {
+    version:'1.9.2',name:'街巷与地标',date:'2026-12-17',
     compare:['1.9.1','oldtown','campus','canal','lights'],
     tags:['街巷','地标导览','四季积雪'],
     summary:'从钟楼老街逛到水乡河埠。在线网 → 前往片区中选择地标，直接放大到街区。',
@@ -456,3 +465,5 @@ const CHANGELOG = [
     ]
   }
 ];
+
+globalThis.bundledGallery=["1.9.3", "1.9.2", "1.9.1", "1.9.0"];
