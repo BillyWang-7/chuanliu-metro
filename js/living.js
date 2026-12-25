@@ -69,23 +69,39 @@ function paintSettlements(c) {
   }
   c.restore();
 }
+// 只在画出来的环路和主干道上行驶。近邻连线属于乡间底图，可能被后续街区覆盖。
+function trafficPose(index,t){
+  if(index<ringRoads.length){
+    const [x,y,a,b,r]=ringRoads[index],u=t*2*Math.PI;
+    const dx=a*Math.cos(u),dy=b*Math.sin(u);
+    return [x+dx*Math.cos(r)-dy*Math.sin(r),y+dx*Math.sin(r)+dy*Math.cos(r),
+      r+Math.atan2(b*Math.cos(u),-a*Math.sin(u))];
+  }
+  const road=arterials[index-ringRoads.length],s=t*(road.length-1);
+  const j=Math.min(road.length-2,Math.floor(s)),[x,y]=road[j],[xx,yy]=road[j+1];
+  return [x+(s-j)*(xx-x),y+(s-j)*(yy-y),Math.atan2(yy-y,xx-x)];
+}
 function drawTraffic(c,nf) {
   if(cam.zoom<.24)return;
   c.save();
   const p=worldToScreen(0,0);
   c.translate(p.x,p.y);c.scale(cam.zoom,cam.zoom);
-  const cars=shiftAt(G.hour)===1?2:4;
-  avenues.forEach(({a,dx,dy,len,angle},i)=>{
+  const cars=shiftAt(G.hour)===1?21:34;
+  if(cam.zoom>.58)for(let i=0;i<ringRoads.length+arterials.length;i++){
     for(let k=0;k<cars;k++){
-      let t=(G.clock*(23+i%13)/len+i*.137+k*.27)%1;
-      if(k%2)t=1-t;
-      const x=a[0]+dx*t,y=a[1]+dy*t;
-      if(x<cam.x-view.w/cam.zoom||x>cam.x+view.w/cam.zoom||Math.abs(y-cam.y)>view.h/cam.zoom)continue;
-      c.save();c.translate(x,y);c.rotate(angle+(k%2?Math.PI:0));
-      c.fillStyle=['#b35639','#3c6978','#d49b36','#374c54'][(i+k)%4];
-      c.fillRect(-4,.2,8,3.6);c.fillStyle=nf>.25?'#ffda74':'#e2edea';c.fillRect(1,.6,2,2.8);c.restore();
+      const phase=(G.clock*(.017+i*.0007+k%3*.0006)+i*.137+k*.618034)%1;
+      const [x,y,angle]=trafficPose(i,k%2?1-phase:phase);
+      const sx=x*cam.zoom+p.x,sy=y*cam.zoom+p.y;
+      if(sx< -10||sx>view.w+10||sy< -10||sy>view.h+10||hiddenRoad(x,y))continue;
+      c.save();c.translate(x,y);c.rotate(angle+(k%2?Math.PI:0));c.translate(0,1.7);
+      c.fillStyle='#27364247';c.fillRect(-2.5,-.8,5.7,2.3);
+      c.fillStyle=['#b45237','#436573','#f3efe1','#d69b48','#617477'][(i+k)%5];
+      c.beginPath();c.roundRect(-2.8,-1.05,5.6,2.1,.7);c.fill();
+      c.fillStyle='#284651';c.fillRect(.8,-.85,.75,1.7);c.fillRect(-1.8,-.85,.55,1.7);
+      if(nf>.25){c.fillStyle='#fff2a7';c.fillRect(2,-.9,.9,1.8);c.fillStyle='#ff6347';c.fillRect(-2.8,-.8,.5,1.6)}
+      c.restore();
     }
-  });
+  }
   // 沿东部外海航行的货轮，速度与游戏时间一致。
   for(let i=0;i<12;i++){
     const y=(i*421+G.clock*18)%5000,x=4580+i%4*99;

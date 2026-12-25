@@ -50,7 +50,7 @@
       </div>
     </div>
 
-    <select id="weather" aria-label="天气与普通进站需求"></select>
+    <div class="climate-box"><select id="weather" aria-label="天气与普通进站需求"></select><small id="climate"></small></div>
     <div class="time-box">
       <div class="time-main"><span id="stat-day">第 1 天</span><i></i><span id="stat-clock">06:00</span></div>
       <div class="time-sub"><span class="period-dot" id="period-dot"></span><span id="stat-period">清晨首班</span></div>
@@ -74,7 +74,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">1.9.1</span>
+      <span class="version-dot"></span><span id="version-label">1.9.2</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -127,7 +127,7 @@
         <span class="btn-site-hint">地图选点</span>
       </button>
 
-      <details id="district-menu" open><summary>前往片区</summary><div id="districts" hidden></div></details>
+      <details id="district-menu" open><summary>前往片区</summary><div id="districts" hidden></div><select id="sights" aria-label="云栖地标导览"></select></details>
       <section id="service" hidden></section>
       <section class="side-section zone-section hidden" id="zone-section">
         <div class="sec-head">
@@ -157,7 +157,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.1 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.2 日志</button>
       </div>
     </aside>
 
@@ -264,7 +264,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.1</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.2</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -342,7 +342,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.1</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.2</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -390,6 +390,7 @@
 <script src="js/operations.js"></script>
 <script src="js/living.js"></script>
 <script src="js/weather.js"></script>
+<script src="js/streets.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/commute.js"></script>
 </body>

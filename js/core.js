@@ -107,6 +107,7 @@ function strokeSmooth(ctx, pts, color, width, opt) {
 }
 
 function drawRoad(ctx, pts, width, opt) {
+  if(ctx.snowLayer && width>=5)ctx.snowLayer.roads.push([pts,width,opt||{}]);
   opt = opt || {};
   ctx.save();
   ctx.lineCap = 'round';
@@ -281,6 +282,7 @@ function drawRoofBuilding(ctx, x, y, w, h, rot, palette, rng, opt) {
   opt = opt || {};
   ctx.save();
   ctx.translate(x, y); ctx.rotate(rot || 0);
+  registerRoof(ctx,0,0,w,h);
   const shadow = opt.shadow || 'rgba(45,50,40,0.15)';
   // 阴影
   ctx.fillStyle = shadow;
@@ -391,6 +393,7 @@ function drawOblique(ctx, x, y, w, d, h, pal, opt) {
   }
   ctx.restore();
   // 顶面
+  registerRoof(ctx,ux,uy,w,d);
   ctx.fillStyle = pal.roof;
   ctx.beginPath();
   ctx.moveTo(bx0 + ux, by0 + uy); ctx.lineTo(bx1 + ux, by0 + uy);

@@ -222,6 +222,7 @@ const NAT_ZONE_KINDS = {
 };
 function natZoneFacilities(ctx, rng) {
   PLANNER_ZONES.forEach((z, zi) => {
+    if(inSight(z.cx,z.cy))return;
     if(urbanAreas.some(([x,y,w,h])=>((z.cx-x)/w)**2+((z.cy-y)/h)**2<.95))return;
     if (z.cx > coastX(z.cy) - 20) return;
     const kinds = NAT_ZONE_KINDS[z.type] || ['blocks'];
@@ -248,9 +249,9 @@ function natLandmarks(ctx, rng) {
     ['warehouse',2510,2860],['warehouse',2620,4660],['campus',1950,2460],['campus',2130,2530],
     ['tower',4010,2360],['tower',2650,1880],['tower',2430,2560],['tower',2900,1980]
   ];
-  spots.forEach(([kind, x, y], i) => natFacility(ctx, x, y, kind === 'port' ? 'pier' : kind, i, rng));
+  spots.forEach(([kind, x, y], i) => !inSight(x,y) && natFacility(ctx, x, y, kind === 'port' ? 'pier' : kind, i, rng));
   // 铁路编组站与货场
-  [[2560,1460],[2930,2510],[2510,2860],[3620,3060]].forEach(([x,y]) => {
+  [[2560,1460],[2930,2510],[3620,3060]].forEach(([x,y]) => {
     for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x - 40 + k * 11, y - 20); ctx.lineTo(x - 40 + k * 11, y + 20); ctx.strokeStyle = '#a89a80'; ctx.lineWidth = 2.5; ctx.stroke(); }
     ctx.fillStyle = '#8f968a'; ctx.fillRect(x - 44, y - 24, 88, 4); ctx.fillRect(x - 44, y + 20, 88, 4);
   });
@@ -369,6 +370,7 @@ function paintNational(ctx) {
   });
 
   paintSettlements(ctx);
+  ctx.snowLayer.tiles={};
   paintBoroughs(ctx);
   paintWaterfront(ctx);
   paintBoulevards(ctx);
@@ -433,7 +435,7 @@ function paintNational(ctx) {
   ellipse(2360, 4310, 58, 36, 'rgba(246,246,235,.55)');
   ctx.beginPath(); ctx.moveTo(2310, 4310); ctx.quadraticCurveTo(2360, 4255, 2410, 4310); ctx.quadraticCurveTo(2360, 4365, 2310, 4310);
   ctx.fillStyle = 'rgba(126,171,148,.62)'; ctx.fill(); ctx.strokeStyle = '#8aa58f'; ctx.lineWidth = 3; ctx.stroke();
-  [[2120,430],[1420,360],[3520,3460]].forEach(([x,y]) => {
+  [[2120,430],[1420,360]].forEach(([x,y]) => {
     ctx.beginPath(); ctx.moveTo(x - 30, y + 20); ctx.lineTo(x, y - 26); ctx.lineTo(x + 30, y + 20); ctx.closePath();
     ctx.fillStyle = '#c9b58b'; ctx.fill(); ctx.strokeStyle = '#9c8a68'; ctx.lineWidth = 3; ctx.stroke();
     ctx.beginPath(); ctx.arc(x, y - 34, 10, 0, Math.PI * 2); ctx.strokeStyle = '#8c9c8c'; ctx.lineWidth = 3; ctx.stroke();

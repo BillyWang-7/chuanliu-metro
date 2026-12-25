@@ -281,7 +281,7 @@ function freshGame(cityId) {
     cityId, city,
     selfBuild,
     cash: city.startCash,
-    sky:"auto",
+    sky:"auto",snow:climates.map(()=>0),
     day: city.startDay || 1,
     hour: city.startHour || 6,
     clock: 0,
@@ -373,7 +373,7 @@ function serializeGame() {
     commissions: Object.fromEntries(G.jobs.map(j => [j.key,j.count])),
     cityId: G.cityId,
     cash: Math.round(G.cash * 10) / 10,
-    sky:G.sky,
+    sky:G.sky,snow:G.snow.slice(),
     day: G.day,
     hour: G.hour,
     clock: G.clock,
@@ -448,6 +448,7 @@ function applySavedGame(saved) {
   }
   G.cash = saved.cash != null ? saved.cash : G.cash;
   G.day = saved.day || 1;
+  G.snow=climates.map((_,i)=>clamp(Number(saved.snow?.[i])||0,0,22));
   G.sky=skies[saved.sky]?String(saved.sky):"auto";
   G.hour = clamp(saved.hour != null ? saved.hour : 6, 0, 23.999);
   G.clock = saved.clock || 0;
@@ -925,10 +926,11 @@ function finishDay() {
 function simulate(dt) {
   if (!G) return;
   const dh = dt / HOUR_SECONDS;
+  advanceSnow(dh);
   G.hour += dh;
   G.clock += dh;
   const weekend = isWeekend(G.day);
-  const env = serviceEnvelope(G.hour), rainDemand=1+skies[forecast()][1]/100;
+  const env = serviceEnvelope(G.hour), regional=conditions();
   // 1. 各站生成出行需求
   if (env > 0.02) {
     for (const st of G.city.stations) {
@@ -936,7 +938,7 @@ function simulate(dt) {
       if (!adj || !adj.length) { G.spawnAcc[st.id] = 0; continue; }
       const ss = G.stationState[st.id];
       const f = demandFactors(st.type, G.hour, weekend);
-      const rate = st.demand * rainDemand * (1+benefit(ss).origin) * f.o * (1 + 0.28 * (ss.level - 1)) * env * (G.disruptSet && G.disruptSet.has(st.id) ? 0.78 : 1);
+      const rate = st.demand * (1+regional[climateAt(st.x,st.y)].lift/100) * (1+benefit(ss).origin) * f.o * (1 + 0.28 * (ss.level - 1)) * env * (G.disruptSet && G.disruptSet.has(st.id) ? 0.78 : 1);
       G.spawnAcc[st.id] = (G.spawnAcc[st.id] || 0) + rate * dh;
       let guard = 0;
       while (G.spawnAcc[st.id] >= 1 && guard++ < 24) {
@@ -1816,6 +1818,8 @@ function render(now) {
   const bs = bgScaleFor(G.cityId);
   ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
 
+  drawSnow(ctx);
+  if(G.cityId==='yunqi')drawSights(ctx,false);
   if(G.metro && (G.tab!=='network'||G.draft||G.ext)){
     ctx.fillStyle='rgba(255,252,237,.26)';ctx.fillRect(tl.x,tl.y,mw,mh);
   }
@@ -1843,6 +1847,7 @@ function render(now) {
   }
   if (G.city.selfBuild && (G.cityId!=='yunqi'||G.planSite||G.zoneFocus)) drawPlannerZones(ctx, now, nf);
   cityLights(ctx,nf);
+  if(G.cityId==='yunqi'&&nf>.05)drawSights(ctx,true,nf);
   drawLivingCity(ctx,nf);
   ctx.save();ctx.beginPath();ctx.rect(tl.x,tl.y,mw,mh);ctx.clip();drawSky(ctx,now,nf);ctx.restore();
   drawCorridorHighlight(ctx, now);

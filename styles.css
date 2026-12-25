@@ -2342,3 +2342,8 @@ body { background: #ece5d6; }
 #comparison:not(.large) figure{max-width:min(100%,calc((100vh - 448px)*1.6));margin:9px auto 0}
 #comparison:not(.large){min-width:0}
 @media(max-height:600px){#comparison:not(.large) figure{max-width:100%}}
+#sights{display:none}
+.in-yunqi #sights{display:block;width:100%;margin-top:6px;padding:6px 9px;background:#f8f4e7;border:1px solid #cfdbcf;color:#135953;border-radius:5px;font-size:12px;cursor:pointer}
+.climate-box{display:grid;justify-items:center;gap:3px;flex:none}
+.climate-box #weather{padding:3px 5px;width:119px}
+#climate{color:#40605a;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}

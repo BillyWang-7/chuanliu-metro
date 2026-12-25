@@ -1,10 +1,21 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.1';
-const APP_VERSION_NAME = '城灯与风雨';
+const APP_VERSION = '1.9.2';
+const APP_VERSION_NAME = '街巷与地标';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    compare:['1.9.1','oldtown','campus','canal','lights'],
+    tags:['街巷','地标导览','四季积雪'],
+    summary:'从钟楼老街逛到水乡河埠。在线网 → 前往片区中选择地标，直接放大到街区。',
+    groups:[
+      {title:'云栖街区',items:['钟楼院落、大学体育场、水乡河街、金融街夜景、南站和港区采用独立绘制的建筑与铺装。']},
+      {title:'四季与积雪',items:['每年 365 天，3–5 月为春，6–8 月为夏，9–11 月为秋，12–2 月为冬。顶部显示镜头中心片区的日期、气温和积雪。','自动天气按地形和季节生成，各站按当地天气计算客流。降雪后推进时间可见屋顶、路肩积雪。手动指定天气会覆盖全城。']},
+      {title:'修复',items:['机动车改沿可见环路和主干道行驶，修复屋顶、河面和绿地上出现彩色短条的问题。']}
+    ]
+  },
+  {
+    version:'1.9.1',name:'城灯与风雨',date:'2026-12-17',
     compare:['1.9.0','dispatch','core','night'],
     tags:['调度','街景','天气'],
     summary:'查看每站候车压力，让备用车应对雨天客流。拖动画面比较两版实机。',

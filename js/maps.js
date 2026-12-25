@@ -10,6 +10,7 @@ function getCityBackground(cityId) {
   if (!CITY_BACKGROUNDS[key]) {
     const world = worldOf(cityId), scale = bgScaleFor(cityId);
     const { canvas, ctx } = createBackgroundCanvas(world.w, world.h, scale);
+    ctx.snowLayer=roofLayers[key]={scale,tiles:{},roads:[]};
     if (key === 'chengdu') paintChengdu(ctx);
     else if (key === 'yunqi') paintNational(ctx);
     else paintYunqi(ctx);
@@ -17,6 +18,7 @@ function getCityBackground(cityId) {
     ctx.fillStyle = 'rgba(255,250,240,0.025)';
     ctx.fillRect(0, 0, world.w, world.h);
     ctx.restore();
+    delete ctx.snowLayer;
     CITY_BACKGROUNDS[key] = canvas;
   }
   return CITY_BACKGROUNDS[key];
