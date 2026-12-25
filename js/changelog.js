@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.5';
-const APP_VERSION_NAME = '街区生长';
+const APP_VERSION = '1.9.6';
+const APP_VERSION_NAME = '片区与风雨';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    compare:['1.9.5','density','desktop','showers','dust'],tags:['局地天气','高分屏','街区减密'],
+    summary:'天气随片区逐渐变化，密集站区共用开发空间，界面按窗口和显示缩放调整。',
+    groups:[
+      {title:'局地风雨',items:['天气只调整地图中心所在片区，自动天气按地区错峰过渡。戈壁可出现沙尘暴。']},
+      {title:'城市与界面',items:['减少老城高楼和重复工地，保留原有成长进度。按可用视口调整画布和面板。']}
+    ]
+  },
+  {
+    version:'1.9.5',name:'街区生长',date:'2026-12-17',
     compare:['1.9.4','board','jinjiang','avenue','skyline','alpine','grown'],tags:['逐站候车','线路改色','街区生长'],
     summary:'把客流和改色放回手边，沿着地铁看街区从工地长成片区中心。',
     groups:[
@@ -484,4 +493,4 @@ const CHANGELOG = [
   }
 ];
 
-globalThis.bundledGallery=["1.9.5", "1.9.4", "1.9.3", "1.9.2", "1.9.1", "1.9.0"];
+globalThis.bundledGallery=["1.9.6", "1.9.5", "1.9.4", "1.9.3", "1.9.2", "1.9.1", "1.9.0"];

@@ -274,7 +274,7 @@ function freshGame(cityId) {
     cityId, city,
     selfBuild,
     cash: city.startCash,
-    sky:"auto",snow:climates.map(()=>0),
+    regionalSky:{},fronts:{},snow:climates.map(()=>0),
     day: city.startDay || 1,
     hour: city.startHour || 6,
     clock: 0,
@@ -366,7 +366,7 @@ function serializeGame() {
     commissions: Object.fromEntries(G.jobs.map(j => [j.key,j.count])),
     cityId: G.cityId,
     cash: Math.round(G.cash * 10) / 10,
-    sky:G.sky,snow:G.snow.slice(),
+    regionalSky:{...G.regionalSky},snow:G.snow.slice(),
     day: G.day,
     hour: G.hour,
     clock: G.clock,
@@ -446,7 +446,11 @@ function applySavedGame(saved) {
   }
   G.day = saved.day || 1;
   G.snow=climates.map((_,i)=>clamp(Number(saved.snow?.[i])||0,0,22));
-  G.sky=skies[saved.sky]?String(saved.sky):"auto";
+  if(G.cityId!=='yunqi')for(let i=8;i<climates.length;i++)if(saved.snow?.[i]==null)G.snow[i]=G.snow[0];
+  for(const [i,v] of Object.entries(saved.regionalSky||{})){
+    if(climates[i]&&Number.isInteger(v)&&skies[v]&&(v!==9||i==='3'))G.regionalSky[i]=v;
+  }
+  if(saved.sky!=='auto'&&skies[saved.sky])G.regionalSky[G.cityId==='yunqi'?4:0]=+saved.sky;
   G.hour = clamp(saved.hour != null ? saved.hour : 6, 0, 23.999);
   G.clock = saved.clock || 0;
   G.nextLineNo = saved.nextLineNo || 1;

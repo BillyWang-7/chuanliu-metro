@@ -54,8 +54,8 @@ kbd {
 }
 
 .app {
-  width: 100vw;
-  height: 100vh;
+  width: calc(100 * var(--vw,1vw));
+  height: calc(100 * var(--vh,1vh));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -772,7 +772,7 @@ body.panel-open .map-controls { right: 350px; }
   position: relative;
   z-index: 1;
   width: min(1140px, 100%);
-  max-height: calc(100vh - 24px);
+  max-height: calc(calc(100 * var(--vh,1vh)) - 24px);
   overflow-y: auto;
   padding: 2px 2px 4px;
   scrollbar-width: none;
@@ -894,7 +894,7 @@ body.panel-open .map-controls { right: 350px; }
 .help-dialog {
   position: relative;
   width: min(940px, 100%);
-  max-height: calc(100vh - 36px);
+  max-height: calc(calc(100 * var(--vh,1vh)) - 36px);
   overflow-y: auto;
   padding: 26px 28px 20px;
   border-radius: 22px;
@@ -924,7 +924,7 @@ body.panel-open .map-controls { right: 350px; }
 .victory-dialog {
   position: relative;
   width: min(560px, 100%);
-  max-height: calc(100vh - 32px);
+  max-height: calc(calc(100 * var(--vh,1vh)) - 32px);
   overflow: hidden auto;
   padding: 26px 30px 24px;
   border-radius: 26px;
@@ -1007,7 +1007,7 @@ body.panel-open .map-controls { right: 350px; }
   .feature-list { margin-bottom: 8px; }
   .city-stats { padding-top: 7px; }
   .how-strip { margin-top: 10px; padding: 8px 14px; }
-  .city-dialog { max-height: calc(100vh - 20px); }
+  .city-dialog { max-height: calc(calc(100 * var(--vh,1vh)) - 20px); }
 }
 
 /* ============================ 白纸锦城 · 自建站点模式 ============================ */
@@ -1178,8 +1178,8 @@ body.panel-open .map-controls { right: 350px; }
 .changelog-dialog {
   position: relative;
   width: min(920px, 100%);
-  height: min(660px, calc(100vh - 32px));
-  max-height: calc(100vh - 32px);
+  height: min(660px, calc(calc(100 * var(--vh,1vh)) - 32px));
+  max-height: calc(calc(100 * var(--vh,1vh)) - 32px);
   display: flex;
   flex-direction: column;
   padding: 24px 26px 18px;
@@ -1903,7 +1903,7 @@ body { background: #ece5d6; }
 
 /* 预览区固定 2.12:1（与 js/maps.js 的 PREVIEW_ASPECT 对应）：
    任何窗口比例下预览都是同一张图等比缩放；位图尺寸由 JS 跟随卡片重绘，不会再被拉伸 */
-.city-preview { height: auto; aspect-ratio: 2.12 / 1; max-height: 27vh; }
+.city-preview { height: auto; aspect-ratio: 2.12 / 1; max-height: calc(27 * var(--vh,1vh)); }
 .city-preview canvas { display: block; width: 100%; height: 100%; }
 
 /* 大屏 / 全屏：选城页随窗口放大，不再只剩中间一小块 */
@@ -2200,9 +2200,9 @@ body { background: #ece5d6; }
 #city-modal {background:#ede9de;padding:0 24px;overflow-y:auto}
 #city-modal .city-bg-lines,#city-modal .onboard-top,#city-modal .feature-list,
 #city-modal .how-step,#city-modal .how-arrow {display:none}
-#city-modal .city-dialog {width:min(94vw,1580px);padding:18px 0 10px}
-#city-modal .onboard-head {min-height:185px;height:clamp(185px,32vh,430px);background:linear-gradient(90deg,#062f35b8,transparent 48%),url("assets/yunqi.webp") center 53%/cover;border-radius:16px;display:flex;flex-direction:column;justify-content:center;padding:0 4%;box-shadow:0 3px 10px #213f3e15}
-#city-modal .onboard-head h1 {font:900 clamp(44px,4.8vw,88px)/1.2 var(--font-serif);letter-spacing:.1em;margin:8px 0;color:#fff6db;text-shadow:0 3px 22px #083c44}
+#city-modal .city-dialog {width:min(calc(94 * var(--vw,1vw)),1580px);padding:18px 0 10px}
+#city-modal .onboard-head {min-height:185px;height:clamp(185px,calc(32 * var(--vh,1vh)),430px);background:linear-gradient(90deg,#062f35b8,transparent 48%),url("assets/yunqi.webp") center 53%/cover;border-radius:16px;display:flex;flex-direction:column;justify-content:center;padding:0 4%;box-shadow:0 3px 10px #213f3e15}
+#city-modal .onboard-head h1 {font:900 clamp(44px,calc(4.8 * var(--vw,1vw)),88px)/1.2 var(--font-serif);letter-spacing:.1em;margin:8px 0;color:#fff6db;text-shadow:0 3px 22px #083c44}
 #city-modal .onboard-head p {font-size:15px;color:#fff7e5;letter-spacing:.15em;font-weight:600}
 #city-modal .onboard-head .eyebrow {font-size:11px;color:#ffd786;letter-spacing:3px}
 #city-modal .city-close {top:36px;right:18px;background:#fff8e9;color:#18373a;z-index:3}
@@ -2213,7 +2213,7 @@ body { background: #ece5d6; }
 #city-modal .city-card {border:1px solid #d6d4c8;box-shadow:0 4px 14px #1e403810;border-radius:14px;background:#fffdf6}
 #city-modal .city-card:hover {box-shadow:0 8px 25px #183b3933;border-color:var(--accent)}
 #city-modal .city-body {padding:15px 19px}
-#city-modal .city-preview {max-height:24vh;background:#f6f4e9}
+#city-modal .city-preview {max-height:calc(24 * var(--vh,1vh));background:#f6f4e9}
 #city-modal .city-title-row h2 {font-size:25px}
 #city-modal .city-tagline {color:#64706c;font-size:13px;font-weight:500;margin:6px 0 12px}
 #city-modal .city-actions {margin-top:8px}
@@ -2221,7 +2221,7 @@ body { background: #ece5d6; }
 #city-modal :is(.how-version,.how-manual) {color:#174043;background:none;border:0;font-weight:600;font-size:12px}
 @media(max-height:820px){
  #city-modal .city-dialog {padding:10px 0}
- #city-modal .onboard-head {height:28vh}
+ #city-modal .onboard-head {height:calc(28 * var(--vh,1vh))}
  #city-modal .city-body {padding:10px 14px}
  #city-modal .city-stats {padding:5px 0}
  #city-modal .city-grid {gap:14px}
@@ -2292,7 +2292,7 @@ body { background: #ece5d6; }
 #sidebar .line-card .line-badge {flex-shrink:0}
 
 /* 线路驾驶台 */
-#detail-panel:has(.line-vitals){width:clamp(340px,28vw,408px);font-variant-numeric:tabular-nums}
+#detail-panel:has(.line-vitals){width:clamp(340px,calc(28 * var(--vw,1vw)),408px);font-variant-numeric:tabular-nums}
 #detail-panel:has(.line-vitals) .panel-head{padding:11px 14px 5px}
 #detail-panel:has(.line-vitals) .panel-head>div{display:flex;align-items:baseline;gap:12px;flex-direction:row-reverse}
 #detail-panel:has(.line-vitals) .tag-row{margin:2px 14px 9px}
@@ -2329,8 +2329,8 @@ body { background: #ece5d6; }
 #comparison input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
 #comparison figure:focus-within{outline:2px solid #eec165}
 #comparison.large{position:absolute;inset:0;margin:0;z-index:20;display:grid;place-content:center}
-#comparison.large header,#comparison.large figure{width:min(94vw,140vh)}
-.changelog-dialog:has(.large#comparison){width:98vw;max-width:98vw;height:98vh;max-height:98vh}
+#comparison.large header,#comparison.large figure{width:min(calc(94 * var(--vw,1vw)),calc(140 * var(--vh,1vh)))}
+.changelog-dialog:has(.large#comparison){width:calc(98 * var(--vw,1vw));max-width:calc(98 * var(--vw,1vw));height:calc(98 * var(--vh,1vh));max-height:calc(98 * var(--vh,1vh))}
 #weather{width:110px;font-size:11.5px}
 #ops .row[aria-current=true]{background:#d6e9df}
 #ops .train-strip{padding:9px 10px;background:#edf3ed;border-radius:6px;margin:6px 0;font-size:12px}
@@ -2339,7 +2339,7 @@ body { background: #ece5d6; }
 .train-strip progress{width:100%;height:6px;accent-color:#16776a}
 .train-strip.hot progress{accent-color:#d55c32}
 .train-strip.hot b{color:#ba4225}
-#comparison:not(.large) figure{max-width:min(100%,calc((100vh - 448px)*1.6));margin:9px auto 0}
+#comparison:not(.large) figure{max-width:min(100%,calc((calc(100 * var(--vh,1vh)) - 448px)*1.6));margin:9px auto 0}
 #comparison:not(.large){min-width:0}
 @media(max-height:600px){#comparison:not(.large) figure{max-width:100%}}
 #sights{display:none}
@@ -2350,15 +2350,15 @@ body { background: #ece5d6; }
 #geo-open,#geo-dialog button,#geo-dialog select{cursor:pointer;background:#e6efe9;border:1px solid #b6cfc3;border-radius:6px;color:#164344;padding:8px;font-size:13px}
 #geo-open{width:100%;margin:5px 0;font-weight:bold}
 .in-yunqi #geo-open{display:none}
-#geo-dialog{margin:auto;background:#fbf9ef;color:#163e40;border:none;border-radius:16px;width:min(1120px,96vw);padding:18px;box-shadow:0 20px 60px #102d3980}
+#geo-dialog{margin:auto;background:#fbf9ef;color:#163e40;border:none;border-radius:16px;width:min(1120px,calc(96 * var(--vw,1vw)));padding:18px;box-shadow:0 20px 60px #102d3980}
 #geo-dialog::backdrop{background:#102c36aa;backdrop-filter:blur(5px)}
 #geo-dialog header,#geo-dialog label{display:flex;align-items:center;gap:12px}
 #geo-dialog header{margin-bottom:14px}
 #geo-dialog header div{margin-right:auto}
 #geo-dialog h2{margin:3px 0;font:700 23px serif}
 #geo-dialog section{display:grid;grid-template-columns:1fr 260px;gap:18px}
-#geo-canvas{display:block;width:100%;height:min(65vh,580px);object-fit:contain;background-color:#edf1e9;background-image:radial-gradient(#c2d5cf 1px,transparent 1px);background-size:21px 21px;border-radius:8px}
-#geo-dialog aside{display:flex;flex-direction:column;gap:10px;height:min(70vh,610px);font-size:13px}
+#geo-canvas{display:block;width:100%;height:min(calc(65 * var(--vh,1vh)),580px);object-fit:contain;background-color:#edf1e9;background-image:radial-gradient(#c2d5cf 1px,transparent 1px);background-size:21px 21px;border-radius:8px}
+#geo-dialog aside{display:flex;flex-direction:column;gap:10px;height:min(calc(70 * var(--vh,1vh)),610px);font-size:13px}
 #geo-dialog select{flex:1;background:white;min-width:0}
 #geo-line{flex:none!important}
 #geo-dialog footer,#geo-dialog small{font-size:11px;color:#55726d;line-height:1.6}
@@ -2410,7 +2410,7 @@ body { background: #ece5d6; }
 #dock-inks:not([hidden])~.dock-body{clear:both}
 #dock-inks:not([hidden])~.dock-blueprints:not(.hidden){padding-top:1px}
 #detail-panel .ink-row+.panel-subhead{margin:9px 13px 3px}
-#detail-panel .platforms{max-height:clamp(102px,18vh,205px);overflow:auto;margin:4px 13px 8px;scrollbar-width:thin}
+#detail-panel .platforms{max-height:clamp(102px,calc(18 * var(--vh,1vh)),205px);overflow:auto;margin:4px 13px 8px;scrollbar-width:thin}
 .platforms>div{grid-template-columns:minmax(82px,1.4fr) 1fr 110px;min-height:24px}
 .platforms .busy{background:#ffe8d3}
 #detail-panel:has(.line-vitals) .schedule{padding:7px 10px;margin:5px 12px}
@@ -2429,3 +2429,10 @@ body { background: #ece5d6; }
 [data-queue]{font-size:11px;font-family:inherit;cursor:pointer;background:transparent;color:#136960;border:0;padding:0 3px}
 [data-queue]:hover{text-decoration:underline}
 #detail-panel .ink-row+.panel-subhead{flex-wrap:wrap;gap:3px}
+
+#climate{font-size:10.5px}
+@media(min-width:1700px){
+ #app .line-card .line-meta,#app .platforms b,#app #weather{font-size:12px}
+ #app .platforms>div{min-height:27px}
+ #app .platforms{max-height:177px}
+}

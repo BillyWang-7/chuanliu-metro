@@ -3,19 +3,44 @@
 const skies=[
   ['☀ 晴',0,''],['☁ 多云',0,'#263e5c19'],['☁ 阴',0,'#28486437'],
   ['☂ 小雨',5,'#26486438'],['☂ 暴雨',14,'#13315568'],['☇ 雷雨',10,'#283c605b'],
-  ['≋ 晨雾',0,'#dce8e74a'],['❄ 飘雪',8,'#e7f4fc31'],['❄ 大雪',12,'#edf7ff40']
+  ['≋ 晨雾',0,'#dce8e74a'],['❄ 飘雪',8,'#e7f4fc31'],['❄ 大雪',12,'#edf7ff40'],['沙尘暴',8,'#b87934a3']
 ];
 const skyMenu=$('#weather');
 skyMenu.innerHTML='<option value="auto">自动</option>'+skies.map(([name,lift],i)=>`<option value="${i}">${name}${lift?' +'+lift+'%':''}</option>`).join('');
-skyMenu.onchange=()=>{G.sky=skyMenu.value;skyMenu.blur();saveGame()};
+function weatherRegion(){return climateAt(cam.x,cam.y)}
+const smoothWeather=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+skyMenu.onchange=()=>{
+  const i=weatherRegion(),next=skyMenu.value;
+  if(next==='9'&&i!==3)return;
+  const before=conditions()[i];
+  if(next==='auto')delete G.regionalSky[i];else G.regionalSky[i]=+next;
+  G.fronts[i]={from:before,at:performance.now(),clock:G.clock};
+  climateKey='';skyMenu.blur();saveGame();
+};
 // 公历闰年周期。气候参数用于游戏模拟，不代表实测气象值。
 const climates=[
-  ['成都盆地',17,10,.28],['西部雪域',-3,11,.33],['北境草原',6,18,.19],
+  ['成都中心',17,10,.28],['西部雪域',-3,11,.33],['北境草原',6,18,.19],
   ['戈壁绿洲',13,17,.06],['云栖主城',14,14,.26],['江南水乡',17,12,.34],
-  ['东海沿岸',19,10,.32],['南境雨林',24,4,.47]
+  ['东海沿岸',19,10,.32],['南境雨林',24,4,.47],
+  ['西北山前',14,10,.37],['城南平原',17,10,.31],['龙泉山',14,10,.33],
+  ['东部新区',18,11,.24],['城北平原',16,10,.26],['城西平原',16,10,.34]
 ];
 function climateAt(x,y){
-  if(G.cityId!=='yunqi')return 0;
+  // 以固定的地形扰动打散笔直的分界，天气、站点和积雪取同一片区。
+  const span=G.cityId==='yunqi'?85:39;
+  const dx=Math.sin(y/127)+.45*Math.cos(y/59+x/105);
+  const dy=Math.cos(x/132)+.55*Math.sin(x/46-y/115);
+  x+=dx*span;y+=dy*span;
+  if(G.cityId!=='yunqi'){
+    const ridge=x+.35*(y-540);
+    if(x<355&&y<410)return 8;
+    if(ridge>1660)return 11;
+    if(ridge>1320&&y<1060)return 10;
+    if(y>700+.11*(x-760))return 9;
+    if(y<245+.06*(x-750))return 12;
+    if(x<510-.18*(y-440))return 13;
+    return 0;
+  }
   if(x<1450&&y<2320)return 1;
   if(y<1400&&x<3650)return 2;
   if(x<1720&&y>=2320)return 3;
@@ -30,40 +55,70 @@ function calendar(day){
   const ordinal=1+(d-Date.UTC(year+2000,0,1))/86400000;
   return {year,days,ordinal,date:m+'月'+d.getUTCDate()+'日',season:['冬','春','夏','秋','冬'][Math.floor(m/3)]};
 }
-let climateKey='',observations;
-function conditions(){
-  const slot=Math.floor(G.hour/6),key=[G.day,slot,G.sky].join('/');
-  if(climateKey===key)return observations;
-  climateKey=key;
-  const {ordinal,days}=calendar(G.day);
+let climateKey='',observations,climateGame;
+const localForecasts=new Map();
+function weatherSample(i,slot){
+  const key=slot*climates.length+i;
+  if(localForecasts.has(key))return localForecasts.get(key);
+  if(localForecasts.size>168)localForecasts.clear();
+  const day=Math.max(1,Math.floor(slot/4)+1),part=(slot%4+4)%4;
+  const {ordinal,days,season}=calendar(day),[,mean,amp,wet]=climates[i];
   const summer=-Math.cos((ordinal-18)*Math.PI*2/days);
-  observations=climates.map(([name,mean,amp,wet],i)=>{
-    const rnd=mulberry32(G.day*8573+i*117);
-    let temp=Math.round(mean+amp*summer+(rnd()-.5)*8+[-3,0,4,1][slot%4]);
-    const r=mulberry32(G.day*853+slot*119+i*235)();
-    const chance=wet*(1+.44*summer);
-    let sky=0;
-    if(G.sky!=='auto'&&skies[G.sky]){
-      sky=+G.sky;
-      if(sky>=7)temp=Math.min(temp,sky===8?-4:-1);
-      if(sky>=3&&sky<=5)temp=Math.max(temp,3);
-    }else if(G.day!==1||slot>=2||i===1){
-      if(r<chance)sky=temp<=0?(r<chance*.28?8:7):temp>=20&&r<chance*.18?5:temp>9&&r<chance*.32?4:3;
-      else if(slot===1&&wet>.2&&r<chance+.11)sky=6;
-      else if(r<chance+.16)sky=2;
-      else if(r<chance+.38)sky=1;
+  const temp=Math.round(mean+amp*summer+(mulberry32(day*8573+i*117)()-.5)*8+[-3,0,4,1][part]);
+  const r=mulberry32(day*853+part*119+i*235)(),chance=wet*(1+.44*summer);
+  let sky=0;
+  if(day!==1||part>=2||i!==4&&i!==0){
+    if(r<chance)sky=temp<=0?(r<chance*.28?8:7):temp>=20&&r<chance*.18?5:temp>9&&r<chance*.32?4:3;
+    else if(i===3&&r>1-(season==='春' ? .17 : .055))sky=9;
+    else if(part===1&&wet>.2&&r<chance+.11)sky=6;
+    else if(r<chance+.16)sky=2;
+    else if(r<chance+.38)sky=1;
+  }
+  const sample={sky,temp};localForecasts.set(key,sample);return sample;
+}
+function airMass(sky,temp){
+  const [,lift]=skies[sky];
+  return {sky,temp,lift,fall:sky===8?2.3:sky===7?.62:0,thaw:sky===0?.12:sky>=3&&sky<=5?.55:.015,weights:skies.map((_,j)=>+(sky===j))};
+}
+function mixAir(a,b,f){
+  if(f>=1)return b;
+  if(f<=0)return a;
+  const value={sky:b.sky,weights:b.weights.map((w,i)=>lerp(a.weights[i],w,f))};
+  for(const key of ['temp','lift','fall','thaw'])value[key]=lerp(a[key],b[key],f);
+  return value;
+}
+function conditions(){
+  const now=performance.now(),changing=Object.keys(G.fronts).length>0;
+  const key=[G.day,Math.floor(G.hour*120),changing?Math.floor(now/30):0].join('/');
+  if(climateGame===G&&climateKey===key)return observations;
+  climateGame=G;climateKey=key;
+  observations=climates.map(([name],i)=>{
+    const hour=(G.day-1)*24+G.hour+(i*1.73%3)-1.5;
+    const slot=Math.floor(hour/6),age=hour-slot*6;
+    const cur=weatherSample(i,slot),prev=weatherSample(i,slot-1);
+    const forced=G.regionalSky[i];
+    let state;
+    if(forced!=null&&skies[forced]&&(forced!==9||i===3)){
+      const temp=lerp(prev.temp,cur.temp,smoothWeather(age/3));
+      state=airMass(forced,forced===7||forced===8?Math.min(temp,forced===8?-4:-1):forced>=3&&forced<=5?Math.max(3,temp):temp);
+    }else{
+      state=mixAir(airMass(prev.sky,prev.temp),airMass(cur.sky,cur.temp),smoothWeather(age/1.8));
+      state.sky=age<.9?prev.sky:cur.sky;
+      if(state.sky===7||state.sky===8)state.temp=Math.min(0,state.temp);
     }
-    return {name,temp,sky,lift:skies[sky][1]};
+    const front=G.fronts[i];
+    if(front){
+      const f=smoothWeather(Math.max((now-front.at)/1700,(G.clock-front.clock)/1.8));
+      if(f>=1)delete G.fronts[i];else state=mixAir(front.from,state,f);
+    }
+    return {...state,name};
   });
   return observations;
 }
-function forecast(){return conditions()[climateAt(cam.x,cam.y)].sky}
+function forecast(){return conditions()[weatherRegion()].sky}
 function advanceSnow(hours){
-  conditions().forEach(({temp,sky},i)=>{
-    const depth=G.snow[i]||0;
-    const gain=sky===8?2.3:sky===7?.62:0;
-    const melt=Math.max(0,temp)*.145+(sky===0?.12:sky>=3&&sky<=5?.55:.015);
-    G.snow[i]=clamp(depth+hours*(gain-melt),0,22);
+  conditions().forEach(({temp,fall,thaw},i)=>{
+    G.snow[i]=clamp((G.snow[i]||0)+hours*(fall-Math.max(0,temp)*.145-thaw),0,22);
   });
 }
 const roofLayers={};
@@ -130,43 +185,84 @@ function drawSnow(c){
     }
   }else{
     for(const [pts,w,opt] of layer.roads){
-      c.beginPath();sPath(c,pts,!!opt.closed);c.lineWidth=w+1;c.strokeStyle='#f9fdff';
-      c.globalAlpha=Math.min(.7,G.snow[0]/10);c.stroke();
+      for(let j=1;j<pts.length+(opt.closed?1:0);j++){
+        const [x,y]=pts[j-1],[a,b]=pts[j%pts.length],n=Math.ceil(Math.hypot(a-x,b-y)/18);
+        for(let k=0;k<n;k++)road(lerp(x,a,k/n),lerp(y,b,k/n),lerp(x,a,(k+1)/n),lerp(y,b,(k+1)/n),w);
+      }
     }
   }
   c.restore();
 }
+// 在世界坐标上取样，低分辨率的云层遮罩经双线性插值，跨区时不切整屏。
+const airCanvas=document.createElement('canvas'),airCtx=airCanvas.getContext('2d');
+const skyTints=skies.map(([, ,s])=>[1,3,5,7].map(i=>parseInt(s.slice(i,i+2),16)||0));
 function drawSky(c,now,nf){
-  const k=forecast(),[label,lift,tint]=skies[k];
+  const met=conditions(),i=weatherRegion(),local=met[i],cal=calendar(G.day);
+  const value=String(G.regionalSky[i]??'auto'),label=skies[local.sky][0];
   const title='自动 · '+label;
   if(skyMenu.options[0].text!==title)skyMenu.options[0].text=title;
-  if(skyMenu.value!==G.sky)skyMenu.value=G.sky;
-  const i=climateAt(cam.x,cam.y),{name,temp}=conditions()[i],cal=calendar(G.day);
-  const line=cal.year+'年 · '+cal.season+' · '+cal.date+'　'+name+' '+temp+'°C'+(G.snow[i]>.05?'　积雪 '+G.snow[i].toFixed(1)+' cm':'');
+  skyMenu.options[10].hidden=i!==3;skyMenu.options[10].disabled=i!==3;
+  if(skyMenu.value!==value)skyMenu.value=value;
+  const line=cal.year+'年 · '+cal.season+' · '+cal.date+'　'+local.name+' '+Math.round(local.temp)+'°C'+(G.snow[i]>.05?'　积雪 '+G.snow[i].toFixed(1)+' cm':'');
   const out=$('#climate');
   if(out.textContent!==line)out.textContent=line;
-  skyMenu.title='第 '+cal.year+' 年 · '+line+' · '+label+' · 普通进站需求 +'+lift+'% · 自动天气每 6 小时更新';
-  if(!k)return;
-  const t=now/1000,w=view.w,h=view.h,rng=mulberry32(729);
-  c.save();c.globalAlpha=1-nf*.58;c.fillStyle=tint;c.fillRect(0,0,w,h);
-  if(k<=2||k===6){
-    for(let i=0;i<12;i++){
-      const r=180+240*rng(),x=(rng()*(w+2*r)+t*(4+rng()*7))%(w+2*r)-r,y=rng()*h;
-      const g=c.createRadialGradient(x,y,0,x,y,r);
-      g.addColorStop(0,k===6?'#ffffff90':'#27485a32');g.addColorStop(1,'#ffffff00');
-      c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+  skyMenu.title=local.name+' · '+label+' · 进站需求 +'+local.lift.toFixed(1)+'% · 仅调整镜头中心所在片区';
+  const w=view.w,h=view.h,t=now/1000,origin=worldToScreen(0,0),z=cam.zoom;
+  const zone=(x,y)=>climateAt((x-origin.x)/z,(y-origin.y)/z);
+  const active=met.slice(G.cityId==='yunqi'?1:0,G.cityId==='yunqi'?8:14);
+  if(!active.some((m,k)=>(G.cityId==='yunqi'||k===0||k>=8)&&m.weights[0]<1))return;
+  const colors=met.map(m=>{
+    const rgba=[0,0,0,0];
+    m.weights.forEach((f,k)=>{
+      if(!f)return;
+      const tint=skyTints[k],a=f*tint[3];
+      for(let j=0;j<3;j++)rgba[j]+=tint[j]*a;
+      rgba[3]+=a;
+    });
+    if(rgba[3])for(let j=0;j<3;j++)rgba[j]/=rgba[3];
+    return rgba;
+  });
+  const W=Math.ceil(w/24),H=Math.ceil(h/24);
+  if(airCanvas.width!==W||airCanvas.height!==H){airCanvas.width=W;airCanvas.height=H}
+  const img=airCtx.createImageData(W,H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const sx=w*(x+.5)/W,sy=h*(y+.5)/H;
+    const j=(y*W+x)*4,m=zone(sx,sy);
+    const drift=6*Math.sin(t*.19+sy*.032),spread=clamp(52*z,28,85);
+    let red=0,green=0,blue=0,alpha=0;
+    for(let k=0;k<9;k++){
+      const q=colors[zone(sx+drift+(k%3-1)*spread,sy+(Math.floor(k/3)-1)*spread)];
+      const weight=q[3]*(k===4?4:k%2?2:1);
+      red+=weight*q[0];green+=weight*q[1];blue+=weight*q[2];alpha+=weight;
     }
-  }else{
-    const snow=k>=7,hard=k===4||k===8,count=Math.min(1600,w*h/(hard?900:2600));
-    c.strokeStyle='#e9faff88';c.lineWidth=1;c.beginPath();
-    for(let i=0;i<count;i++){
-      const d=.4+.9*rng(),y=(rng()*(h+32)+t*d*(snow?48:485))%(h+32)-16;
-      const x=(rng()*(w+40)+t*d*(snow?20:120)+(snow?Math.sin(t+i)*10:0))%(w+40)-20;
-      if(snow){c.moveTo(x+2*d,y);c.arc(x,y,2*d,0,Math.PI*2)}
-      else{const len=d*(hard?22:12);c.moveTo(x,y);c.lineTo(x+len*.25,y+len)}
+    if(!alpha)continue;
+    const ripple=Math.sin(sy*.028+sx*.006-t*.46)+Math.cos(sx*.018-t*.19);
+    img.data[j]=red/alpha;img.data[j+1]=green/alpha;img.data[j+2]=blue/alpha;
+    img.data[j+3]=alpha/16*(1-nf*.48)*(.96+.13*ripple)+met[m].weights[5]*38*Math.exp(-Math.pow((t%11-5)*4,2));
+  }
+  airCtx.putImageData(img,0,0);c.save();c.imageSmoothingEnabled=true;c.drawImage(airCanvas,0,0,w,h);
+  const rng=mulberry32(729);
+  const kinds=[0,1,2].filter(k=>met.some(m=>k===0?m.weights[3]+m.weights[4]+m.weights[5]:k===1?m.weights[7]+m.weights[8]:m.weights[9]));
+  if(!kinds.length){c.restore();return}
+  const dx=[114,18,286],dy=[465,44,12];
+  for(let j=0;j<Math.min(3000,w*h/775);j++){
+    const d=.4+.9*rng(),a=rng()*(w+80),b=rng()*(h+48),u=rng();
+    for(const kind of kinds){
+      const x=(a+t*d*dx[kind]+(kind===1?Math.sin(t+j)*9:0))%(w+80)-40;
+      const y=(b+t*d*dy[kind])%(h+48)-24;
+      const q=met[zone(x,y)].weights;
+      const weight=kind===0?q[3]*.38+q[4]+q[5]*.8:kind===1?q[7]*.38+q[8]:q[9]*.8;
+      if(weight<=u)continue;
+      c.globalAlpha=Math.min(1,5*(weight-u));
+      c.beginPath();
+      if(kind===1){c.fillStyle='#ffffffdc';c.arc(x,y,d*2,0,Math.PI*2);c.fill()}
+      else{
+        const len=d*(kind===2?27:12+10*q[4]);
+        c.strokeStyle=kind===2?(j%2?'#ffe0a182':'#83522767'):'#e9faff94';
+        c.lineWidth=kind===2?1.6:1;c.moveTo(x,y);
+        c.lineTo(x+(kind===2?len:len*.25),y+(kind===2?len*.04:len));c.stroke();
+      }
     }
-    if(snow){c.fillStyle='#ffffffd9';c.fill()}else c.stroke();
-    if(k===5){c.fillStyle='rgba(201,221,255,'+.17*Math.exp(-Math.pow((t%11-5)*4,2))+')';c.fillRect(0,0,w,h)}
   }
   c.restore();
 }

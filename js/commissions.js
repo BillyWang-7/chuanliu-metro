@@ -126,5 +126,6 @@ function drawNavigator() {
 }
 $('#navigator').onclick=e=>{
   const w=worldOf(G.cityId);
-  focusWorld(w.w*e.offsetX/e.target.clientWidth,w.h*e.offsetY/e.target.clientHeight,cam.tzoom);
+  const box=e.target.getBoundingClientRect();
+  focusWorld(w.w*(e.clientX-box.left)/box.width,w.h*(e.clientY-box.top)/box.height,cam.tzoom);
 };

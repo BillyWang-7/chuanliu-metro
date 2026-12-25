@@ -107,8 +107,10 @@ function chengduBlocks(c,blocked){
             for(let k=0;k<4;k++)parks.push([px+rand()*8-4,py+rand()*8-4,2+rand()*2.4]);
             continue;
           }
-          const kind=old?'lane':tower?'glass':type==='university'?'villa':rand()<.35?'villa':'flat';
-          const rise=old?4+rand()*3:tower?15+rand()*(type==='office'?37:19):kind==='villa'?6:8+rand()*12;
+          const variant=mulberry32(lotSeed(px,py))();
+          if(variant<.13){parks.push([px,py,3.5]);continue}
+          const kind=old?'lane':tower&&variant>.4?'glass':type==='university'?'villa':rand()<.4?'villa':'flat';
+          const rise=old?4+rand()*3:kind==='glass'?13+rand()*(type==='office'?24:13):kind==='villa'?6:8+rand()*12;
           if(rand()<.76)parks.push([px+w/nx*.39,py+h/ny*.28,1.2+rand()*1.7]);
           lots.push([px,py,w/nx*(.55+rand()*.26),h/ny*(.41+rand()*.21),rise,kind,a]);
         }
@@ -204,48 +206,78 @@ function stationWorks(c,x,y){
   c.lineWidth=1.5;c.strokeStyle='#ffba32';c.stroke();
   c.lineWidth=.7;c.strokeStyle='#583e30';c.beginPath();c.moveTo(x-9,y-16);c.lineTo(x-9,y-9);c.stroke();
 }
-function developedBlocks(c,nf){
-  if(cam.zoom<.28||G.planSite||G.tab==='growth'&&G.baseView)return;
-  const overview=G.tab==='growth';
-  const sites=[],building=new Set(G.lines.filter(l=>l.building).flatMap(l=>l.stationIds));
-  const used=new Set();
-  for(const s of G.city.stations){
-    const ss=G.stationState[s.id],n=stage(ss),p=worldToScreen(s.x,s.y);
-    if(!n&&!building.has(s.id)&&!G.servedSet.has(s.id))continue;
-    if(p.x<190-90*cam.zoom||p.x>view.w+90*cam.zoom||p.y< -100*cam.zoom||p.y>view.h+130*cam.zoom)continue;
-    for(const lot of parcelsFor(s)){
-      const {x,y,id}=lot;
-      if(id>=[1,3,7,12][n]||G.city.stations.some(a=>Math.hypot(a.x-x,a.y-y)<16))continue;
-      const key=Math.round(x/18)+','+Math.round(y/17);
-      if(used.has(key))continue;
-      used.add(key);sites.push({lot,n,use:ss.use});
+// 跨站点共享间距与高度限制。全图选址后再按镜头裁剪，避免拖动地图时楼群跳动。
+const developmentPlans=new WeakMap();
+function neighborhoodPlan(){
+  const stations=G.city.stations,works=new Set(G.lines.filter(l=>l.building).flatMap(l=>l.stationIds));
+  const signature=stations.map(s=>{
+    const ss=G.stationState[s.id];
+    return [s.id,stage(ss),ss.use,works.has(s.id),G.servedSet.has(s.id)].join('.');
+  }).join('|');
+  const cached=developmentPlans.get(G);
+  if(cached?.signature===signature)return cached.sites;
+  const sites=[],yun=G.cityId==='yunqi',candidates=[];
+  for(const s of stations){
+    const ss=G.stationState[s.id],n=stage(ss);
+    if(!n&&!works.has(s.id)&&!G.servedSet.has(s.id))continue;
+    const nearby=stations.filter(a=>a!==s&&G.servedSet.has(a.id)&&Math.hypot(a.x-s.x,a.y-s.y)<165).length;
+    const quota=[1,1,2,nearby>=3?2:4][n];
+    const owner={count:0,quota,towers:0};
+    const lots=parcelsFor(s);
+    for(const lot of lots){
+      const {x,y,seed}=lot;
+      if(stations.some(a=>Math.hypot(a.x-x,a.y-y)<24))continue;
+      const zone=plannerZoneAtFor(G.cityId,x,y);
+      if(zone?.type==='leisure'||zone?.type==='airport')continue;
+      const old=zone?.type==='tourism'||(!yun&&Math.hypot(x-714,y-430)<142)||(yun&&Math.hypot(x-2330,y-2041)<163);
+      const cbd=zone?.type==='office'||zone?.type==='commercial';
+      const r=mulberry32(seed);
+      const high=n===3&&cbd&&!old&&ss.use!=='homes'&&r()<(ss.use==='shops' ? .92 : .58);
+      const shape=old?(yun&&y>3000?'canal':'lane'):high?'glass':ss.use==='shops'?'shop':r()<.4?'villa':'flat';
+      const h=old?4+r()*4:high?23+r()*15:shape==='villa'?5+r()*4:6+r()*4+n*2.4;
+      const w=old?12+r()*5:10+r()*7,d=6+r()*4;
+      candidates.push({lot,n,owner,shape,h,w,d,high,score:lot.id+.4*r()});
     }
   }
-  const o=worldToScreen(0,0);
-  c.save();c.translate(o.x,o.y);c.scale(cam.zoom,cam.zoom);
-  for(const {lot:{x,y,angle,seed,id},n,use} of sites.sort((a,b)=>a.lot.y-b.lot.y)){
+  candidates.sort((a,b)=>a.score-b.score);
+  for(const b of candidates){
+    const {x,y}=b.lot;
+    if(b.owner.count>=b.owner.quota||b.high&&b.owner.towers)continue;
+    if(sites.some(a=>Math.hypot(a.lot.x-x,a.lot.y-y)<(!a.n&&!b.n?154:a.high&&b.high?124:a.high||b.high?55:36)))continue;
+    sites.push(b);b.owner.count++;if(b.high)b.owner.towers++;
+  }
+  sites.sort((a,b)=>a.lot.y-b.lot.y);
+  developmentPlans.set(G,{signature,sites});return sites;
+}
+function developedBlocks(c,nf){
+  if(cam.zoom<.28||G.planSite||G.tab==='growth'&&G.baseView)return;
+  const overview=G.tab==='growth',o=worldToScreen(0,0),z=cam.zoom;
+  c.save();c.translate(o.x,o.y);c.scale(z,z);
+  for(const {lot:{x,y,angle,seed},n,h,w,d,shape} of neighborhoodPlan()){
+    if(x*z+o.x<230||x*z+o.x>view.w+55||y*z+o.y< -45||y*z+o.y>view.h+120)continue;
     c.save();c.translate(x,y);c.rotate(angle);
     if(overview){
-      c.shadowColor='#ffbf26';c.shadowBlur=6;c.fillStyle='#ffce56';
-      c.fillRect(-11,-9,22,18);c.shadowBlur=0;
+      c.fillStyle='#ffd254aa';c.beginPath();c.ellipse(0,0,15,10,0,0,Math.PI*2);c.fill();
+      c.strokeStyle='#ae6428';c.lineWidth=1;c.stroke();
     }
     if(!n)stationWorks(c,0,0);
     else{
-      const r=mulberry32(seed),office=use==='shops'||use!=='homes'&&id%3===0;
-      const h=6+n*(office?9+r()*8:4+r()*5);
-      c.fillStyle='#b0bd94';c.fillRect(-9,-7,18,14);
-      blockHouse(c,0,0,12+r()*4,8+r()*3,h,n===1&&!office?'villa':office?'glass':'flat',seed,nf,G.snow[climateAt(x,y)]);
-      if(overview){
-        c.strokeStyle='#fff2a1';c.lineWidth=1.5;
-        c.strokeRect(-h*.25-7,-h*.66-5,14,10);
+      const snow=G.snow[climateAt(x,y)];
+      blockHouse(c,0,0,w,d,h,shape,seed,nf,snow);
+      if(shape==='shop'){
+        c.fillStyle=seed%2?'#c34f2e':'#18655b';c.fillRect(-w/2,d/2-2,w,1.6);
+        c.fillStyle='#fff1dc';for(let i=-w/2;i<w/2-1;i+=3)c.fillRect(i,d/2-2,1,1.6);
+      }else if(shape==='lane'||shape==='canal'){
+        blockHouse(c,-w*.44,d*.56,4,6,h*.75,shape,seed+13,nf,snow);
       }
-      if(nf>.15){c.fillStyle='#ffe391';c.fillRect(-6,6,3,1.5);c.fillRect(5,6,3,1.5)}
+      if(overview){
+        c.strokeStyle='#fff2a1';c.lineWidth=1.3;c.strokeRect(-h*.25-w/2,-h*.66-d/2,w,d);
+      }
     }
     c.restore();
   }
   c.restore();
 }
-
 // 平原上的林盘和灌渠。以小路串联院落，在城区外自然收疏。
 function farmClusters(c){
   const r=mulberry32(89733);

@@ -739,10 +739,9 @@ function updateSiteCard() {
   G.site.info = info;
   const over = G.cash < info.cost;
   // 浮卡紧跟标记：默认放在右下方，越界时换到左侧 / 上方
-  const stage = $('#stage').getBoundingClientRect();
-  const cvs = canvasEl.getBoundingClientRect();
+  const stage={width:view.w,height:view.h};
   const p = worldToScreen(G.site.x, G.site.y);
-  const sx = p.x + cvs.left - stage.left, sy = p.y + cvs.top - stage.top;
+  const sx=p.x,sy=p.y;
   el.classList.remove('hidden');
   const W = el.offsetWidth || 244, H = el.offsetHeight || 132;
   let x = sx + 28, y = sy + 20;
@@ -790,10 +789,9 @@ function updateHoverTip() {
     el.innerHTML = `<b>${s.name}</b> · ${meta.label}${s.preset ? ' · 既有站' : (s.custom ? ' · 自建站' : '')}<br>${lines.length ? dots : '尚未接入线路'}<small>候车 ${waiting} 人 · 点击查看详情</small>`;
   }
   el.classList.remove('hidden');
-  const stage = $('#stage').getBoundingClientRect();
-  const cvs = canvasEl.getBoundingClientRect();
+  const stage={width:view.w,height:view.h};
   const p = worldToScreen(s.x, s.y);
-  const sx = p.x + cvs.left - stage.left, sy = p.y + cvs.top - stage.top;
+  const sx=p.x,sy=p.y;
   const W = el.offsetWidth || 190, H = el.offsetHeight || 58;
   let x = sx + 16, y = sy - H - 14;
   if (x + W > stage.width - 8) x = sx - 16 - W;
@@ -1055,10 +1053,16 @@ function closeVictory() {
 function resizeCanvas() {
   const stage = $('#stage');
   if (!stage || !canvasEl) return;
-  const rect = stage.getBoundingClientRect();
-  view.w = Math.max(320, Math.round(rect.width));
-  view.h = Math.max(240, Math.round(rect.height));
-  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  // 使用浏览器逻辑视口，系统已设置的缩放只计入画布像素密度。
+  const scale=clamp(Math.min(innerWidth/1680,innerHeight/945),.8,2.5);
+  const uiScale=innerWidth>=1240&&innerHeight>=690?Math.max(1,scale):Math.min(1,innerWidth/1240,innerHeight/690);
+  const app=$('#app');
+  app.style.zoom=uiScale;
+  app.style.setProperty('--vw',innerWidth/uiScale/100+'px');
+  app.style.setProperty('--vh',innerHeight/uiScale/100+'px');
+  view.w = Math.max(320,stage.clientWidth);
+  view.h = Math.max(240,stage.clientHeight);
+  view.dpr = Math.min(Math.sqrt(9000000/(view.w*view.h)),(window.devicePixelRatio||1)*uiScale);
   canvasEl.width = Math.round(view.w * view.dpr);
   canvasEl.height = Math.round(view.h * view.dpr);
   if (G) {
@@ -1068,7 +1072,7 @@ function resizeCanvas() {
 }
 function relPos(e) {
   const r = canvasEl.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
+  return {x:(e.clientX-r.left)*view.w/r.width,y:(e.clientY-r.top)*view.h/r.height};
 }
 function handleCanvasClick(sx, sy) {
   if (!G) return;
@@ -1142,7 +1146,7 @@ function bindEvents() {
     const b=e.target.closest('[data-queue]');if(!b)return;
     const list=$('.platforms');
     const row=[...list.children].find(r=>r.dataset.platform===b.dataset.hot);
-    list.scrollTop=row?row.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop:0;
+    list.scrollTop=row?(row.getBoundingClientRect().top-list.getBoundingClientRect().top)*list.offsetHeight/list.getBoundingClientRect().height+list.scrollTop:0;
   });
   $('#show-zones').onclick=()=>{G.showZones=!G.showZones;renderSidebar(true)};
   const siteBtn = $('#btn-build-site');
@@ -1481,7 +1485,7 @@ window.addEventListener('DOMContentLoaded', init);
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;
