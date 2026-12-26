@@ -1777,7 +1777,7 @@ function paintBaseView(ctx,bg,world,tl,mw,mh){
   const width=Math.min(view.w,tl.x+mw)-x,height=Math.min(view.h,tl.y+mh)-y;
   const sx=bg.width/mw,sy=bg.height/mh;
   if(width>0&&height>0)ctx.drawImage(bg,(x-tl.x)*sx,(y-tl.y)*sy,width*sx,height*sy,x,y,width,height);
-
+  drawCentralDetail(ctx,tl);
 }
 function render(now) {
   if (!G || !view.w) return;

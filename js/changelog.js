@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.10';
-const APP_VERSION_NAME = '街道与街坊';
+const APP_VERSION = '0.1.9.11';
+const APP_VERSION_NAME = '近看成都';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-27',
+    compare:['0.1.9.10','parks','central','evening'],tags:['成都高清街景','按需加载'],
+    summary:'两张成都地图的中心城区与城南走廊增加高清近景，远景和线网操作保持原有方式。',
+    groups:[
+      {title:'道路与楼宇',items:['使用地标直达查看人民公园、天府广场或金融城，放大后可看清屋瓦、道路边缘和树冠。']},
+      {title:'性能与容错',items:['仅加载当前视野附近的高清分片，缩远或退出成都时释放游戏持有的分片引用。缺图时保留原底图。']}
+    ]
+  },
+  {
+    version:'0.1.9.10',name:'街道与街坊',date:'2026-12-27',
     compare:['0.1.9.9','courts','atlas'],tags:['成都老城','街景导览','线网优先'],
     summary:'重画宽窄巷子和人民公园。三张地图都可切换城市与线网视图，跳转地标后能回到原视野。',
     groups:[

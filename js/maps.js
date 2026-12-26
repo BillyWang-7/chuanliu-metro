@@ -298,3 +298,41 @@ function renderCityPreview(canvas, cityId) {
   foot.addColorStop(0, 'rgba(245,239,228,0)'); foot.addColorStop(1, 'rgba(244,238,226,0.42)');
   c.fillStyle = foot; c.fillRect(0, ch*0.78, cw, ch*0.22);
 }
+
+// 成都中央城区。分片由 tools/detail-tiles.cjs 从相同矢量画法离线导出。
+const centralGrid={x:456,y:248,w:192,h:160,cols:3,rows:4,scale:6};
+const centralCache=new Map();
+function drawCentralDetail(c,tl){
+  const z=cam.zoom,d=view.dpr,px=z*d;
+  if(bgKeyFor(G.cityId)!=='chengdu'||px<=2.25||z<1.6){
+    centralCache.clear();return;
+  }
+  const {x,y,w,h,cols,rows}=centralGrid;
+  const left=tl.x+z*x,top=tl.y+z*y;
+  // 整像素共享边界，不让两张半透明边缘叠出细缝。平移时只保留一小圈余量。
+  c.save();c.resetTransform();
+  c.globalAlpha=Math.min(1,(px-2.25)/.7);
+  c.imageSmoothingQuality='low';
+  for(let i=0;i<cols*rows;i++){
+    const a=left+(i%cols)*w*z,b=top+Math.floor(i/cols)*h*z;
+    if(a>view.w+64||b>view.h+64||a+w*z< -64||b+h*z< -64){
+      centralCache.delete(i);continue;
+    }
+    let tile=centralCache.get(i);
+    if(!tile){
+      const image=new Image();
+      tile={image,ready:false};
+      centralCache.set(i,tile);
+      image.decoding='async';
+      image.src='assets/central/'+i+'.webp';
+      image.decode().then(()=>{
+        if(centralCache.get(i)!==tile)return;
+        tile.ready=true;baseViewCache.key=null;
+      }).catch(()=>{ /* 离线素材缺失时仍显示原有底图。 */ });
+    }
+    if(!tile.ready)continue;
+    const u=Math.round(a*d),v=Math.round(b*d);
+    c.drawImage(tile.image,u,v,Math.round((a+w*z)*d)-u,Math.round((b+h*z)*d)-v);
+  }
+  c.restore();
+}
