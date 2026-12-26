@@ -6,7 +6,11 @@ function recordDeparture(line,t,time){
   const seq=lineSeq(line),key=seq[t.atIdx]+'>'+seq[t.toIdx];
   const samples=line.service??={};
   const old=samples[key];
-  const sample={time,load:Math.round(100*t.riders.length/t.capacity)};
+  // 只统计本次实际满载发车后，仍在等同线同方向的乘客。收车不载客，不算一次服务。
+  if(t.retiring)return;
+  const remaining=t.riders.length<t.capacity?0:G.stationState[seq[t.atIdx]].waiting.reduce((sum,r)=>
+    sum+Number(r.route.lines[r.leg]===line.id&&r.route.stations[r.leg+1]===seq[t.toIdx]),0);
+  const sample={time,load:Math.round(100*t.riders.length/t.capacity),left:remaining*RIDERS_PER_TRIP};
   if(old){
     // 同一模拟步中多车出发，按实际离站时刻排序。
     if(old.time>time){

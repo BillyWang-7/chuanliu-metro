@@ -374,8 +374,9 @@ function linePanelHTML(line) {
       <div><span>建议运力</span><strong>${rec} 列</strong></div>
     </div>
     <div class="ink-row">${quickInks(line.color)}<details class="line-tools"><summary>全部颜色 · 编号</summary><div class="panel-ident">${identHTML(line.no,line.color)}</div></details></div>
-    <div class="panel-subhead"><span>${line.active?"逐站候车 · 本线":"停靠站序"}${line.loop?" ↺":""}</span><button type="button" data-queue hidden></button></div>
-    <div class="platforms">${seq.map(id=>`<div data-platform="${id}"><span>${G.city.stationMap[id].name}</span><meter ${line.active?"":"hidden"} min="0" max="100" high="80" optimum="0"></meter><b></b></div>`).join('')}</div>
+    <div class="panel-subhead"><span>${line.active?"本线人数 / 全站占用":"停靠站序"}${line.loop?" ↺":""}</span><button type="button" data-queue hidden></button></div>
+    <div class="platforms">${seq.map(id=>`<div data-platform="${id}"><button type="button" data-watch-stop="${id}" ${line.active?"":"disabled"}>${G.city.stationMap[id].name}</button><meter ${line.active?"":"hidden"} min="0" max="100" high="80" optimum="0"></meter><b></b></div>`).join('')}</div>
+    ${line.active?watchPanel():""}
     ${scheduleHTML(line)}
     ${line.forecast || (!line.building && line.openCount && line.openCount < line.stationIds.length) ? `<div class="panel-phase"><span class="panel-subhead"><span>工程进度</span><em>经典成都</em></span>
       ${line.forecast ? `<p>可研评审 <b>${line.forecast.grade} 级</b> · 预测日均 ${fmtWan(line.forecast.daily)} 人次 · 通车补贴 ${fmtMoney(line.forecast.subsidy)}${line.forecastPaid ? '（已到账）' : ''}</p>` : ''}
@@ -979,7 +980,7 @@ function closeHelp() {
 
 /* ============================ 版本日志 ============================ */
 function currentAppVersion() {
-  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.1.9.8';
+  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.1.9.9';
 }
 function syncVersionLabels() {
   const v = currentAppVersion();
@@ -1532,7 +1533,7 @@ window.addEventListener('DOMContentLoaded', ()=>{
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;

@@ -32,6 +32,7 @@ const assert=require('node:assert/strict');
     await p.click('[data-shift="1"][data-delta="-1"]');
     await p.evaluate(()=>{for(let i=0;i<2;i++)simulate(.05);$('#toasts').replaceChildren()});
     assert.deepEqual(await p.evaluate(()=>[...SHIFTS.map((_,i)=>duty(G.lines[0],i)),running(G.lines[0])]),[2,1,2,1]);
+    await p.evaluate(()=>{document.querySelector('#detail-panel').scrollTop=0;updateCamera(3)});
     await shot('dispatch');
     await p.evaluate(()=>{for(let i=0;i<42;i++)simulate(.05)});
     assert.equal(await p.evaluate(()=>running(G.lines[0])),2);

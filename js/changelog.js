@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.8';
-const APP_VERSION_NAME = '城市肌理';
+const APP_VERSION = '0.1.9.9';
+const APP_VERSION_NAME = '看懂一座站';
 const CHANGELOG = [
   {
-    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-26',
+    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-27',
+    compare:['0.1.9.8','platform','dispatch'],tags:['换乘压力','方向追踪','调车复盘'],
+    summary:'把全站拥挤和本线排队分开看。点选车站，追踪同方向发车后的滞留变化。',
+    groups:[
+      {title:'站台',items:['逐站列出本线人数与全站占用率，点击站名锁定观察，点击方向切换，点击定位回到地图。']},
+      {title:'调度',items:['调整当前时段配车后，保留同向上次发车的满载滞留人数，对照调整后最近一次发车。数据为观察值，不代表因果。旧档从下一次发车开始采样。']}
+    ]
+  },
+  {
+    version:'0.1.9.8',name:'城市肌理',date:'2026-12-26',
     compare:['1.9.7','tianfu','afterdark','directory','frequency'],tags:['城南地标','线网检索','雨天绘制'],
     summary:'金融城双塔与环球中心重绘，线路多时可按站名或编号定位。发行前版本统一以 0 开头。',
     groups:[
