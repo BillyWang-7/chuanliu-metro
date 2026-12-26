@@ -97,6 +97,7 @@ $('#service').addEventListener('click',e=>{
 });
 
 // 缩略图只在观察范围小于整张地图时出现，复用已缓存的地形。
+const navCache=document.createElement('canvas');
 function drawNavigator() {
   const el=$('#navigator'), w=worldOf(G.cityId), f=freeRect();
   el.hidden=!G.city.selfBuild || !!(G.selectedLine || G.selectedStation || G.draft || G.ext || G.planSite) ||
@@ -112,7 +113,13 @@ function drawNavigator() {
   const c=el.getContext('2d'), k=el.width/w.w;
   const height=Math.round(w.h*k);
   if(el.height!==height) el.height=height;
-  c.drawImage(getCityBackground(G.cityId),0,0,el.width,height);
+  const bg=getCityBackground(G.cityId);
+  if(navCache.source!==bg||navCache.width!==el.width||navCache.height!==height){
+    navCache.width=el.width;navCache.height=height;
+    navCache.getContext('2d').drawImage(bg,0,0,el.width,height);
+    navCache.source=bg;
+  }
+  c.drawImage(navCache,0,0);
   for(const line of G.lines){
     c.beginPath();c.lineWidth=4;c.strokeStyle=line.active?line.color:'#888';
     lineSeq(line).forEach(id=>{const s=G.city.stationMap[id];c.lineTo(s.x*k,s.y*k)});

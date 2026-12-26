@@ -29,8 +29,8 @@ function geoRender(){
   const path=loop?[...part,part[0]]:part;
   const km=path.slice(1).reduce((sum,n,i)=>sum+geoKm(CD_GEO.points[n],CD_GEO.points[path[i]]),0);
   $('#geo-stat').textContent=part.length+' 站 · '+km.toFixed(1)+' km'+(loop?' · 环线':'');
-  $('#geo-plan').disabled=part.length<2||!!G.ext||G.lines.length>=MAX_LINES;
-  $('#geo-plan').textContent=G.ext?'请先结束延伸':G.lines.length>=MAX_LINES?'线路已达上限':part.length<2?'请选不同的起终点':G.draft?.ids.length?'替换当前草案':'导入建设草案';
+  $('#geo-plan').disabled=part.length<2||!!G.ext;
+  $('#geo-plan').textContent=G.ext?'请先结束延伸':part.length<2?'请选不同的起终点':G.draft?.ids.length?'替换当前草案':'导入建设草案';
   $('#geo-stops').innerHTML=part.map((n,i)=>`<div><b>${String(i+1).padStart(2,'0')}</b>${n}<small>${geoCount(n)>1?'换乘 '+[...new Set(geoLines.filter(([,v])=>v[1].includes(n)).map(([k])=>parseInt(k)))].join(' / '):''}</small></div>`).join('');
   $('#geo-stops').scrollTop=0;
   const c=$('#geo-canvas').getContext('2d');
@@ -90,7 +90,7 @@ function discardGeoDraft(keep=[]){
 }
 function planGeo(){
   const stops=geoStops(),no=parseInt(geoLine.value);
-  if(stops.length<2||G.ext||G.lines.length>=MAX_LINES)return;
+  if(stops.length<2||G.ext)return;
   const extra=stops.filter(n=>!G.city.stations.some(s=>geoName(s)===n&&!G.draft?.temporary?.includes(s.id)));
   if(G.city.selfBuild&&G.city.stations.length-(G.draft?.temporary?.length||0)+extra.length>PLANNER_MAX_STATIONS){
     $('#geo-stat').textContent='超过车站上限，请缩短区段';return;

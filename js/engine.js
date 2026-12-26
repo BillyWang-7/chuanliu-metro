@@ -8,7 +8,7 @@ const COST_PER_KM = 50;      // 万元 / km（基准平原造价）
 const STATION_FEE = 12;      // 万元 / 站（接入费）
 const TRAIN_COST = 85;       // 万元 / 列
 const MAX_TRAINS = 8;
-const MAX_LINES = 10;
+
 const TRAIN_CAP = 180;       // 模拟口径：每列车定员
 const HOUR_SECONDS = 1.0;    // 1× 速度下，1 游戏小时 = 1 秒
 const UPGRADE_COSTS = [80, 140];
@@ -354,7 +354,7 @@ function servedList() {
   return G.city.stations.filter(s => G.servedSet.has(s.id));
 }
 function stationLines(id) {
-  return G.lines.filter(l => l.active && lineSeq(l).includes(id));
+  return G.linesAt?.get(id) || [];
 }
 
 /* ------------------------- 存档 ------------------------- */
@@ -510,9 +510,14 @@ function rebuildRoutes(quiet) {
   const adj = {};
   city.stations.forEach(s => { adj[s.id] = []; });
   const servedSet = new Set();
+  G.linesAt=new Map();
   for (const line of G.lines) {
     if (!line.active) continue;
     const seq = lineSeq(line);
+    for(const id of new Set(seq)){
+      if(!G.linesAt.has(id))G.linesAt.set(id,[]);
+      G.linesAt.get(id).push(line);
+    }
     if (line.loop && seq.length >= 3) {
       // 环线按实际开行方向建图：1 列为顺时针，增购后交替加入逆时针列车
       const dirs = new Set();
@@ -1057,13 +1062,22 @@ function lineNoTaken(no, exceptId) {
 }
 function suggestLineNo() {
   if (!G) return 1;
-  for (let n = 1; n <= 99; n++) if (!lineNoTaken(n)) return n;
-  return G.lines.length + 1;
+  return freeLineNo(0,1);
+}
+function freeLineNo(start,delta,except){
+  const used=new Set(G.lines.filter(l=>l.id!==except).map(l=>l.no));
+  let n=start;
+  do {
+    n+=delta;
+    if(n<1)n=Math.max(start,G.lines.length)+1;
+    if(!Number.isSafeInteger(n))n=delta>0?1:G.lines.length+1;
+  }while(used.has(n));
+  return n;
 }
 function setLineNo(lineId, no) {
   const line = lineById(lineId);
   no = Math.round(+no);
-  if (!line || !(no >= 1 && no <= 99)) return false;
+  if (!line || !(Number.isSafeInteger(no) && no >= 1)) return false;
   if (lineNoTaken(no, line.id)) { toast('编号已被占用', `${no} 号线已经存在，请换一个编号。`, 'warn', 2600); return false; }
   line.no = no;
   saveGame();
@@ -1079,11 +1093,7 @@ function setLineColor(lineId, color) {
 }
 function setDraftNo(delta) {
   if (!G || !G.draft) return;
-  let no = G.draft.no || suggestLineNo();
-  for (let k = 0; k < 99; k++) {
-    no = ((no - 1 + delta + 99) % 99) + 1;
-    if (!lineNoTaken(no)) break;
-  }
+  const no=freeLineNo(G.draft.no||suggestLineNo(),delta);
   G.draft.no = no;
   G.draft.color = lineColorForNo(no, G.cityId);
   if (typeof updateDock === 'function') updateDock();
@@ -1097,7 +1107,7 @@ function setDraftColor(color) {
 function setDraftNoExact(no) {
   if (!G || !G.draft) return false;
   no = Math.round(+no);
-  if (!(no >= 1 && no <= 99)) { toast('编号无效', '线路编号需在 1–99 之间。', 'warn', 2400); return false; }
+  if (!(Number.isSafeInteger(no) && no >= 1)) { toast('编号无效', '线路编号需为正整数。', 'warn', 2400); return false; }
   if (lineNoTaken(no)) { toast('编号已被占用', `${no} 号线已经存在，请换一个编号。`, 'warn', 2600); return false; }
   G.draft.no = no;
   G.draft.color = lineColorForNo(no, G.cityId);
@@ -1144,10 +1154,6 @@ function startDraft(startId) {
   }
   if (G.draft) {
     if (startId) draftAddStation(startId);
-    return;
-  }
-  if (G.lines.length >= MAX_LINES) {
-    toast('线路已达上限', `最多可同时运营 ${MAX_LINES} 条线路，可以先拆除低效线路再规划新线。`, 'warn', 3600);
     return;
   }
   const no0 = suggestLineNo();
@@ -1306,6 +1312,8 @@ function confirmExtension() {
   G.cash -= info.total;
   line.costPaid = (line.costPaid || 0) + info.total;
   const old = line.stationIds;
+  // 全线已开通时延伸立即纳入运营。联调期间，前插不能挤掉原来的运营站点。
+  if(line.openCount && (line.openCount===old.length || end==='head'))line.openCount+=ids.length;
   if (end === 'head') {
     const shift = ids.length;
     line.stationIds = [...ids.slice().reverse(), ...old];
@@ -1753,6 +1761,22 @@ function lineLoad(line) {
 }
 function rectsOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
 
+const baseViewCache={tile:document.createElement('canvas')};
+function paintBaseView(ctx,bg,world,tl,mw,mh){
+  // 地图像一张铺开的图纸
+  ctx.save();
+  ctx.shadowColor = 'rgba(24,44,38,0.22)';
+  ctx.shadowBlur = tl.x<0&&tl.y<0&&tl.x+mw>view.w&&tl.y+mh>view.h ? 0 : 34;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = '#f1ebdd';
+  ctx.fillRect(tl.x, tl.y, mw, mh);
+  ctx.restore();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const bs = bgScaleFor(G.cityId);
+  ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
+
+}
 function render(now) {
   if (!G || !view.w) return;
   const cvs = document.getElementById('game-canvas');
@@ -1766,19 +1790,23 @@ function render(now) {
   const world = worldOf(G.cityId);
   const tl = worldToScreen(0, 0), br = worldToScreen(world.w, world.h);
   const mw = br.x - tl.x, mh = br.y - tl.y;
-  // 地图像一张铺开的图纸
-  ctx.save();
-  ctx.shadowColor = 'rgba(24,44,38,0.22)';
-  ctx.shadowBlur = 34;
-  ctx.shadowOffsetY = 10;
-  ctx.fillStyle = '#f1ebdd';
-  ctx.fillRect(tl.x, tl.y, mw, mh);
-  ctx.restore();
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  const bs = bgScaleFor(G.cityId);
-  ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
-
+  // 镜头静止时复用像素对齐的底图，动态光照、天气和线路独立绘制。
+  const key=[tl.x,tl.y,mw,mh,cvs.width,cvs.height,view.dpr].join('/');
+  if(cam.anim||drag.active||cvs.width*cvs.height>9000000){
+    paintBaseView(ctx,bg,world,tl,mw,mh);
+  }else{
+    if(baseViewCache.bg!==bg||baseViewCache.key!==key){
+      const tile=baseViewCache.tile;
+      if(tile.width!==cvs.width)tile.width=cvs.width;
+      if(tile.height!==cvs.height)tile.height=cvs.height;
+      const c=tile.getContext('2d');
+      c.setTransform(view.dpr,0,0,view.dpr,0,0);
+      c.clearRect(0,0,view.w,view.h);
+      paintBaseView(c,bg,world,tl,mw,mh);
+      baseViewCache.bg=bg;baseViewCache.key=key;
+    }
+    ctx.save();ctx.resetTransform();ctx.drawImage(baseViewCache.tile,0,0);ctx.restore();
+  }
   drawSnow(ctx);
   developedBlocks(ctx,nightFactor(G.hour));
   if(G.cityId==='yunqi')drawSights(ctx,false);
@@ -1832,7 +1860,8 @@ function render(now) {
 function drawLines(ctx, now, nf) {
   const city = G.city;
   const w = clamp(4.4 + cam.zoom * 2.3, 5.2, 8.8);
-  G.lines.forEach(line => {
+  const lines=G.selectedLine ? [...G.lines].sort((a,b)=>Number(a.id===G.selectedLine)-Number(b.id===G.selectedLine)) : G.lines;
+  lines.forEach(line => {
     const fullSeq = line.stationIds, seq = lineSeq(line);
     const pts = seq.map(id => { const s = city.stationMap[id]; return worldToScreen(s.x, s.y); });
     if (line.loop && pts.length >= 3) pts.push(pts[0]);
@@ -1852,7 +1881,7 @@ function drawLines(ctx, now, nf) {
     }
     // 白色描边
     ctx.strokeStyle = line.active ? 'rgba(255,253,247,0.96)' : 'rgba(255,253,247,0.6)';
-    ctx.lineWidth = w + 3.4;
+    ctx.lineWidth = w + 5;
     path(); ctx.stroke();
     // 未开通段（分期开通）：虚线浅色，标注后续区间
     if (line.openCount && line.openCount < fullSeq.length) {
@@ -1999,7 +2028,7 @@ function drawDraft(ctx, now, nf) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const drawPts = (isLoop && pts.length >= 3) ? [...pts, pts[0]] : pts;
   if (drawPts.length >= 2) {
-    ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 3.4;
+    ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 5;
     ctx.beginPath(); drawPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
     ctx.strokeStyle = color; ctx.lineWidth = w; ctx.globalAlpha = 0.98;ctx.setLineDash([12,13]);
     ctx.beginPath(); drawPts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
@@ -2087,7 +2116,7 @@ function drawExt(ctx, now, nf) {
   // 已选延伸段
   if (pts.length) {
     const chain = [a, ...pts];
-    ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 3.4;
+    ctx.strokeStyle = 'rgba(255,253,247,0.95)'; ctx.lineWidth = w + 5;
     ctx.beginPath(); chain.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
     ctx.strokeStyle = color; ctx.globalAlpha = 0.95; ctx.lineWidth = w;
     ctx.beginPath(); chain.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
@@ -2167,6 +2196,7 @@ function drawStationsBase(ctx, now, nf, occ) {
     ctx.save();
     for (const s of city.stations) {
       const p = worldToScreen(s.x, s.y);
+    if(p.x < -50 || p.x > view.w+50 || p.y < -50 || p.y > view.h+50)continue;
       const served = G.servedSet.has(s.id);
       const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, served ? 23 : 15);
       g.addColorStop(0, `rgba(255,216,140,${(served ? 0.38 : 0.2) * nf})`);
@@ -2178,6 +2208,7 @@ function drawStationsBase(ctx, now, nf, occ) {
   const allActiveLines = G.lines.filter(l => l.active);
   for (const s of city.stations) {
     const p = worldToScreen(s.x, s.y);
+    if(p.x < -50 || p.x > view.w+50 || p.y < -50 || p.y > view.h+50)continue;
     const lines = stationLines(s.id);
     const activeLines = lines.filter(l => l.active);
     const served = activeLines.length > 0;
@@ -2313,7 +2344,20 @@ function drawLineBadges(ctx, now, occ) {
   }
 }
 
+// 线段和留有轨道宽度的文字框做分离轴检测。
+function railTouches(box,[a,b]){
+  const x=(box[0]+box[2]-a.x-b.x)*.5,y=(box[1]+box[3]-a.y-b.y)*.5;
+  const dx=b.x-a.x,dy=b.y-a.y,w=(box[2]-box[0])/2+8,h=(box[3]-box[1])/2+8;
+  return Math.abs(x)<=w+Math.abs(dx)/2 && Math.abs(y)<=h+Math.abs(dy)/2 &&
+    Math.abs(x*dy-y*dx)<=w*Math.abs(dy)+h*Math.abs(dx);
+}
 function drawLabels(ctx, now, occ) {
+  const rails=[];
+  for(const line of G.lines){
+    const pts=line.stationIds.map(id=>{const s=G.city.stationMap[id];return worldToScreen(s.x,s.y)});
+    if(line.loop)pts.push(pts[0]);
+    for(let i=1;i<pts.length;i++)rails.push([pts[i-1],pts[i]]);
+  }
   const city = G.city;
   const draftIds = (G.draft ? G.draft.ids : []).concat(G.ext ? G.ext.ids : []);
   const extLine = G.ext ? lineById(G.ext.lineId) : null;
@@ -2327,6 +2371,7 @@ function drawLabels(ctx, now, occ) {
     if (G.selectedStation === s.id) continue;
     if (G.tracking && [G.jobs[G.jobIndex].a,G.jobs[G.jobIndex].b].includes(s)) continue;
     const p = worldToScreen(s.x, s.y);
+    if(p.x < -50 || p.x > view.w+50 || p.y < -50 || p.y > view.h+50)continue;
     const active = stationLines(s.id).filter(l => l.active);
     const served = active.length > 0;
     const inter = active.length >= 2;
@@ -2336,7 +2381,7 @@ function drawLabels(ctx, now, occ) {
     const isExtAnchor = extAnchor === s.id;
     let pr = 10 + s.demand * 0.2;
     if (served) pr += 8;
-    if (inter) pr += 22;
+    if (inter) pr += 48;
     if (isHL) pr += 36;
     if (isExtAnchor) pr += 48;
     if (isDraft) pr += 40;
@@ -2355,7 +2400,7 @@ function drawLabels(ctx, now, occ) {
     ctx.font = `${fw} ${fontSize}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
     const w = ctx.measureText(name).width;
     const x = it.p.x, y = it.p.y;
-    const pad=it.isDraft||it.served?17:10;
+    const pad=it.inter?24:it.isDraft||it.served?18:10;
     const C = {
       r:  { box: [x + pad, y - H / 2, x + pad + w, y + H / 2], tx: x + pad, ty: y, align: 'left' },
       l:  { box: [x - pad - w, y - H / 2, x - pad, y + H / 2], tx: x - pad, ty: y, align: 'right' },
@@ -2367,20 +2412,39 @@ function drawLabels(ctx, now, occ) {
       bl: { box: [x - 8 - w, y + 9, x - 8, y + 9 + H], tx: x - 8, ty: y + 9 + H / 2, align: 'right' }
     };
     const order = it.isDraft||it.served ? ['t','b','r','l','tl','tr','br','bl'] : it.busy ? ['l', 'b', 't', 'bl', 'br', 'tl', 'tr', 'r'] : ['r', 'l', 't', 'b', 'tr', 'br', 'tl', 'bl'];
-    let chosen = null;
+    if(it.inter){
+      // 多条线向外放射时，在夹角里寻找第二圈空位。
+      for(const dx of [-1,1])for(const dy of [-1,1]){
+        const key='outer'+dx+dy,tx=x+dx*23,ty=y+dy*39;
+        C[key]={box:[tx+(dx<0?-w:0),ty-H/2,tx+(dx>0?w:0),ty+H/2],tx,ty,align:dx<0?'right':'left',leader:true};
+        order.push(key);
+      }
+    }
+    let chosen = null, best=Infinity;
+    const nearby=rails.filter(r=>railTouches([x-w-35,y-50,x+w+35,y+50],r));
     for (const key of order) {
       const c = C[key];
       const b = [c.box[0] - 1.5, c.box[1] - 1.5, c.box[2] + 1.5, c.box[3] + 1.5];
       if(b[0]<freeRect().x+3||b[1]<4||b[2]>view.w-4||b[3]>view.h-4)continue;
       if (occ.some(o => o.id !== it.s.id && rectsOverlap(b, o.box))) continue;
-      chosen = { ...c, eb: b };
-      break;
+      let hits=0;
+      for(const r of nearby)if(railTouches(b,r))hits++;
+      if(hits>=best)continue;
+      best=hits;chosen = { ...c, eb: b };
+      if(!hits)break;
     }
-    if (!chosen) continue;
+    if (!chosen || best && !it.served && !it.isDraft && !it.isHover && !it.isHL) continue;
     if(it.isDraft||it.served||(G.metro && zoom>.42)){
       const [x0,y0,x1,y1]=chosen.eb;
+      if(chosen.leader){
+        const dx=chosen.tx-x,dy=chosen.ty-y;
+        ctx.beginPath();ctx.moveTo(x+dx*.28,y+dy*.28);ctx.lineTo(chosen.tx,chosen.ty);
+        ctx.lineWidth=3;ctx.strokeStyle='#fffae9';ctx.stroke();
+        ctx.lineWidth=1.4;ctx.strokeStyle='#202835';ctx.stroke();
+      }
       ctx.fillStyle=it.isDraft?'#ffd16a':it.inter?'#202835':it.served?'#103f41f5':'#fffef2f5';
       ctx.beginPath();ctx.roundRect(x0-3,y0-3,x1-x0+6,y1-y0+6,5);ctx.fill();
+      if(it.inter){ctx.lineWidth=1.6;ctx.strokeStyle='#ffda81';ctx.stroke()}
       ctx.textAlign=chosen.align;ctx.fillStyle=it.served&&!it.isDraft?'#ffffff':'#163c3c';
       ctx.fillText(name,chosen.tx,chosen.ty+.5);
       occ.push({box:[x0-3,y0-3,x1+3,y1+3],id:it.s.id});

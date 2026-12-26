@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.6';
-const APP_VERSION_NAME = '片区与风雨';
+const APP_VERSION = '1.9.7';
+const APP_VERSION_NAME = '换乘街区';
 const CHANGELOG = [
   {
-    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-17',
+    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-26',
+    compare:['1.9.6','junction','panorama'],tags:['换乘','线路编号','绘制优化'],
+    summary:'取消十条线限制，成都西城换上青瓦院落，换乘站名优先避开轨道。',
+    groups:[
+      {title:'线路经营',items:['手动建线和现实线路导入均可超过十条。编号支持三位数及以上，仍会检查重复。全线通车后延伸的新站立即接入运营，首通段向起点延伸时保留原有运营车站。']},
+      {title:'地图',items:['沿线开发避开轨道、站点与水岸。选中线路优先绘制，静止镜头复用底图。']}
+    ]
+  },
+  {
+    version:'1.9.6',name:'片区与风雨',date:'2026-12-17',
     compare:['1.9.5','density','desktop','showers','dust'],tags:['局地天气','高分屏','街区减密'],
     summary:'天气随片区逐渐变化，密集站区共用开发空间，界面按窗口和显示缩放调整。',
     groups:[

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 220" width="400" height="220">
+<defs>
+<pattern id="tile" width="5" height="10" patternUnits="userSpaceOnUse"><path fill="#455762" d="M0 0h5v10H0z"/><path stroke="#809499" stroke-width="1.4" d="M1 0v10"/></pattern>
+<g id="hall">
+<path fill="#38372c" opacity=".22" d="M7 18h98l12 37H18z"/>
+<path fill="#fff4d9" d="M9 22h88v26H9z"/>
+<path stroke="#9c4f32" stroke-width="5" d="M15 26v22m17-22v22m40-22v22m18-22v22"/>
+<path fill="#733a2a" d="M39 27h26v21H39z"/>
+<path fill="url(#tile)" stroke="#394851" stroke-width="2" d="M2 3Q18 9 31 6h44Q92 7 102 3l-6 13 8 16Q48 39 1 32L9 16Z"/>
+<path fill="#c5d6ce" opacity=".43" d="M3 4Q52 11 101 4l-5 12H9z"/>
+<path stroke="#eee4cd" stroke-width="3" fill="none" d="M6 14Q48 18 98 14"/>
+<g fill="#dc5630"><circle cx="22" cy="37" r="4"/><circle cx="81" cy="37" r="4"/></g>
+</g>
+<g id="tree"><circle cy="4" r="14" fill="#426c54"/><circle cx="-3" cy="-3" r="11" fill="#75a267"/><circle cx="-6" cy="-6" r="6" fill="#adc374"/></g>
+</defs>
+<rect x="4" y="6" width="392" height="211" rx="18" fill="#d8c9b1"/>
+<path stroke="#fff7e1" stroke-width="12" d="M0 62h400M0 151h400M136 8v210m114-210v210"/>
+<use xlink:href="#hall" x="18" y="2"/><use xlink:href="#hall" x="147" y="0"/><use xlink:href="#hall" x="277" y="1"/>
+<use xlink:href="#hall" transform="translate(10 76) scale(.8 1.2)"/><use xlink:href="#hall" transform="translate(151 72) scale(.72 .8)"/>
+<use xlink:href="#hall" transform="translate(305 72) scale(.8 1.3)"/>
+<use xlink:href="#hall" x="29" y="164"/><use xlink:href="#hall" x="160" y="159"/><use xlink:href="#hall" x="270" y="161"/>
+<g fill="#b27540" stroke="#f7e1a8" stroke-width="3"><circle cx="110" cy="89" r="9"/><circle cx="115" cy="115" r="8"/><circle cx="272" cy="129" r="9"/></g>
+<use xlink:href="#tree" x="28" y="149"/><use xlink:href="#tree" x="143" y="41"/><use xlink:href="#tree" x="232" y="127"/><use xlink:href="#tree" x="274" y="87"/><use xlink:href="#tree" x="388" y="169"/><use xlink:href="#tree" x="157" y="200"/>
+</svg>

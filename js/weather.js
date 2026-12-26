@@ -211,6 +211,10 @@ function drawSky(c,now,nf){
   const zone=(x,y)=>climateAt((x-origin.x)/z,(y-origin.y)/z);
   const active=met.slice(G.cityId==='yunqi'?1:0,G.cityId==='yunqi'?8:14);
   if(!active.some((m,k)=>(G.cityId==='yunqi'||k===0||k>=8)&&m.weights[0]<1))return;
+  // 云层缓慢变化，固定镜头每 80 毫秒采样一次。雨雪和沙尘粒子仍然逐帧移动。
+  const airKey=[G.cityId,origin.x,origin.y,z,w,h,Math.floor(now/80)].join('/');
+  if(airCanvas.mapKey!==airKey){
+  airCanvas.mapKey=airKey;
   const colors=met.map(m=>{
     const rgba=[0,0,0,0];
     m.weights.forEach((f,k)=>{
@@ -240,9 +244,11 @@ function drawSky(c,now,nf){
     img.data[j]=red/alpha;img.data[j+1]=green/alpha;img.data[j+2]=blue/alpha;
     img.data[j+3]=alpha/16*(1-nf*.48)*(.96+.13*ripple)+met[m].weights[5]*38*Math.exp(-Math.pow((t%11-5)*4,2));
   }
-  airCtx.putImageData(img,0,0);c.save();c.imageSmoothingEnabled=true;c.drawImage(airCanvas,0,0,w,h);
+  airCtx.putImageData(img,0,0);
+  }
+  c.save();c.imageSmoothingEnabled=true;c.drawImage(airCanvas,0,0,w,h);
   const rng=mulberry32(729);
-  const kinds=[0,1,2].filter(k=>met.some(m=>k===0?m.weights[3]+m.weights[4]+m.weights[5]:k===1?m.weights[7]+m.weights[8]:m.weights[9]));
+  const kinds=[0,1,2].filter(k=>active.some((m,i)=>(G.cityId==='yunqi'||i===0||i>=8)&&(k===0?m.weights[3]+m.weights[4]+m.weights[5]:k===1?m.weights[7]+m.weights[8]:m.weights[9])));
   if(!kinds.length){c.restore();return}
   const dx=[114,18,286],dy=[465,44,12];
   for(let j=0;j<Math.min(3000,w*h/775);j++){

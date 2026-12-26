@@ -26,7 +26,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   if(process.env.SHOTS&&deviceScaleFactor===1)await p.screenshot({path:process.env.SHOTS+'/display-'+width+'.png'});
   await p.click('#detail-panel .quick-inks button:nth-of-type(2)');
   await p.click('#btn-version');await p.waitForTimeout(350);
-  assert.ok((await p.locator('#version-detail').textContent()).includes('片区与风雨'));
+  assert.ok((await p.locator('#version-detail').textContent()).includes(await p.evaluate(()=>APP_VERSION_NAME)));
   assert.deepEqual(errors,[]);await p.close();
  }
  }finally{await b.close()}

@@ -2058,7 +2058,7 @@ body { background: #ece5d6; }
 
 /* ---------- v1.6 · 编号快速输入 ---------- */
 .ident-no input.ident-input {
-  width: 34px; height: 22px; padding: 0 2px; text-align: center;
+  width: 46px; height: 22px; padding: 0 2px; text-align: center;
   border: 1px solid #cfc3ae; border-radius: 5px; background: #fdf9f0;
   color: #1b2b28; font-family: var(--font-num); font-size: 12px; font-weight: 700;
   -moz-appearance: textfield;

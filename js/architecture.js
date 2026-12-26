@@ -120,8 +120,14 @@ function chengduBlocks(c,blocked){
     y+=h;
   }
 
-  for(const [x,y,w,d,h,k,a] of lots.sort((a,b)=>a[1]-b[1])){
+  for(let [x,y,w,d,h,k,a] of lots.sort((a,b)=>a[1]-b[1])){
     const windows=mulberry32(lotSeed(x,y));
+    if(blocked(x-h*.25,y-h*.66,-3)||Math.hypot(x-656,y-401)<45)continue;
+    const west=x<764&&Math.hypot(x-760,y-435)<185;
+    if(west){
+      if(windows()<.25){parks.push([x,y,4]);continue}
+      k=windows()<.72?'lane':'villa';h=4+windows()*4;
+    }else if(k==='glass'&&y<590)h*=.72;
     for(let row=1;row<h*.66;row+=3.4)for(let u=-w/2+1;u<w/2-1;u+=3.4){
       if(windows()<.55)cdLights[k==='glass'?1:0].rect(x+u-row*.38,y+d/2-row-1,1.65,1.25);
     }
@@ -210,18 +216,23 @@ function stationWorks(c,x,y){
 const developmentPlans=new WeakMap();
 function neighborhoodPlan(){
   const stations=G.city.stations,works=new Set(G.lines.filter(l=>l.building).flatMap(l=>l.stationIds));
-  const signature=stations.map(s=>{
+  const signature=G.lines.map(l=>l.stationIds.join(',')+':'+l.loop).join(';')+'|'+stations.map(s=>{
     const ss=G.stationState[s.id];
     return [s.id,stage(ss),ss.use,works.has(s.id),G.servedSet.has(s.id)].join('.');
   }).join('|');
   const cached=developmentPlans.get(G);
   if(cached?.signature===signature)return cached.sites;
+  const tracks=G.lines.map(l=>{
+    const pts=l.stationIds.map(id=>{const s=G.city.stationMap[id];return [s.x,s.y]});
+    if(l.loop)pts.push(pts[0]);
+    return pts;
+  });
   const sites=[],yun=G.cityId==='yunqi',candidates=[];
   for(const s of stations){
     const ss=G.stationState[s.id],n=stage(ss);
     if(!n&&!works.has(s.id)&&!G.servedSet.has(s.id))continue;
     const nearby=stations.filter(a=>a!==s&&G.servedSet.has(a.id)&&Math.hypot(a.x-s.x,a.y-s.y)<165).length;
-    const quota=[1,1,2,nearby>=3?2:4][n];
+    const quota=[1,1,nearby>=3?1:2,nearby>=3?1:3][n];
     const owner={count:0,quota,towers:0};
     const lots=parcelsFor(s);
     for(const lot of lots){
@@ -243,7 +254,11 @@ function neighborhoodPlan(){
   for(const b of candidates){
     const {x,y}=b.lot;
     if(b.owner.count>=b.owner.quota||b.high&&b.owner.towers)continue;
-    if(sites.some(a=>Math.hypot(a.lot.x-x,a.lot.y-y)<(!a.n&&!b.n?154:a.high&&b.high?124:a.high||b.high?55:36)))continue;
+    const roofY=y-(b.n?b.h*.7:19),roofX=x-b.h*.25;
+    if(!dryLand(G.cityId,roofX,roofY)||!dryLand(G.cityId,x,y+5))continue;
+    if(tracks.some(p=>distToPolyline(x,y,p)<16||distToPolyline(roofX,roofY,p)<16||distToPolyline((x+roofX)/2,(y+roofY)/2,p)<16))continue;
+    if(stations.some(s=>Math.hypot(s.x-roofX,s.y-roofY)<25))continue;
+    if(sites.some(a=>Math.hypot(a.lot.x-x,a.lot.y-y)<(!a.n&&!b.n?154:a.high&&b.high?165:a.high||b.high?72:48)))continue;
     sites.push(b);b.owner.count++;if(b.high)b.owner.towers++;
   }
   sites.sort((a,b)=>a.lot.y-b.lot.y);

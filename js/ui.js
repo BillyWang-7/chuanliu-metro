@@ -461,7 +461,7 @@ function identHTML(no, color) {
   // 常用编号一键选择：已占用的编号置灰，避免选完再被拒绝
   const quick = (G && G.cityId !== 'yunqi' ? [1,2,3,4,5,6,7,8,9,10,17,18,19] : [1,2,3,4,5,6,7,8,9,10])
     .map(n => `<button type="button" data-ident-set="${n}" class="${n === no ? 'on' : ''} ${lineNoTaken(n, G && G.selectedLine) ? 'taken' : ''}" title="选 ${n} 号线">${n}</button>`).join('');
-  return `<span class="ident-label">编号</span><span class="ident-no"><button type="button" data-ident="dec" title="上一编号">−</button><input class="ident-input" type="number" min="1" max="99" step="1" value="${no}" data-ident-input aria-label="线路编号" title="直接输入 1–99，回车生效"><button type="button" data-ident="inc" title="下一编号">＋</button></span><span class="ident-quick">${quick}</span><span class="ident-label">颜色</span><span class="ident-colors">${sw}</span>`;
+  return `<span class="ident-label">编号</span><span class="ident-no"><button type="button" data-ident="dec" title="上一编号">−</button><input class="ident-input" type="number" min="1" step="1" value="${no}" data-ident-input aria-label="线路编号" title="直接输入 正整数，回车生效"><button type="button" data-ident="inc" title="下一编号">＋</button></span><span class="ident-quick">${quick}</span><span class="ident-label">颜色</span><span class="ident-colors">${sw}</span>`;
 }
 
 /* ============================ 修建工具条 ============================ */
@@ -1234,7 +1234,7 @@ function bindEvents() {
     if (idBtn) {
       const delta = idBtn.dataset.ident === 'inc' ? 1 : -1;
       let no = line.no;
-      for (let k = 0; k < 99; k++) { no = ((no - 1 + delta + 99) % 99) + 1; if (!lineNoTaken(no, line.id)) break; }
+      no=freeLineNo(no,delta,line.id);
       setLineNo(line.id, no);
     } else setLineColor(line.id, cBtn.dataset.lineColor);
   });
@@ -1481,11 +1481,15 @@ function init() {
   requestAnimationFrame(frame);
 }
 
-window.addEventListener('DOMContentLoaded', init);
+window.addEventListener('DOMContentLoaded', ()=>{
+  const img=document.getElementById('kuanzhai');
+  if(img.complete)init();
+  else {img.onload=init;img.onerror=init}
+});
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;

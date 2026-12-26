@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<img id="kuanzhai" hidden src="assets/kuanzhai.png" alt="">
 <div id="app" class="app is-loading">
 
   <!-- ======================= 顶部状态栏 ======================= -->
@@ -74,7 +75,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">1.9.6</span>
+      <span class="version-dot"></span><span id="version-label">1.9.7</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -158,7 +159,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.6 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">1.9.7 日志</button>
       </div>
     </aside>
 
@@ -265,7 +266,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.6</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">1.9.7</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -324,7 +325,7 @@
           <h3>成都 · 自由大城：既有站 + 自建站</h3>
           <p>以 2400×1500 的大成都为底：26 座既有站免费接入，66 片彩色功能区（9 类用地）、98 处地名与 19 个片区题字。可以在功能区内任意选址新建车站，类型、客流与造价由功能区决定；缩小看片区，放大看功能区与地名。起步资金 ¥1.2 亿，目标为 4 条线路、亲手新建 10 站、覆盖 7 类功能区与日均客流 48 万。旧档会自动补齐既有站，原有自建站与线路保留。</p>
           <h3>经典成都 · 工程建设与线路编号</h3>
-          <p>经典成都要按真实工程节奏修地铁：规划时可直接输入编号（1–99）或点常用号段一键选号，颜色随时可改，成都默认按现实线路编号套用对应配色。工具条里还有「现实蓝图」，按成都地铁 1、2、3、4、5、6、7（环线）、8、9、10、18 号线的走向一键铺好站序；已获规划批复的蓝图造价 -10%、工期 -25%。开工前会给出可研评审（按沿线客流与枢纽数预测日均客流、A/B/C 评级与通车补贴），施工期间沿线车站受围挡影响客流下降；完工先开通约六成车站的「首通段」，其余区间以虚线显示、按天联调贯通，也可付费提前贯通。两张自由地图仍然即时通车，作为沙盒模式。</p>
+          <p>经典成都要按真实工程节奏修地铁：规划时可直接输入编号（正整数）或点常用号段一键选号，颜色随时可改，成都默认按现实线路编号套用对应配色。工具条里还有「现实蓝图」，按成都地铁 1、2、3、4、5、6、7（环线）、8、9、10、18 号线的走向一键铺好站序；已获规划批复的蓝图造价 -10%、工期 -25%。开工前会给出可研评审（按沿线客流与枢纽数预测日均客流、A/B/C 评级与通车补贴），施工期间沿线车站受围挡影响客流下降；完工先开通约六成车站的「首通段」，其余区间以虚线显示、按天联调贯通，也可付费提前贯通。两张自由地图仍然即时通车，作为沙盒模式。</p>
           <h3>云栖 · 山海自由城：既有站 + 自建站</h3>
           <p>以 5000×5000 的山海云栖为底：西部雪域与高原湖、北部草原林海、河西戈壁绿洲、中部云栖老城与科创谷、江南水乡与湿地、南境热带雨林与边疆口岸、东部海港群岛尽在一张图。开局即有 61 座既有站免费接入（含 12 座分级机场）；你也可以在 87 片彩色功能区（9 类用地）里任意选址新建车站，类型、客流与土地造价由功能区决定，跨江 ×1.55、穿湖 ×1.70、穿山 +0.55、跨海 ×1.85。按 <kbd>Enter</kbd> 或标记旁的「确认建站」落地，可连续建站；既有站不可拆除。缩小看片区题字，放大依次出现功能区、机场跑道与更多地名。起步资金 ¥3 亿，目标为 6 条线路、亲手新建 20 座车站、覆盖 9 类功能区、日均客流 120 万与满意度 82。</p>
         </section>
@@ -343,7 +344,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.6</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">1.9.7</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>

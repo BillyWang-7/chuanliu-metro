@@ -718,6 +718,9 @@ function paintChengdu(ctx) {
   drawRoofBuilding(ctx, 628, 400, 11, 24, 0, ['#8d9c97'], rng, { side: '#778681' });
   drawRoofBuilding(ctx, 688, 400, 11, 24, 0, ['#8d9c97'], rng, { side: '#778681' });
 
+  const courtyard=document.getElementById('kuanzhai');
+  if(courtyard?.naturalWidth)ctx.drawImage(courtyard,618,378,76,44);
+
   // 3. 人民公园 · 茶社与亭子
   drawRoofBuilding(ctx, 700, 441, 11, 8, 0.2, ['#b25a43'], rng, { side: '#8f4434' });
   strokeSmooth(ctx, [[684, 447], [693, 441], [700, 441]], '#f4e9d3', 2.4);
