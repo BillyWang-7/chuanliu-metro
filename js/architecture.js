@@ -122,7 +122,7 @@ function chengduBlocks(c,blocked){
 
   for(let [x,y,w,d,h,k,a] of lots.sort((a,b)=>a[1]-b[1])){
     const windows=mulberry32(lotSeed(x,y));
-    if(blocked(x-h*.25,y-h*.66,-3)||Math.hypot(x-656,y-401)<45)continue;
+    if(eastBlock(x,y)||blocked(x-h*.25,y-h*.66,-3)||Math.hypot(x-656,y-401)<45)continue;
     const west=x<764&&Math.hypot(x-760,y-435)<185;
     if(west){
       if(windows()<.25){parks.push([x,y,4]);continue}
@@ -258,7 +258,7 @@ function neighborhoodPlan(){
     const roofY=y-(b.n?b.h*.7:19),roofX=x-b.h*.25;
     // 以旋转后的最远角作保守包围，避免工地和屋檐压住保护街坊。
     const reach=b.n?Math.hypot(b.w+b.h*.3,b.d+b.h*.74):24;
-    if(!yun&&[[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
+    if(!yun&&[[752,317,838,409],[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
       ([a,b,u,v])=>Math.hypot(x-clamp(x,a,u),y-clamp(y,b,v))<reach))continue;
     if(!dryLand(G.cityId,roofX,roofY)||!dryLand(G.cityId,x,y+5))continue;
     if(tracks.some(p=>distToPolyline(x,y,p)<16||distToPolyline(roofX,roofY,p)<16||distToPolyline((x+roofX)/2,(y+roofY)/2,p)<16))continue;

@@ -24,25 +24,26 @@ function urbanFabric(ctx, opts) {
       const wy = cy + lu * Math.sin(angle) + lv * Math.cos(angle);
       const pad = 10;
       if (blocked(wx, wy, pad)) continue;
+      const target=ctx.eastSkip&&eastBlock(wx,wy)?ctx.eastSkip:ctx;
       if (towerPals && towerChance > 0 && rng() < towerChance) {
         const w = lerp(towerW[0], towerW[1], rng());
         const d = lerp(towerD[0], towerD[1], rng());
         const h = lerp(towerH[0], towerH[1], Math.pow(rng(), 1.25));
         const pal = pick(towerPals, rng);
-        drawOblique(ctx, wx, wy, w, d, h, pal, { rng });
+        drawOblique(target, wx, wy, w, d, h, pal, { rng });
         // 塔楼顶部亮灯 / 天线
         if (rng() > 0.72) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(70,85,95,0.7)';
-          ctx.lineWidth = 1.2;
+          target.save();
+          target.strokeStyle = 'rgba(70,85,95,0.7)';
+          target.lineWidth = 1.2;
           const tx = wx - h * 0.24, ty = wy - h * 0.58;
-          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty - 8 - rng() * 6); ctx.stroke();
-          ctx.restore();
+          target.beginPath(); target.moveTo(tx, ty); target.lineTo(tx, ty - 8 - rng() * 6); target.stroke();
+          target.restore();
         }
       } else {
         const w = step * (0.4 + rng() * 0.24);
         const h = step * (0.32 + rng() * 0.2) * (opts.roofAspect || 0.94);
-        drawRoofBuilding(ctx, wx, wy, w, h, angle + (rng() - 0.5) * 0.06, palette, rng, { side, ...roofOpt });
+        drawRoofBuilding(target, wx, wy, w, h, angle + (rng() - 0.5) * 0.06, palette, rng, { side, ...roofOpt });
       }
     }
   }

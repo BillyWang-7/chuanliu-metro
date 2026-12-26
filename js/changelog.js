@@ -1,10 +1,16 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.11';
-const APP_VERSION_NAME = '近看成都';
+const APP_VERSION = '0.1.9.12';
+const APP_VERSION_NAME = '沿街而建';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-27',
+    compare:['0.1.9.11','frontage','litstreet'],tags:['建筑退让','街巷朝向'],
+    summary:'重排文殊院东侧的街坊。沿路摆放店屋和住宅，给巷道、河岸与树木留出空间。',
+    groups:[{title:'成都街区试验',items:['按道路曲线与路缘宽度预留退让带，同时检查墙基和屋檐。保护试验街坊，避免发展中的新建筑再次覆盖。']}]
+  },
+  {
+    version:'0.1.9.11',name:'近看成都',date:'2026-12-27',
     compare:['0.1.9.10','parks','central','evening'],tags:['成都高清街景','按需加载'],
     summary:'两张成都地图的中心城区与城南走廊增加高清近景，远景和线网操作保持原有方式。',
     groups:[

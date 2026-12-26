@@ -333,6 +333,8 @@ function paintChengdu(ctx) {
   };
 
   chengduBlocks(ctx,blockedFabric);
+  // 旧城区图层在试验街区内只消耗原随机数，避免牵动图外其他建筑。
+  ctx.eastSkip=document.createElement('canvas').getContext('2d');
   // 青羊老城
   urbanFabric(ctx, { rng, cx: 624, cy: 432, rx: 134, ry: 74, angle: 0.02, step: 18, fill: 0.6, palette: P.grey, side: '#a79c8b', blocked: blockedFabric });
   // 茶店子—一品天下
@@ -531,18 +533,6 @@ function paintChengdu(ctx) {
     { rx: 288, ry: 194, w: 8.2, opt: {} },
     { rx: 170, ry: 118, w: 6.6, opt: {} }
   ];
-  rings.forEach(r => drawRoad(ctx, ellipsePts(RC.x, RC.y, r.rx, r.ry, 44), r.w, r.opt));
-  // 三环与绕城之间的林荫点
-  ctx.save();
-  for (let i = 0; i < 52; i++) {
-    const t = (i / 52) * Math.PI * 2 + 0.05;
-    if (rng() < 0.25) continue;
-    ctx.fillStyle = rng() > 0.5 ? '#a9c199' : '#95b48a';
-    ctx.globalAlpha = 0.8;
-    ctx.beginPath(); ctx.arc(RC.x + Math.cos(t) * 613, RC.y + Math.sin(t) * 417, 2.3 + rng() * 1.2, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-
   const RADIALS = [
     [[760, 438], [764, 385], [752, 340], [742, 300], [754, 250], [740, 200], [716, 160], [704, 120], [690, 20]],
     [[760, 438], [800, 395], [850, 350], [900, 312], [940, 270], [975, 200], [1000, 90], [1010, 20]],
@@ -555,6 +545,20 @@ function paintChengdu(ctx) {
     [[414, 438], [382, 396], [342, 352], [318, 300], [304, 240]],
     [[772, 680], [760, 740], [720, 800], [660, 840], [600, 880], [540, 960], [520, 1040]]
   ];
+  delete ctx.eastSkip;
+  drawEastBlock(ctx,RADIALS,ellipsePts(RC.x,RC.y,rings[3].rx,rings[3].ry,44),fuHe);
+  rings.forEach(r => drawRoad(ctx, ellipsePts(RC.x, RC.y, r.rx, r.ry, 44), r.w, r.opt));
+  // 三环与绕城之间的林荫点
+  ctx.save();
+  for (let i = 0; i < 52; i++) {
+    const t = (i / 52) * Math.PI * 2 + 0.05;
+    if (rng() < 0.25) continue;
+    ctx.fillStyle = rng() > 0.5 ? '#a9c199' : '#95b48a';
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.arc(RC.x + Math.cos(t) * 613, RC.y + Math.sin(t) * 417, 2.3 + rng() * 1.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
   RADIALS.forEach((r, i) => drawRoad(ctx, r, i === 0 || i === 2 || i === 5 ? 7.2 : 6.4, { center: i === 2 || i === 5, dash: [8, 10] }));
   // 东进延伸：东西城市轴线继续向东，直达简阳
   drawRoad(ctx, [[1600, 612], [1672, 620], [1740, 606], [1800, 594]], 6.6, { center: true, dash: [8, 10] });
