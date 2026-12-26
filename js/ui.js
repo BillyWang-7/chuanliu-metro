@@ -708,6 +708,7 @@ function loadGame(cityId) {
   G = freshGame(cityId);
   if (saved) applySavedGame(saved);
   initOps(saved);
+  resetAtlasBar();
   initCommissions(saved);
   rebuildRoutes(true);
   restoreTraffic(saved?.ops?.traffic);
@@ -731,6 +732,8 @@ function syncUI(force) {
   updateTutorialUI();
 }
 function updateZoomChip() {
+  const read=$('#zoom-read'),percent=Math.round(cam.zoom*100)+'%';
+  if(read.textContent!==percent)read.textContent=percent;
   const chip = $('#zoom-chip');
   if (!chip) return;
   if (!G || !G.city.selfBuild) { chip.classList.add('hidden'); return; }
@@ -980,7 +983,7 @@ function closeHelp() {
 
 /* ============================ 版本日志 ============================ */
 function currentAppVersion() {
-  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.1.9.9';
+  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.1.9.10';
 }
 function syncVersionLabels() {
   const v = currentAppVersion();
@@ -1461,6 +1464,15 @@ function bindEvents() {
     }
     if (!G || overlayOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
+    if(e.isComposing||e.target?.isContentEditable)return;
+    if(tag==='BUTTON'&&e.target.closest('.atlas-bar,.map-controls')&&(k===' '||k==='Enter'))return;
+    if(/^[vVrR0]$/.test(k)){
+      if(e.repeat)return;
+      if(k==='0')$('#zoom-read').click();
+      else if(k.toLowerCase()==='v')$(G.railContrast?'#map-town':'#map-rail').click();
+      else if(!$('#map-return').hidden)$('#map-return').click();
+      return;
+    }
     if (k === ' ') { e.preventDefault(); setSpeed(0); }
     else if (/^[1-7]$/.test(k)) { e.preventDefault(); setSpeed([1, 2, 4, 8, 16, 32, 64][+k - 1]); }
     else if (k === 'Enter') {
@@ -1533,7 +1545,7 @@ window.addEventListener('DOMContentLoaded', ()=>{
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={courts:'青羊 · 街巷与公园',atlas:'成都 · 线网读图',platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;
@@ -1545,4 +1557,39 @@ function mountComparison(v){
     range.focus();
   };
   select.onchange();range.oninput();
+}
+
+// 视图偏好只在本局生效，不写入城市模拟或存档。
+function resetAtlasBar(){
+  const destinations=G.cityId==='yunqi'?sights:[
+    ['宽窄巷子',656,400],['人民公园',685,452],['天府广场',760,435],
+    ['文殊院',724,340],['金融城双塔',850,746],['兴隆湖',1020,910]
+  ];
+  const place=$('#map-place'),back=$('#map-return');
+  const stack=[];
+  place.replaceChildren(new Option('地标直达',''),...destinations.map(([name],i)=>new Option(name,i)));
+  function contrast(value){
+    G.railContrast=value;
+    $('#map-town').setAttribute('aria-pressed',String(!value));
+    $('#map-rail').setAttribute('aria-pressed',String(value));
+  }
+  contrast(false);back.hidden=true;
+  $('#map-rail').onclick=()=>contrast(true);
+  $('#map-town').onclick=()=>contrast(false);
+  place.onchange=()=>{
+    const s=destinations[place.value];if(!s)return;
+    stack.push([cam.x,cam.y,cam.zoom,G.railContrast]);
+    if(stack.length>10)stack.shift();
+    G.watch=null;back.hidden=false;contrast(false);
+    focusWorld(s[1],s[2],G.cityId==='yunqi'?2.6:4.2);
+    place.value='';place.blur();
+  };
+  back.onclick=()=>{
+    if(!stack.length)return;
+    G.watch=null;
+    const [x,y,z,mode]=stack.pop();contrast(mode);focusWorld(x,y,z);
+    if(stack.length===0&&document.activeElement===back)place.focus({preventScroll:true});
+    back.hidden=!stack.length;
+  };
+  $('#zoom-read').onclick=()=>focusWorld(cam.x,cam.y,1);
 }

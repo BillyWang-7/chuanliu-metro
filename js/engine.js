@@ -1624,7 +1624,7 @@ function camLimitsFor(zoom) {
   return { x0, x1, y0, y1, cx: b.cx, cy: b.cy, w: b.w, h: b.h };
 }
 function clampCam() {
-  cam.zoom = clamp(cam.zoom, 0.12, 2.6);
+  cam.zoom = clamp(cam.zoom, 0.12, 4.2);
   const lim = camLimitsFor(cam.zoom);
   cam.x = clamp(cam.x, lim.x0, lim.x1);
   cam.y = clamp(cam.y, lim.y0, lim.y1);
@@ -1632,14 +1632,14 @@ function clampCam() {
 function fitCamera(instant) {
   const f = freeRect();
   const b = camBounds();
-  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.12, 2.6);
+  const z = clamp(Math.min(f.w / b.w, f.h / b.h) * 0.97, 0.12, 4.2);
   cam.tzoom = z; cam.tx = b.cx; cam.ty = b.cy;
   cam.userMoved = false;
   if (instant) { cam.zoom = z; cam.x = b.cx; cam.y = b.cy; cam.anim = false; }
   else cam.anim = true;
 }
 function focusWorld(wx, wy, zoom) {
-  const z = clamp(zoom, 0.12, 2.6);
+  const z = clamp(zoom, 0.12, 4.2);
   const lim = camLimitsFor(z);
   cam.tzoom = z;
   cam.tx = clamp(wx, lim.x0, lim.x1);
@@ -1663,7 +1663,7 @@ function zoomAt(sx, sy, factor) {
   const f = freeRect();
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
   const wx = cam.x + (sx - cx) / cam.zoom, wy = cam.y + (sy - cy) / cam.zoom;
-  const nz = clamp(cam.zoom * factor, 0.12, 2.6);
+  const nz = clamp(cam.zoom * factor, 0.12, 4.2);
   cam.zoom = nz;
   cam.x = wx - (sx - cx) / nz;
   cam.y = wy - (sy - cy) / nz;
@@ -1809,6 +1809,9 @@ function render(now) {
     }
     ctx.save();ctx.resetTransform();ctx.drawImage(baseViewCache.tile,0,0);ctx.restore();
   }
+  if(G.cityId!=='yunqi'&&cam.zoom*view.dpr>2&&Math.abs(cam.x-656)<view.w/cam.zoom+60&&Math.abs(cam.y-400)<view.h/cam.zoom+50){
+    ctx.save();ctx.translate(tl.x,tl.y);ctx.scale(cam.zoom,cam.zoom);drawQingyang(ctx);ctx.restore();
+  }
   drawSnow(ctx);
   developedBlocks(ctx,nightFactor(G.hour));
   if(G.cityId==='yunqi')drawSights(ctx,false);
@@ -1843,6 +1846,10 @@ function render(now) {
   if(G.cityId==='yunqi'&&nf>.05)drawSights(ctx,true,nf);
   drawLivingCity(ctx,nf);
   ctx.save();ctx.beginPath();ctx.rect(tl.x,tl.y,mw,mh);ctx.clip();drawSky(ctx,now,nf);ctx.restore();
+  if(G.railContrast){
+    ctx.save();ctx.fillStyle=nf>.5?'rgba(18,38,52,.57)':'rgba(248,245,231,.64)';
+    ctx.fillRect(tl.x,tl.y,mw,mh);ctx.restore();
+  }
   drawCorridorHighlight(ctx, now);
   drawLines(ctx, now, nf);
   drawTrains(ctx, now, nf);

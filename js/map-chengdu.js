@@ -223,7 +223,7 @@ function paintChengdu(ctx) {
   drawTinyBoat(944, 749, 0.7, '#f7f1e3'); drawTinyBoat(1232, 657, 0.7, '#f7f1e3');
   drawTinyBoat(1166, 898, 0.75, '#f7f1e3'); drawTinyBoat(1179, 904, 0.65, '#e8a45a');
   // 人民公园小湖
-  drawLake(ctx, { cx: 682, cy: 445, rx: 11, ry: 8, rng, n: 12, ripples: 2, rim: 'rgba(190,212,180,0.5)' });
+  drawLake(ctx, { cx: 684, cy: 452, rx: 10, ry: 7, rng, n: 12, ripples: 2, rim: 'rgba(190,212,180,0.5)' });
   // 兴隆湖环湖步道
   ctx.save();
   ctx.strokeStyle = 'rgba(248,240,223,0.9)'; ctx.lineWidth = 3.6;
@@ -550,7 +550,7 @@ function paintChengdu(ctx) {
     [[760, 438], [780, 500], [825, 545], [880, 600], [940, 635], [1000, 660], [1060, 665], [1120, 672], [1210, 675]],
     [[760, 438], [760, 500], [736, 555], [740, 610], [772, 680], [800, 730], [832, 770], [812, 830], [850, 900], [890, 940], [930, 990], [950, 1040]],
     [[760, 438], [700, 475], [640, 520], [590, 570], [548, 650], [505, 696], [430, 706], [330, 712], [220, 692], [90, 680], [0, 690]],
-    [[760, 438], [700, 440], [640, 432], [580, 430], [536, 422], [470, 430], [414, 438], [370, 455], [300, 500], [240, 530], [168, 566], [80, 580], [0, 590]],
+    [[760, 438], [700, 434], [640, 432], [580, 430], [536, 422], [470, 430], [414, 438], [370, 455], [300, 500], [240, 530], [168, 566], [80, 580], [0, 590]],
     [[760, 438], [710, 395], [640, 360], [580, 335], [510, 315], [430, 300], [365, 300], [330, 285], [304, 240], [270, 180], [230, 80], [220, 0]],
     [[414, 438], [382, 396], [342, 352], [318, 300], [304, 240]],
     [[772, 680], [760, 740], [720, 800], [660, 840], [600, 880], [540, 960], [520, 1040]]
@@ -700,24 +700,49 @@ function paintChengdu(ctx) {
   // 1. 天府广场 · 太阳神鸟
   sunBird(760, 435, 21);
 
-  // 2. 宽窄巷子
+  // 青羊院落单独绘制，近景直取高清素材。构造时登记屋顶，供天气和夜景使用。
+  const laneRand=mulberry32(4833);
+  for(const path of [
+    [[612,403],[626,405],[687,405],[703,404],[728,424],[740,432]],
+    [[620,390],[682,391],[692,385]],
+    [[615,427],[619,413],[624,391],[633,378],[649,365]],
+    [[622,421],[686,421],[699,417],[715,415]],
+    [[651,432],[653,421],[654,405]],
+    [[684,434],[685,422],[704,395]]
+  ]){
+    strokeSmooth(ctx,path,'#c2baa7',3.7);
+    strokeSmooth(ctx,path,'#fcf3df',2.65);
+  }
+  for(const [x,y] of [[618,396],[616,402],[622,385],[638,376],[648,375],[675,375],[693,399],[699,404],[701,409],[701,414],[617,416],[623,425],[630,425],[637,425],[647,425],[664,426],[675,427],[690,427],[699,422],[707,428]]){
+    drawTree(ctx,x,y,1.8+laneRand()*1.75,TREE_PALETTES.jade,laneRand);
+  }
+  for(const [x,y,w] of [[622,411,7],[643,425,7],[660,425,6],[672,425,10],[696,412,6],[690,391,8],[632,375,8]]){
+    drawRoofBuilding(ctx,x,y,w,4,.05,['#869397','#996c52','#5f787c'],laneRand,{side:'#b79f79'});
+  }
+  drawQingyang(ctx);
+  for(const [x,y,w,h] of qyRoofs){
+    registerRoof(ctx,x,y,w,h);
+    if(w>h)for(let dx=-w*.4;dx<w*.4;dx+=2.15)cdLights[0].rect(x+dx,y+h*.54,.78,.44);
+  }
+  // 人民公园。步道在道路南侧围合，茶社、亲水平台沿湖东侧展开。
   ctx.save();
-  [393, 410].forEach(yy => {
-    strokeSmooth(ctx, [[626, yy], [654, yy - 1], [688, yy + 1]], '#d8cbb6', 5.2);
-    strokeSmooth(ctx, [[626, yy], [654, yy - 1], [688, yy + 1]], '#f6efe1', 3.6);
-  });
+  const parkRng=mulberry32(44168);
+  ctx.fillStyle='#a9c48b';ctx.beginPath();ctx.roundRect(667,440,42,26,8);ctx.fill();
+  ctx.beginPath();ctx.ellipse(687,453,17,10,.02,0,Math.PI*2);
+  ctx.strokeStyle='#f9eccb';ctx.lineWidth=1.55;ctx.stroke();
+  drawLake(ctx,{cx:684,cy:452,rx:10.8,ry:7.3,rng:parkRng,n:15,ripples:4,rim:'transparent',bank:'#b6c696',waterLight:'#98cfbf',water:'#70afa6',waterDeep:'#539b99'});
+  for(let i=0;i<28;i++){
+    const t=2*Math.PI*(i+parkRng()*.45)/28;
+    const x=687+(16+parkRng()*5)*Math.cos(t),y=453+(9+parkRng()*4)*Math.sin(t);
+    if(x>696&&y<460)continue;
+    drawTree(ctx,x,y,1.7+parkRng()*1.4,TREE_PALETTES.jade,parkRng);
+  }
+  ctx.fillStyle='#c69c68';ctx.fillRect(692,449,7,6);
+  strokeSmooth(ctx,[[698,451],[705,450],[711,442]],'#ffecd1',1.7);
+  ctx.save();ctx.translate(700,449);ctx.scale(.32,.32);
+  drawTempleHall(ctx,0,0,25,14,-.1,{roof:'#627b77',roofDark:'#495e60',wall:'#fff5dc',trim:'#ab5839'},parkRng);ctx.restore();
+  drawTinyBoat(682,454,.43,'#f6c776');
   ctx.restore();
-  [[634, 383, 0], [651, 382, 0], [668, 383, 0], [684, 386, 0.02], [633, 421, 0], [650, 422, 0], [667, 422, 0], [684, 421, 0]]
-    .forEach(b => drawTempleHall(ctx, b[0], b[1], 16, 8.5, b[2], { roof: '#83948f', roofDark: '#6d7f7b', wall: '#f2e8d7', trim: '#b89a64' }, rng));
-  drawRoofBuilding(ctx, 628, 400, 11, 24, 0, ['#8d9c97'], rng, { side: '#778681' });
-  drawRoofBuilding(ctx, 688, 400, 11, 24, 0, ['#8d9c97'], rng, { side: '#778681' });
-
-  const courtyard=document.getElementById('kuanzhai');
-  if(courtyard?.naturalWidth)ctx.drawImage(courtyard,618,378,76,44);
-
-  // 3. 人民公园 · 茶社与亭子
-  drawRoofBuilding(ctx, 700, 441, 11, 8, 0.2, ['#b25a43'], rng, { side: '#8f4434' });
-  strokeSmooth(ctx, [[684, 447], [693, 441], [700, 441]], '#f4e9d3', 2.4);
 
   // 4. 文殊院
   ctx.save();

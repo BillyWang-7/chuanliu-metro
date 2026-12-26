@@ -77,7 +77,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">0.1.9.9</span>
+      <span class="version-dot"></span><span id="version-label">0.1.9.10</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -167,14 +167,21 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">0.1.9.9 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">0.1.9.10 日志</button>
       </div>
     </aside>
 
     <aside class="detail-panel hidden" id="detail-panel" aria-live="polite"></aside>
 
+    <nav class="atlas-bar" aria-label="地图视图">
+      <button id="map-return" hidden aria-keyshortcuts="R" title="回到跳转前的视野（R）" aria-label="回到上一视野">↶</button>
+      <select id="map-place" aria-label="地标直达"></select>
+      <button id="map-town" aria-pressed="true" title="恢复完整城市景观">城市</button>
+      <button id="map-rail" aria-pressed="false" aria-keyshortcuts="V" title="压淡底图，突出线路与站点（V）">线网</button>
+    </nav>
     <div class="map-controls">
       <button type="button" id="zoom-in" title="放大">+</button>
+      <button type="button" id="zoom-read" aria-keyshortcuts="0" title="恢复 100% 缩放（0）" aria-label="恢复百分之百缩放">100%</button>
       <button type="button" id="zoom-out" title="缩小">−</button>
       <button type="button" id="zoom-fit" title="全景（F）">
         <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -274,7 +281,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">0.1.9.9</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">0.1.9.10</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -352,7 +359,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">0.1.9.9</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">0.1.9.10</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -400,6 +407,7 @@
 <script src="js/cities.js"></script>
 <script src="js/architecture.js"></script>
 <script src="js/fabric.js"></script>
+<script src="js/qingyang.js"></script>
 <script src="js/map-chengdu.js"></script>
 <script src="js/map-yunqi.js"></script>
 <script src="js/planner.js"></script>

@@ -2478,3 +2478,24 @@ body { background: #ece5d6; }
 .platforms meter::-webkit-meter-optimum-value{background:#348275}
 .platforms meter::-webkit-meter-suboptimum-value,.platforms meter::-webkit-meter-even-less-good-value{background:#d36438}
 .watch header button:focus-visible,.platforms [data-watch-stop]:focus-visible{outline:2px solid #136960;outline-offset:-2px}
+
+/* 固定在地图边界，打开详情时按实际面板宽度退让。 */
+#stage{--map-edge:16px}
+body.panel-open #stage{--map-edge:350px}
+body.panel-open #stage:has(.line-vitals){--map-edge:calc(clamp(340px,28 * var(--vw,1vw),408px) + 30px)}
+#app .map-controls,#app .atlas-bar{right:var(--map-edge);border-radius:12px;background:#fffcf4;border:1px solid #c9d6c9;box-shadow:0 3px 16px #17332d29}
+.atlas-bar{position:absolute;top:16px;display:flex;align-items:center;gap:3px;padding:4px;z-index:19}
+.atlas-bar button,.atlas-bar select{font:600 13px/1.4 system-ui;color:#234d48;background:transparent;border:0;padding:6px 11px;cursor:pointer;border-radius:8px}
+.atlas-bar select{max-width:118px;font-weight:500;border-right:1px solid #d9e0d5;border-radius:0;padding-left:6px}
+.atlas-bar button:hover,.atlas-bar select:hover{background:#e7efe6}
+.atlas-bar button[aria-pressed=true]{background:#105e56;color:#fff}
+.atlas-bar #map-return{color:#a9482a;font-size:18px;padding:2px 8px}
+#app .map-controls button{width:46px;height:36px;color:#18554e}
+#app #zoom-read{font:600 11px system-ui;background:#e9f0e7;height:25px}
+#app #navigator{bottom:22px}
+#app #sidebar .line-card{border-radius:9px;border:1px solid #d8dfd4;box-shadow:none}
+#app #sidebar .line-card.selected{border-color:#14796b;background:#edf6ed}
+#app #sidebar .line-card:hover{border-color:#6d998b;background:#f4f8ee}
+#app #sidebar .btn-new-line{background:#aa432a;box-shadow:none;letter-spacing:1px}
+#app #sidebar .btn-new-line:hover{background:#90371f}
+@media(max-width:1000px){.atlas-bar button,.atlas-bar select{padding:5px 7px;font-size:12px}}

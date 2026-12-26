@@ -1,10 +1,19 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.9';
-const APP_VERSION_NAME = '看懂一座站';
+const APP_VERSION = '0.1.9.10';
+const APP_VERSION_NAME = '街道与街坊';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-27',
+    compare:['0.1.9.9','courts','atlas'],tags:['成都老城','街景导览','线网优先'],
+    summary:'重画宽窄巷子和人民公园。三张地图都可切换城市与线网视图，跳转地标后能回到原视野。',
+    groups:[
+      {title:'青羊街区',items:['15 个院落地块分开布局，巷道、天井、门楼与树木交错。调整公园水岸和茶社，近看增加瓦顶、灯光与积雪。']},
+      {title:'看图与规划',items:['右上角切换底图浓淡，地标菜单直达街区，按 R 返回上一处视野，V 切换城市与线网，数字 0 恢复 100% 缩放。滚轮和按钮可放大至 420%。地图控件会避让线路面板。']}
+    ]
+  },
+  {
+    version:'0.1.9.9',name:'看懂一座站',date:'2026-12-27',
     compare:['0.1.9.8','platform','dispatch'],tags:['换乘压力','方向追踪','调车复盘'],
     summary:'把全站拥挤和本线排队分开看。点选车站，追踪同方向发车后的滞留变化。',
     groups:[

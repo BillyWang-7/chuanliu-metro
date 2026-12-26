@@ -230,7 +230,7 @@ function neighborhoodPlan(){
   const sites=[],yun=G.cityId==='yunqi',candidates=[];
   for(const s of stations){
     const ss=G.stationState[s.id],n=stage(ss);
-    if(!n&&!works.has(s.id)&&!G.servedSet.has(s.id))continue;
+    if(!n&&!works.has(s.id))continue;
     const nearby=stations.filter(a=>a!==s&&G.servedSet.has(a.id)&&Math.hypot(a.x-s.x,a.y-s.y)<165).length;
     const quota=[1,1,nearby>=3?1:2,nearby>=3?1:3][n];
     const owner={count:0,quota,towers:0};
@@ -256,6 +256,10 @@ function neighborhoodPlan(){
     const {x,y}=b.lot;
     if(b.owner.count>=b.owner.quota||b.high&&b.owner.towers)continue;
     const roofY=y-(b.n?b.h*.7:19),roofX=x-b.h*.25;
+    // 以旋转后的最远角作保守包围，避免工地和屋檐压住保护街坊。
+    const reach=b.n?Math.hypot(b.w+b.h*.3,b.d+b.h*.74):24;
+    if(!yun&&[[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
+      ([a,b,u,v])=>Math.hypot(x-clamp(x,a,u),y-clamp(y,b,v))<reach))continue;
     if(!dryLand(G.cityId,roofX,roofY)||!dryLand(G.cityId,x,y+5))continue;
     if(tracks.some(p=>distToPolyline(x,y,p)<16||distToPolyline(roofX,roofY,p)<16||distToPolyline((x+roofX)/2,(y+roofY)/2,p)<16))continue;
     if(stations.some(s=>Math.hypot(s.x-roofX,s.y-roofY)<25))continue;
@@ -325,6 +329,10 @@ function lightChengdu(c,nf){
   c.save();c.translate(o.x,o.y);c.scale(cam.zoom,cam.zoom);
   c.globalCompositeOperation='screen';c.globalAlpha=nf*.92;
   c.fillStyle='#ffcb64';c.fill(cdLights[0]);c.fillStyle='#a0f1ff';c.fill(cdLights[1]);
+  if(cam.zoom>.85&&Math.abs(cam.x-656)<view.w/cam.zoom+60&&Math.abs(cam.y-400)<view.h/cam.zoom+45){
+    c.globalAlpha=nf*.85;
+    c.drawImage(courtLighting(),615,375,82,50);
+  }
   const glow=document.getElementById('tianfu-lights');
   if(glow?.naturalWidth){
     c.translate(850,751);c.rotate(-.065);
@@ -332,4 +340,26 @@ function lightChengdu(c,nf){
     c.drawImage(glow,-26,-46.8,52,52);
   }
   c.restore();
+}
+
+// 灯笼、檐下暖光共用一块小缓存，不为全城分配第二张夜景底图。
+let courtLightTile;
+function courtLighting(){
+  if(courtLightTile)return courtLightTile;
+  const tile=courtLightTile=document.createElement('canvas');
+  tile.width=656;tile.height=400;
+  const c=tile.getContext('2d');
+  c.scale(8,8);c.translate(-615,-375);
+  for(const [x,y,w,d] of qyRoofs){
+    if(w<=d)continue;
+    const rng=mulberry32(lotSeed(x,y)),ty=y+d/2+.35;
+    for(let u=x-w*.39;u<x+w*.4;u+=1.6){
+      if(rng()<.32)continue;
+      const g=c.createRadialGradient(u,ty,0,u,ty,2.1);
+      g.addColorStop(0,'#ffb450bd');g.addColorStop(1,'#e2651800');
+      c.fillStyle=g;c.fillRect(u-2.1,ty-2.1,4.2,4.2);
+      c.fillStyle='#ffcb72';c.fillRect(u-.31,ty-.3,.62,.52);
+    }
+  }
+  return tile;
 }
