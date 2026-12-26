@@ -1,10 +1,20 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '1.9.7';
-const APP_VERSION_NAME = '换乘街区';
+const APP_VERSION = '0.1.9.8';
+const APP_VERSION_NAME = '城市肌理';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-26',
+    compare:['1.9.7','tianfu','afterdark','directory','frequency'],tags:['城南地标','线网检索','雨天绘制'],
+    summary:'金融城双塔与环球中心重绘，线路多时可按站名或编号定位。发行前版本统一以 0 开头。',
+    groups:[
+      {title:'城南街景',items:['两张成都地图共用新绘的双塔、广场与弧形屋面，减少重复楼体。']},
+      {title:'大线网',items:['六条线起可搜索途经站、按编号或车站与配车数量排序。只有一条结果时按回车查看详情。分时调度逐行预览计划班距和单向运力。']},
+      {title:'绘制与存档',items:['按视野裁剪移动底图，合并雨雪绘制。旧版本号作为历史标记保留，存档格式不变。']}
+    ]
+  },
+  {
+    version:'1.9.7',name:'换乘街区',date:'2026-12-26',
     compare:['1.9.6','junction','panorama'],tags:['换乘','线路编号','绘制优化'],
     summary:'取消十条线限制，成都西城换上青瓦院落，换乘站名优先避开轨道。',
     groups:[

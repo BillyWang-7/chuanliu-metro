@@ -250,6 +250,8 @@ function drawSky(c,now,nf){
   const rng=mulberry32(729);
   const kinds=[0,1,2].filter(k=>active.some((m,i)=>(G.cityId==='yunqi'||i===0||i>=8)&&(k===0?m.weights[3]+m.weights[4]+m.weights[5]:k===1?m.weights[7]+m.weights[8]:m.weights[9])));
   if(!kinds.length){c.restore();return}
+  // 合并相同笔触，避免每颗粒子都触发一次 Canvas 绘制。
+  const paths=new Map();
   const dx=[114,18,286],dy=[465,44,12];
   for(let j=0;j<Math.min(3000,w*h/775);j++){
     const d=.4+.9*rng(),a=rng()*(w+80),b=rng()*(h+48),u=rng();
@@ -259,15 +261,26 @@ function drawSky(c,now,nf){
       const q=met[zone(x,y)].weights;
       const weight=kind===0?q[3]*.38+q[4]+q[5]*.8:kind===1?q[7]*.38+q[8]:q[9]*.8;
       if(weight<=u)continue;
-      c.globalAlpha=Math.min(1,5*(weight-u));
-      c.beginPath();
-      if(kind===1){c.fillStyle='#ffffffdc';c.arc(x,y,d*2,0,Math.PI*2);c.fill()}
+      const alpha=Math.ceil(Math.min(1,5*(weight-u))*8);
+      const style=kind===2?2+j%2:kind;
+      const key=style*10+alpha;
+      if(!paths.has(key))paths.set(key,new Path2D());
+      const path=paths.get(key);
+      if(kind===1){path.moveTo(x+d*2,y);path.arc(x,y,d*2,0,Math.PI*2)}
       else{
         const len=d*(kind===2?27:12+10*q[4]);
-        c.strokeStyle=kind===2?(j%2?'#ffe0a182':'#83522767'):'#e9faff94';
-        c.lineWidth=kind===2?1.6:1;c.moveTo(x,y);
-        c.lineTo(x+(kind===2?len:len*.25),y+(kind===2?len*.04:len));c.stroke();
+        path.moveTo(x,y);
+        path.lineTo(x+(kind===2?len:len*.25),y+(kind===2?len*.04:len));
       }
+    }
+  }
+  for(const [key,path] of paths){
+    const style=Math.floor(key/10);
+    c.globalAlpha=(key%10)/8;
+    if(style===1){c.fillStyle='#ffffffdc';c.fill(path)}
+    else{
+      c.strokeStyle=style===3?'#ffe0a182':style===2?'#83522767':'#e9faff94';
+      c.lineWidth=style>=2?1.6:1;c.stroke(path);
     }
   }
   c.restore();

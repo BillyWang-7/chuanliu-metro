@@ -9,8 +9,9 @@ const logs=vm.runInNewContext(fs.readFileSync('js/changelog.js','utf8')+';CHANGE
  }
  for(const path of names){
    if(fs.existsSync(path+'.webp')&&fs.statSync(path+'.webp').mtimeMs>=fs.statSync(path+'.png').mtimeMs)continue;
-   await sharp(path+'.png').resize({width:1280,withoutEnlargement:true}).webp({quality:79,effort:5,smartSubsample:true}).toFile(path+'.webp');
+   const hd=logs.some(v=>v.version.startsWith('0.')&&v.compare&&v.compare.slice(1).some(k=>[v.version,v.compare[0]].some(id=>path==='assets/history/'+id+'-'+k)));
+   await sharp(path+'.png').resize({width:hd?1920:1280,withoutEnlargement:true}).webp({quality:hd?87:79,effort:5,smartSubsample:true}).toFile(path+'.webp');
  }
- await sharp('assets/yunqi.png').webp({quality:87,effort:5}).toFile('assets/yunqi.webp');
+ if(!fs.existsSync('assets/yunqi.webp')||fs.statSync('assets/yunqi.png').mtimeMs>fs.statSync('assets/yunqi.webp').mtimeMs)await sharp('assets/yunqi.png').webp({quality:87,effort:5}).toFile('assets/yunqi.webp');
  console.log(names.size,'张对比图',Array.from(names).reduce((s,p)=>s+fs.statSync(p+'.webp').size,0),'字节');
 })().catch(e=>{console.error(e);process.exitCode=1});

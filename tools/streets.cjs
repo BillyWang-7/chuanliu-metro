@@ -18,7 +18,7 @@ const assert=require('node:assert/strict');
     await p.waitForTimeout(300);
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+version+'-'+scene+'.png'});
   }
-  if(version.localeCompare('1.9.3','en',{numeric:true})>=0){
+  if(version.replace(/^0[.]/,'').localeCompare('1.9.3','en',{numeric:true})>=0){
     await p.selectOption('#sights','0');
     console.log(await p.evaluate(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};

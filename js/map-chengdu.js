@@ -283,7 +283,7 @@ function paintChengdu(ctx) {
   const RIVERS = [fuHe, nanHe, jinJiang, tuoJiang, minJiang];
   const LANDMARKS = [
     [760, 435, 40, 36], [656, 401, 38, 23], [724, 340, 30, 22], [586, 472, 27, 21], [604, 574, 33, 34],
-    [500, 486, 27, 22], [848, 414, 22, 20], [892, 818, 28, 18], [980, 420, 28, 28], [876, 264, 31, 25],
+    [500, 486, 27, 22], [848, 414, 22, 20], [850, 786, 82, 54], [980, 420, 28, 28], [876, 264, 31, 25],
     [414, 452, 25, 15], [736, 316, 31, 16], [1022, 451, 35, 16], [772, 699, 26, 12], [668, 537, 19, 15],
     [808, 561, 21, 17], [962, 980, 36, 18], [1078, 932, 27, 22], [795, 877, 22, 15], [824, 752, 20, 18],
     [694, 168, 12, 12], [128, 640, 36, 18], [1288, 604, 50, 34], [300, 270, 24, 18], [410, 784, 34, 26],
@@ -356,12 +356,6 @@ function paintChengdu(ctx) {
   urbanFabric(ctx, {
     rng, cx: 712, cy: 606, rx: 98, ry: 64, angle: 0.05, step: 20, fill: 0.64, palette: P.warm, side: '#bfa48e',
     blocked: blockedFabric, towerChance: 0.11, towerPals: [GLASS_PALETTES.sand, GLASS_PALETTES.coral, GLASS_PALETTES.slate], towerH: [12, 26]
-  });
-  // 高新南区 · 金融城
-  urbanFabric(ctx, {
-    rng, cx: 822, cy: 790, rx: 66, ry: 74, angle: 0.06, step: 19, fill: 0.74, palette: P.cool, side: '#95aab1',
-    blocked: blockedFabric, towerChance: 0.62, towerPals: [GLASS_PALETTES.cobalt, GLASS_PALETTES.teal, GLASS_PALETTES.slate, GLASS_PALETTES.jade],
-    towerH: [16, 48], towerW: [10, 15], towerD: [8, 12]
   });
   // 天府三街 / 五街
   urbanFabric(ctx, {
@@ -946,24 +940,37 @@ function paintChengdu(ctx) {
   drawTinyLabel(ctx, '双流国际机场', 350, 826, { color: 'rgba(55,75,72,0.7)', font: '600 11px "PingFang SC",sans-serif' });
 
   // 19. 城南 CBD 地标
-  // 金融城双塔
-  drawOblique(ctx, 813, 750, 15, 12, 50, GLASS_PALETTES.cobalt, { rng });
-  drawOblique(ctx, 826, 755, 14, 11, 42, GLASS_PALETTES.slate, { rng });
-  ctx.save(); ctx.strokeStyle = '#7f95a5'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(801, 721); ctx.lineTo(801, 708); ctx.stroke(); ctx.restore();
-  drawOblique(ctx, 845, 758, 12, 10, 34, GLASS_PALETTES.teal, { rng });
-  // 交子公园金融商务区，双塔采用共同的分层玻璃幕墙。
-  for(const x of [815,838]){
-    blockHouse(ctx,x,753,16,12,65,'glass',783);
-    ctx.save();ctx.translate(x,759);ctx.transform(1,0,.38,1,0,0);
-    ctx.fillStyle='#eaf3e8';ctx.fillRect(-7,-43,1,43);ctx.fillRect(6,-43,1,43);
-    ctx.fillStyle='#88d2cd';ctx.fillRect(-6,-39,12,1.3);ctx.fillRect(-6,-16,12,1.3);ctx.restore();
-  }
-  // 环球中心
-  drawOblique(ctx, 892, 818, 42, 22, 14, GLASS_PALETTES.teal, { rng });
+  southDistrict(ctx);
+  // 金融城，天府大道东侧的双塔与步行广场。建筑由 art/tianfu.py 离线生成。
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.4;
-  const ux = -14 * 0.24, uy = -14 * 0.58;
-  ctx.beginPath(); ctx.moveTo(892 - 15 + ux, 818 + 2 + uy); ctx.quadraticCurveTo(894 + ux, 806 + uy, 912 + ux, 818 + 4 + uy); ctx.stroke();
+  ctx.translate(850,751);
+  ctx.rotate(-.065);
+  ctx.fillStyle='#eee4ce';ctx.beginPath();ctx.roundRect(-21,-15,43,29,4);ctx.fill();
+  for(let i=0;i<5;i++){
+    ctx.fillStyle=i%2?'#dad3bd':'#f5efdf';ctx.fillRect(-19+i*8,0,5,13);
+  }
+  ctx.fillStyle='#7dbdb9';ctx.beginPath();ctx.ellipse(1,8,10,3,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#f5faf2';ctx.stroke();
+  for(const x of [-18,17])for(let y=1;y<14;y+=5)drawTree(ctx,x,y,2.7,TREE_PALETTES.jade,mulberry32(lotSeed(x,y)));
+  ctx.fillStyle='#24425444';ctx.beginPath();ctx.moveTo(-15,0);ctx.lineTo(17,3);ctx.lineTo(32,-9);ctx.lineTo(3,-13);ctx.fill();
+  const image=document.getElementById('tianfu');
+  ctx.imageSmoothingQuality="high";
+  if(image?.naturalWidth)ctx.drawImage(image,-26,-46.8,52,52);
+  else for(const x of [-12,12])blockHouse(ctx,x,0,16,12,65,'glass',783);
+  ctx.restore();
+  // 环球中心，层叠的弧面屋顶与下凹的玻璃立面
+  ctx.save();ctx.translate(901,815);ctx.rotate(-.09);ctx.scale(.87,.75);
+  ctx.fillStyle='#314d544d';ctx.fillRect(-25,-8,60,24);
+  ctx.fillStyle='#467d8e';ctx.fillRect(-28,-12,56,24);
+  for(let i=-27;i<28;i+=2){ctx.fillStyle='#c1ded8';ctx.fillRect(i,0,.7,12)}
+  for(let i=0;i<20;i++){
+    const y=4-i;
+    ctx.beginPath();ctx.moveTo(-29,y);ctx.bezierCurveTo(-14,y-14,12,y-14,29,y);
+    ctx.strokeStyle=i===0?'#faf8e8':i%5===0?'#6e9dad':i%2?'#e5f0e8':'#bdced0';
+    ctx.lineWidth=i===0?3:1.4;ctx.stroke();
+  }
+  ctx.fillStyle='#d1e7df';ctx.fillRect(-8,7,16,6);
+  ctx.fillStyle='#34667b';ctx.fillRect(-5,8,10,5);
   ctx.restore();
   // 世纪城会展
   drawHall(797, 877, 30, 14, 0.04, '#e3b6a3', '#c0907f');
@@ -1303,7 +1310,7 @@ function paintChengdu(ctx) {
   drawMapLabel(ctx, '武侯', 'WUHOU', 655, 645, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.24)' });
   drawMapLabel(ctx, '成华', 'CHENGHUA', 905, 318, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.25)' });
   drawMapLabel(ctx, '金牛', 'JINNIU', 590, 296, { font: '700 23px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.24)' });
-  drawMapLabel(ctx, '高新', 'HIGH-TECH ZONE', 806, 700, { font: '700 26px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.22)', spacing: 10 });
+  drawMapLabel(ctx, '高新', 'HIGH-TECH ZONE', 738, 700, { font: '700 26px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.22)', spacing: 10 });
   drawMapLabel(ctx, '天府新区', 'TIANFU NEW AREA', 1002, 862, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.34)', spacing: 10 });
   drawMapLabel(ctx, '温江', 'WENJIANG', 192, 494, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.30)' });
   drawMapLabel(ctx, '郫都', 'PIDU', 300, 190, { font: '700 25px "Songti SC","STSong",serif', color: 'rgba(40,60,55,0.30)' });
@@ -1328,4 +1335,97 @@ function paintChengdu(ctx) {
     ctx.quadraticCurveTo(b[0] + b[2] * 0.4, b[1] - b[2] * 0.9, b[0] + b[2], b[1]); ctx.stroke();
   });
   ctx.restore();
+}
+
+// 从主路到人行道逐层铺设，地块坐标与双塔和金融城站共用。
+function southDistrict(c){
+  const rand=mulberry32(88275);
+  c.save();
+  function polygon(color,pts){
+    c.beginPath();for(const p of pts)c.lineTo(...p);
+    c.closePath();c.fillStyle=color;c.fill();
+  }
+  function stroke(color,width,pts){
+    c.beginPath();for(const p of pts)c.lineTo(...p);
+    c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  }
+  const path=(...pts)=>stroke('#fffae8',1.3,pts);
+  function road(pts,w){
+    stroke('#c2bfae',w+1.4,pts);stroke('#fcf7eb',w,pts);
+    stroke('#dedacf',w*.6,pts);
+    if(w>=5){c.setLineDash([3,2]);stroke('#fffdf2',.6,pts);c.setLineDash([])}
+    c.snowLayer?.roads.push([pts,w,{}]);
+  }
+  function trees(x,y,u,v,count,r=1.6){
+    for(let i=0;i<count;i++){
+      const t=i/(count-1);
+      drawTree(c,lerp(x,u,t)+rand()-.5,lerp(y,v,t)+rand()-.5,r*(.8+rand()*.55),
+        rand()<.25?TREE_PALETTES.olive:TREE_PALETTES.jade,rand);
+    }
+  }
+  polygon('#dbdfcf',[[775,739],[808,735],[823,753],[845,738],[903,743],[919,766],[935,788],[927,822],[771,830]]);
+  polygon('#b9d09e',[[775,739],[786,738],[782,773],[777,790],[781,813],[772,830],[766,822]]);
+  path([778,736],[781,762],[773,786],[774,803],[769,829]);
+  trees(777,742,769,823,24,2.4);
+  trees(783,745,775,801,14);
+  // 西侧办公组团、东侧商务街、南侧会展前场
+  polygon('#c5d5ba',[[788,740],[802,739],[822,765],[783,768]]);
+  polygon('#cdd6c0',[[785,771],[822,770],[805,804],[778,801]]);
+  polygon('#ccd7c7',[[834,772],[865,771],[862,795],[846,797]]);
+  polygon('#abc797',[[872,767],[912,755],[930,782],[921,790],[875,792]]);
+  for(let i=0;i<5;i++)trees(879+i*7,767-i,882+i*7,786-i,6,2.1);
+  path([871,772],[886,780],[902,776],[915,764],[930,765]);
+  path([885,790],[889,776],[907,766],[909,752]);
+  c.fillStyle='#79b4bc';c.beginPath();c.ellipse(901,774,12,4.5,-.5,0,Math.PI*2);c.fill();
+  stroke('#f4e7cc',1.8,[[897,767],[902,781]]);
+  c.lineJoin='round';c.lineCap='round';
+  road([[782,732],[777,770],[774,803],[770,841]],3.6);
+  road([[740,774],[778,771],[831,769],[872,766],[912,751]],5.2);
+  road([[774,804],[804,805],[844,799],[867,797],[924,791],[971,781]],4);
+  road([[871,722],[875,765],[867,797],[870,820],[872,833]],3.6);
+  road([[779,787],[812,787],[821,781]],2.4);
+  road([[797,769],[795,805],[798,840]],2.5);
+  road([[800,730],[830,769],[846,800],[862,833]],7);
+  road([[830,769],[811,804],[811,838]],5.1);
+  road([[851,799],[856,834]],2.7);
+  road([[876,745],[898,742],[909,727]],2.3);
+  road([[813,746],[829,742],[846,738],[873,736]],2.5);
+  road([[875,766],[911,754],[919,754]],2.8);
+  road([[930,790],[933,814],[933,823]],2.4);
+  trees(880,796,916,792,11,1.3);
+  trees(874,829,911,823,10,1.6);
+  trees(838,775,847,794,5,1.2);
+  trees(782,805,777,825,5,1.8);
+  // 入口广场和连续街墙。跨路的人行线靠近站口。
+  for(const [x,y] of [[822,769],[839,768],[865,766],[783,771],[854,798]])
+    for(let i=0;i<4;i++)stroke('#ffffff',.6,[[x+i,y-2],[x+i,y+2]]);
+  for(const [x,y,w,d,a] of [[790,751,18,9,0],[802,761,28,7,-.04],[846,789,20,9,-.09],[832,816,23,12,-.1],[789,815,12,10,0]]){
+    path([x,y],[x,y+8],[x+8,y+8]);
+    c.save();c.translate(x,y);c.rotate(a);
+    c.fillStyle='#eae5d8';c.fillRect(-w/2-1,-d/2-1,w+2,d+2);
+    c.fillStyle='#b3c1bc';c.fillRect(-w/2,-d/2,w,d);
+    c.fillStyle='#faf5dc';c.fillRect(-w/2,d/2-1,w,1);
+    c.restore();
+  }
+  trees(785,766,816,765,9);trees(779,775,789,775,4);
+  trees(837,773,866,771,8);trees(861,791,866,775,5);
+  trees(818,802,811,817,5);trees(859,805,864,824,7);
+  trees(807,739,824,760,7);trees(809,798,819,778,6);
+  // 玻璃幕墙、石材裙房、低矮科研楼沿道路错落组合。
+  const blocks=[
+    [792,750,12,7,14],[803,760,11,8,19],[789,761,10,5,6],
+    [886,752,11,7,17],[898,750,9,6,11],
+    [786,783,10,6,8],[805,782,9,6,10],[785,798,12,7,10],[802,798,7,5,7],
+    [844,789,10,8,16],[860,786,8,8,11],
+    [787,817,10,7,10],[804,825,8,5,7],[828,818,11,7,18],[842,820,10,8,9],
+    [878,819,7,9,6],[925,805,8,7,7]
+  ];
+  for(const [x,y,w,d,h] of blocks.sort((a,b)=>a[1]-b[1])){
+    c.save();c.translate(x,y);c.rotate(y>805?-.09:-.035);
+    blockHouse(c,0,0,w,d,h,h>=12?'glass':h===7?'villa':'flat',lotSeed(x,y));
+    c.restore();
+    for(let j=1;j<h*.62;j+=2.9)for(let i=1;i<w;i+=2.8)
+      if(rand()<.52)cdLights[h>=12?1:0].rect(x-w/2+i-.38*j,y+d/2-j-1,1.2,.9);
+  }
+  c.restore();
 }

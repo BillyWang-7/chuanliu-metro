@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm');
 const logs=vm.runInNewContext(fs.readFileSync('js/changelog.js','utf8')+';CHANGELOG');
 const files=new Set(),included=[];
-const budget=Number(process.env.GALLERY_BYTES||6*1024*1024);
+const budget=Number(process.env.GALLERY_BYTES||16*1024*1024);
 let bytes=0;
 for(const log of logs.filter(item=>item.compare)){
  const [prev,...keys]=log.compare;

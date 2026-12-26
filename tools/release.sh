@@ -12,7 +12,7 @@ gallery=json.loads(subprocess.check_output(["node","tools/gallery.cjs"]))
 base='chuanliu-metro-'+sys.argv[1]
 dest=Path('releases')/(base+'.zip')
 with ZipFile(dest,'w',ZIP_DEFLATED) as z:
- for f in [Path('index.html'),Path('styles.css'),Path('assets/yunqi.webp'),Path('assets/kuanzhai.png'),*map(Path,gallery['files']),*sorted(Path('js').glob('*.js'))]:
+ for f in [Path('index.html'),Path('styles.css'),Path('assets/yunqi.webp'),Path('assets/kuanzhai.png'),Path('assets/tianfu.png'),Path('assets/tianfu-lights.png'),*map(Path,gallery['files']),*sorted(Path('js').glob('*.js'))]:
   if f.name=='changelog.js':
    z.writestr(base+'/'+str(f), f.read_text()+'\nglobalThis.bundledGallery='+json.dumps(gallery['included'])+';\n')
   else:

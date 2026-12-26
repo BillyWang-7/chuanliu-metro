@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
     await p.evaluate(()=>{$('#tut-skip').click();$('#toasts').replaceChildren()});
     if(city!=='yunqi'){
       await p.evaluate(()=>{focusWorld(790,437,1.42);updateCamera(3)});
-      if(v.localeCompare('1.9.3','en',{numeric:true})>=0){
+      if(v.replace(/^0[.]/,'').localeCompare('1.9.3','en',{numeric:true})>=0){
         await p.click('#geo-open');
         const records=await p.evaluate(()=>Object.entries(CD_GEO.lines).map(([id,[,names]])=>{
           if(new Set(names).size!==names.length||names.some(n=>!CD_GEO.points[n]))throw Error(id);
@@ -28,7 +28,7 @@ const assert=require('node:assert/strict');
         await p.selectOption('#geo-a','14');await p.selectOption('#geo-b','21');
       }
       await shot(city);
-      if(v.localeCompare('1.9.3','en',{numeric:true})>=0){
+      if(v.replace(/^0[.]/,'').localeCompare('1.9.3','en',{numeric:true})>=0){
         await p.click('#geo-plan');
         assert.equal(await p.evaluate(()=>G.draft.ids.length),8);
         assert.ok(await p.evaluate(()=>{
@@ -41,7 +41,7 @@ const assert=require('node:assert/strict');
         assert.equal(await p.evaluate(()=>G.lines[0].stationIds.length),8);
       }
     }
-    if(city==='yunqi'||v.localeCompare('1.9.3','en',{numeric:true})>=0){
+    if(city==='yunqi'||v.replace(/^0[.]/,'').localeCompare('1.9.3','en',{numeric:true})>=0){
       console.log(city,await p.evaluate(()=>{
         if(G.cityId==='yunqi'){
           const ids=['老城钟楼','市民中心','金融街'].map(n=>G.city.stations.find(s=>s.name===n).id);
@@ -55,7 +55,7 @@ const assert=require('node:assert/strict');
         return [G.today.delivered,servedList().reduce((n,s)=>n+G.stationState[s.id].waiting.length,0)];
       }));
       await shot(city==='yunqi'?'service':'train-'+city);
-      if(v.localeCompare('1.9.3','en',{numeric:true})>=0){
+      if(v.replace(/^0[.]/,'').localeCompare('1.9.3','en',{numeric:true})>=0){
         assert.ok(await p.locator('[data-segment]').count());
         assert.ok(await p.evaluate(()=>{
           const l=G.lines[0],data=JSON.stringify(l.service);

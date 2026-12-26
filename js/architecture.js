@@ -239,6 +239,7 @@ function neighborhoodPlan(){
       const {x,y,seed}=lot;
       if(stations.some(a=>Math.hypot(a.x-x,a.y-y)<24))continue;
       const zone=plannerZoneAtFor(G.cityId,x,y);
+      if(!yun&&Math.abs(x-850)<83&&Math.abs(y-785)<54)continue;
       if(zone?.type==='leisure'||zone?.type==='airport')continue;
       const old=zone?.type==='tourism'||(!yun&&Math.hypot(x-714,y-430)<142)||(yun&&Math.hypot(x-2330,y-2041)<163);
       const cbd=zone?.type==='office'||zone?.type==='commercial';
@@ -323,5 +324,12 @@ function lightChengdu(c,nf){
   const o=worldToScreen(0,0);
   c.save();c.translate(o.x,o.y);c.scale(cam.zoom,cam.zoom);
   c.globalCompositeOperation='screen';c.globalAlpha=nf*.92;
-  c.fillStyle='#ffcb64';c.fill(cdLights[0]);c.fillStyle='#a0f1ff';c.fill(cdLights[1]);c.restore();
+  c.fillStyle='#ffcb64';c.fill(cdLights[0]);c.fillStyle='#a0f1ff';c.fill(cdLights[1]);
+  const glow=document.getElementById('tianfu-lights');
+  if(glow?.naturalWidth){
+    c.translate(850,751);c.rotate(-.065);
+    c.globalAlpha=nf*.84;
+    c.drawImage(glow,-26,-46.8,52,52);
+  }
+  c.restore();
 }

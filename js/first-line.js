@@ -87,11 +87,23 @@ function watchTrain(){
   focusWorld(lerp(a.x,b.x,k),lerp(a.y,b.y,k),1.8);
 }
 // 计划间隔按均匀排班估算，保留调度页的实测值。
-function fleetPreview(l){
-  const seq=lineSeq(l),i=shiftAt(G.hour),n=duty(l);
+function tripMinutes(l){
+  const seq=lineSeq(l);
   let cycle=0;
   for(let k=0;k<seq.length-(l.loop?0:1);k++)cycle+=60*(runTime(seq[k],seq[(k+1)%seq.length])+STOP_TIME);
-  const gap=m=>l.loop?[Math.ceil(m/2),Math.floor(m/2)].map(k=>k?(cycle/k).toFixed(1):'—').join('/'):(2*cycle/m).toFixed(1);
+  return l.loop?cycle:2*cycle;
+}
+function servicePlan(l,n){
+  const cycle=tripMinutes(l);
+  const trains=l.loop?[Math.ceil(n/2),Math.floor(n/2)]:[n];
+  const rate=trainCapForLine(l)*RIDERS_PER_TRIP*60/cycle;
+  return {
+    gap:trains.map(k=>k?(cycle/k).toFixed(1):'—').join('/'),
+    capacity:trains.map(k=>k?(rate*k/10000).toFixed(1):'—').join('/')
+  };
+}
+function fleetPreview(l){
+  const i=shiftAt(G.hour),n=duty(l),gap=m=>servicePlan(l,m).gap;
   const next={...l,trains:[...l.trains,{}]},m=duty(next);
   return SHIFTS[i]+' · '+(l.loop?'顺/逆':'同向')+'计划间隔 '+gap(n)+(l.trains.length>=MAX_TRAINS?' 分 · 已满编':
     ' → '+gap(m)+' 分'+(n===m?'（本时段限配）':'')+' · 增购后 +'+(projectCost(next)-projectCost(l)).toFixed(2)+' 万/日');

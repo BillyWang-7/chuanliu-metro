@@ -113,9 +113,28 @@ function periodInfo(h) {
 function loadColor(load) {
   return load >= 0.86 ? '#e4573d' : load >= 0.66 ? '#e6aa3f' : '#49b99b';
 }
+function routeDirectory(){
+  const tools=$('#route-tools'), list=$('#line-list');
+  tools.hidden=G.lines.length<6;
+  list.classList.toggle('many',!tools.hidden);
+  if(tools.hidden){
+    $('#route-search').value='';$('#route-order').value='number';
+    return G.lines;
+  }
+  const query=$('#route-search').value.trim().normalize('NFKC').toLowerCase();
+  const number=query.match(/^(\d+)\s*(号线?)?$/);
+  const lines=G.lines.filter(l=>!query||(number&&l.no===Number(number[1]))||
+    l.stationIds.some(id=>G.city.stationMap[id].name.toLowerCase().includes(query)));
+  const key=$('#route-order').value;
+  const score=l=>key==='fleet'?l.trains.length:key==='stations'?l.stationIds.length:0;
+  lines.sort((a,b)=>score(b)-score(a)||a.no-b.no);
+  $('#route-result').textContent=query?(lines.length?'找到 '+lines.length+' 条线路'+(lines.length===1?' · 回车查看':''):'没有匹配线路 · Esc 清空'):'';
+  return lines;
+}
 function lineListHTML() {
+  const lines=routeDirectory();
   if (!G.lines.length) return starterHTML();
-  return G.lines.map(l => {
+  return lines.map(l => {
     const load = Math.round(clamp(lineLoad(l), 0, 1) * 100);
     const rec = recommendedTrains(l);
     const tight = l.active && running(l) < rec;
@@ -222,9 +241,19 @@ function renderSidebar(force) {
   }
 
   // 线路列表（结构性重绘 + 动态更新满载率）
-  const lSig = G.lines.map(l => `${l.id}:${running(l)}:${l.buildLeft}:${l.stationIds.length}:${l.trains.length}:${l.active ? 1 : 0}:${l.loop ? 1 : 0}:${l.trains.length < recommendedTrains(l) ? 1 : 0}:${Math.round(lineLengthKm(l) * 10)}`).join('|') + '|' + (G.selectedLine || '') + '|' + (isDraft ? 'd' : '') + '|' + G.lines.length;
+  const lSig = G.lines.map(l => `${l.id}:${l.no}:${l.color}:${running(l)}:${l.buildLeft}:${l.stationIds.length}:${l.trains.length}:${l.active ? 1 : 0}:${l.loop ? 1 : 0}:${l.trains.length < recommendedTrains(l) ? 1 : 0}:${Math.round(lineLengthKm(l) * 10)}`).join('|') + '|' + (G.selectedLine || '') + '|' + (isDraft ? 'd' : '') + '|' + G.lines.length;
   if ((force || lSig !== lineStructSig) && !sidebarPointerDown) {
     $('#line-list').innerHTML = lineListHTML();
+    for(const card of $$('#line-list.many .line-card')){
+      const l=lineById(card.dataset.line), names=l.stationIds.map(id=>G.city.stationMap[id].name);
+      const span=document.createElement('span');
+      span.className='route-ends';
+      span.textContent=l.loop?names[0]+' ↻ '+names[Math.floor(names.length/2)]:names[0]+' — '+names.at(-1);
+      card.querySelector('.line-name').after(span);
+      const meta=card.querySelector('.line-meta');
+      meta.textContent=meta.textContent.replace(' 列运行',' 列').replace(' km','km');
+      card.title=names.join(' → ');
+    }
     lineStructSig = lSig;
   }
   updateLineLoads();
@@ -671,6 +700,8 @@ function updatePlaque() {
 
 /* ============================ 游戏载入 ============================ */
 function loadGame(cityId) {
+  $('#route-search').value='';
+  $('#route-order').value='number';
   const saved = loadSave(cityId);
   SEG_CACHE[cityId] = new Map();
   G = freshGame(cityId);
@@ -948,7 +979,7 @@ function closeHelp() {
 
 /* ============================ 版本日志 ============================ */
 function currentAppVersion() {
-  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.0.0';
+  return typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.1.9.8';
 }
 function syncVersionLabels() {
   const v = currentAppVersion();
@@ -1007,7 +1038,7 @@ function openChangelog(version) {
   const d = $('#version-detail'); if (d) d.scrollTop = 0;
 }
 function closeChangelog() {
-  $('#comparison')?.classList.remove('large');
+  $('#comparison')?.replaceChildren();
   $('#changelog-modal').classList.add('hidden');
   if (G) tickUI();
 }
@@ -1108,6 +1139,20 @@ function bindEvents() {
   window.addEventListener('pointerup', () => { sidebarPointerDown = false; });
   window.addEventListener('pointercancel', () => { sidebarPointerDown = false; });
 
+  const search=$('#route-search');
+  function refreshDirectory(){
+    lineStructSig='';renderSidebar(true);$('#line-list').scrollTop=0;
+  }
+  search.addEventListener('input',refreshDirectory);
+  $('#route-order').addEventListener('change',refreshDirectory);
+  search.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'||e.key==='Enter'){
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Escape'){search.value='';refreshDirectory();search.blur()}
+      else if($$('#line-list .line-card').length===1){search.blur();$('#line-list .line-card').click()}
+    }
+  });
   // 侧栏点击
   sidebar.addEventListener('click', e => {
     if (!G) return;
@@ -1482,14 +1527,12 @@ function init() {
 }
 
 window.addEventListener('DOMContentLoaded', ()=>{
-  const img=document.getElementById('kuanzhai');
-  if(img.complete)init();
-  else {img.onload=init;img.onerror=init}
+  Promise.all(['kuanzhai','tianfu','tianfu-lights'].map(id=>document.getElementById(id).decode().catch(()=>{}))).then(init);
 });
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;

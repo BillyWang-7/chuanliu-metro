@@ -1773,8 +1773,10 @@ function paintBaseView(ctx,bg,world,tl,mw,mh){
   ctx.restore();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  const bs = bgScaleFor(G.cityId);
-  ctx.drawImage(bg, 0, 0, Math.round(world.w * bs), Math.round(world.h * bs), tl.x, tl.y, mw, mh);
+  const x=Math.max(0,tl.x),y=Math.max(0,tl.y);
+  const width=Math.min(view.w,tl.x+mw)-x,height=Math.min(view.h,tl.y+mh)-y;
+  const sx=bg.width/mw,sy=bg.height/mh;
+  if(width>0&&height>0)ctx.drawImage(bg,(x-tl.x)*sx,(y-tl.y)*sy,width*sx,height*sy,x,y,width,height);
 
 }
 function render(now) {

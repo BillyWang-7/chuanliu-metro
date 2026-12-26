@@ -84,7 +84,7 @@ function projectCost(l){
 function scheduleHTML(l){
   if(!l.active)return '';
   return `<section class="schedule"><header>分时配车 <b data-duty></b></header>
-    ${SHIFTS.map((v,i)=>`<div data-period="${i}"><span>${v} <small>${['06:48–09:00','其余时段','16:30–19:30'][i]}</small></span>
+    ${SHIFTS.map((v,i)=>`<div data-period="${i}"><span>${v} <small>${['06:48–09:00','其余时段','16:30–19:30'][i]}</small><em class="plan-rate"></em></span>
     <button data-shift="${i}" data-delta="-1" aria-label="减少${v}配车" ${duty(l,i)<=fleetFloor(l)?'disabled':''}>−</button>
     <b>${duty(l,i)}</b><button data-shift="${i}" data-delta="1" aria-label="增加${v}配车" ${duty(l,i)>=l.trains.length?'disabled':''}>+</button></div>`).join('')}
     <nav><button data-reserve aria-pressed="${!!l.auto}">自动加班 · ${l.auto?'已开启':'关闭'}</button>
@@ -92,7 +92,7 @@ function scheduleHTML(l){
     <p class="fleet-preview"></p>
     <aside data-reserve-note></aside>
     <details><summary>计划 ${projectCost(l).toFixed(2)} 万 / 日 · 较全配省 ${(1.2*l.trains.length-projectCost(l)).toFixed(2)} 万</summary>
-    <footer>本线候车达本站容量 80% 时可自动加开一列，至少运行一小时。减班列车送完乘客再收车。环线保留已开行方向。运行 1.2 万、待命 0.24 万 / 列日，按实际时长结算。</footer></details></section>`;
+    <footer>班距与单向运力按当前通车区间均匀发车估算，含停站时间和游戏客流换算，不含临时加班。环线依次为顺、逆向。本线候车达本站容量 80% 时可自动加开一列，至少运行一小时。减班列车送完乘客再收车。环线保留已开行方向。运行 1.2 万、待命 0.24 万 / 列日，按实际时长结算。</footer></details></section>`;
 }
 function developmentHTML(ss){
   return `<section class="schedule land"><header>站城发展 <b data-growth></b></header><progress max="165" data-grown></progress>
@@ -121,7 +121,13 @@ function liveOps(){
     queue.hidden=false;queue.dataset.hot=hot||'';
     queue.textContent=total*RIDERS_PER_TRIP+' 人'+(hot?' · '+G.city.stationMap[hot].name+' '+peak+'% ↗':' · 占站台容量');
     queue.title='本线候车总人数，点击定位占用比例最高的站点';
-    $$('[data-period]').forEach(el=>el.classList.toggle('current',Number(el.dataset.period)===shiftAt(G.hour)));
+    $$('[data-period]').forEach(el=>{
+      const i=Number(el.dataset.period),plan=servicePlan(l,duty(l,i));
+      el.classList.toggle('current',i===shiftAt(G.hour));
+      const label=el.querySelector('.plan-rate');
+      const txt=(l.loop?'顺/逆 ':'')+plan.gap+' 分 · '+plan.capacity+' 万人/时';
+      if(label.textContent!==txt)label.textContent=txt;
+    });
   }
   const ss=G.stationState[G.selectedStation];
   if(ss && $('[data-growth]')){
