@@ -69,7 +69,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   console.log(growth);
   assert.ok(growth.served>=3&&growth.sites>0);assert.equal(growth.inBlock,0);
   assert.equal(report.inLane,0);
-  await p.evaluate(()=>openChangelog());
+  await p.evaluate(()=>openChangelog('0.1.9.12'));
   for(const scene of ['frontage','litstreet']){
    await p.selectOption('#comparison select',scene);
    const widths=await p.locator('#comparison img').evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();return img.naturalWidth})));

@@ -258,7 +258,7 @@ function neighborhoodPlan(){
     const roofY=y-(b.n?b.h*.7:19),roofX=x-b.h*.25;
     // 以旋转后的最远角作保守包围，避免工地和屋檐压住保护街坊。
     const reach=b.n?Math.hypot(b.w+b.h*.3,b.d+b.h*.74):24;
-    if(!yun&&[[752,317,838,409],[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
+    if(!yun&&[[787,407,866,464],[752,317,838,409],[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
       ([a,b,u,v])=>Math.hypot(x-clamp(x,a,u),y-clamp(y,b,v))<reach))continue;
     if(!dryLand(G.cityId,roofX,roofY)||!dryLand(G.cityId,x,y+5))continue;
     if(tracks.some(p=>distToPolyline(x,y,p)<16||distToPolyline(roofX,roofY,p)<16||distToPolyline((x+roofX)/2,(y+roofY)/2,p)<16))continue;
@@ -350,7 +350,9 @@ function courtLighting(){
   tile.width=656;tile.height=400;
   const c=tile.getContext('2d');
   c.scale(8,8);c.translate(-615,-375);
-  for(const [x,y,w,d] of qyRoofs){
+  for(const [zone,,a,b,w,d,h] of districtPlots){
+    if(zone!==0)continue;
+    const x=a-.24*h,y=b-.6*h;
     if(w<=d)continue;
     const rng=mulberry32(lotSeed(x,y)),ty=y+d/2+.35;
     for(let u=x-w*.39;u<x+w*.4;u+=1.6){

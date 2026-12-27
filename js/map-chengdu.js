@@ -723,11 +723,7 @@ function paintChengdu(ctx) {
   for(const [x,y,w] of [[622,411,7],[643,425,7],[660,425,6],[672,425,10],[696,412,6],[690,391,8],[632,375,8]]){
     drawRoofBuilding(ctx,x,y,w,4,.05,['#869397','#996c52','#5f787c'],laneRand,{side:'#b79f79'});
   }
-  drawQingyang(ctx);
-  for(const [x,y,w,h] of qyRoofs){
-    registerRoof(ctx,x,y,w,h);
-    if(w>h)for(let dx=-w*.4;dx<w*.4;dx+=2.15)cdLights[0].rect(x+dx,y+h*.54,.78,.44);
-  }
+  paintDistrict(ctx,0);
   // 人民公园。步道在道路南侧围合，茶社、亲水平台沿湖东侧展开。
   ctx.save();
   const parkRng=mulberry32(44168);
@@ -793,11 +789,9 @@ function paintChengdu(ctx) {
 
   // 8. 春熙路 · 太古里 · 爬墙熊猫
   ctx.save();
-  strokeSmooth(ctx, [[815, 427], [835, 437], [850, 447]], 'rgba(250,242,226,0.9)', 4.2);
-  strokeSmooth(ctx, [[840, 412], [824, 440], [812, 453]], 'rgba(250,242,226,0.9)', 3.6);
+  paintDistrict(ctx,1);
   ctx.restore();
-  drawRoofBuilding(ctx, 800, 444, 22, 10, 0.04, ['#d7b596'], rng, { side: '#b39478' });
-  drawRoofBuilding(ctx, 807, 456, 16, 8, 0.04, ['#cfae90'], rng, { side: '#aa8a6f' });
+  for(let n=0;n<4;n++)rng(); // 保留原商铺的随机序列，其他街区不随改图变化。
   drawOblique(ctx, 849, 416, 20, 16, 32, GLASS_PALETTES.slate, { rng });
   // 商场露台与退台玻璃幕墙
   ctx.save();
@@ -808,12 +802,12 @@ function paintChengdu(ctx) {
   }
   ctx.fillStyle='#f2e6c9';ctx.fillRect(-17,-14,34,7);
   ctx.fillStyle='#8baf7c';ctx.fillRect(-15,-13,30,4);ctx.restore();
-  pandaIcon(856, 391, .84);
+  pandaIcon(859, 389, .49);
   // 街角咖啡伞
-  [[792, 432], [812, 430], [836, 414]].forEach((u, i) => {
+  [[793, 424], [812, 424], [854, 451]].forEach((u, i) => {
     ctx.fillStyle = ['#e9ae45', '#e4573d', '#2a9d8f'][i];
-    ctx.beginPath(); ctx.arc(u[0], u[1], 2.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(40,40,30,0.15)'; ctx.beginPath(); ctx.arc(u[0] + 1.2, u[1] + 1.4, 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(u[0], u[1], 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(40,40,30,0.15)'; ctx.beginPath(); ctx.arc(u[0] + .5, u[1] + .6, 1.4, 0, Math.PI * 2); ctx.fill();
   });
 
   // 9. 建设路夜市
@@ -1441,11 +1435,11 @@ function southDistrict(c){
   trees(818,802,811,817,5);trees(859,805,864,824,7);
   trees(807,739,824,760,7);trees(809,798,819,778,6);
   // 玻璃幕墙、石材裙房、低矮科研楼沿道路错落组合。
+  paintDistrict(c,2);
   const blocks=[
-    [792,750,12,7,14],[803,760,11,8,19],[789,761,10,5,6],
     [886,752,11,7,17],[898,750,9,6,11],
-    [786,783,10,6,8],[805,782,9,6,10],[785,798,12,7,10],[802,798,7,5,7],
-    [844,789,10,8,16],[860,786,8,8,11],
+
+
     [787,817,10,7,10],[804,825,8,5,7],[828,818,11,7,18],[842,820,10,8,9],
     [878,819,7,9,6],[925,805,8,7,7]
   ];

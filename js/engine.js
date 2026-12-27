@@ -1810,7 +1810,7 @@ function render(now) {
     ctx.save();ctx.resetTransform();ctx.drawImage(baseViewCache.tile,0,0);ctx.restore();
   }
   if(G.cityId!=='yunqi'&&cam.zoom*view.dpr>2&&Math.abs(cam.x-656)<view.w/cam.zoom+60&&Math.abs(cam.y-400)<view.h/cam.zoom+50){
-    ctx.save();ctx.translate(tl.x,tl.y);ctx.scale(cam.zoom,cam.zoom);drawQingyang(ctx);ctx.restore();
+    ctx.save();ctx.translate(tl.x,tl.y);ctx.scale(cam.zoom,cam.zoom);if(!districtImage(ctx,0))drawQingyang(ctx);ctx.restore();
   }
   drawSnow(ctx);
   developedBlocks(ctx,nightFactor(G.hour));

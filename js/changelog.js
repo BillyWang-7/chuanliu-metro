@@ -1,10 +1,16 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.12';
-const APP_VERSION_NAME = '沿街而建';
+const APP_VERSION = '0.1.9.13';
+const APP_VERSION_NAME = '城市肌理';
 const CHANGELOG = [
   {
     version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-27',
+    compare:['0.1.9.12','westend','eastend','southend'],tags:['成都','三处街区'],
+    summary:'宽窄巷子的深院、春熙路的低层商街和金融城的环形天桥。参考卫星影像重绘，地块与建筑为游戏示意。',
+    groups:[{title:'街区近景',items:['为三处街区制作独立模型，加入瓦脊、橱窗、天窗与屋顶绿化。保留原来的车站坐标和运营规则。']}]
+  },
+  {
+    version:'0.1.9.12',name:'沿街而建',date:'2026-12-27',
     compare:['0.1.9.11','frontage','litstreet'],tags:['建筑退让','街巷朝向'],
     summary:'重排文殊院东侧的街坊。沿路摆放店屋和住宅，给巷道、河岸与树木留出空间。',
     groups:[{title:'成都街区试验',items:['按道路曲线与路缘宽度预留退让带，同时检查墙基和屋檐。保护试验街坊，避免发展中的新建筑再次覆盖。']}]
