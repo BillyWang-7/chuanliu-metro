@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<link rel="icon" href="assets/chuanliu.svg" type="image/svg+xml">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="川流地铁：在成都与原创山水新城云栖，规划、修建并经营属于你的城市地铁网络。">
@@ -10,6 +11,7 @@
 <body>
 <img id="tianfu-lights" hidden src="assets/tianfu-lights.png" alt="">
 <img id="tianfu" hidden src="assets/tianfu.png" alt="">
+<img hidden id="windows" src="assets/windows.png" alt="">
 <img id="texture" hidden src="assets/texture.png" alt="">
 <img id="kuanzhai" hidden src="assets/kuanzhai.png" alt="">
 <div id="app" class="app is-loading">
@@ -17,12 +19,7 @@
   <!-- ======================= 顶部状态栏 ======================= -->
   <header class="topbar">
     <div class="brand">
-      <svg class="roundel" viewBox="0 0 44 44" aria-hidden="true">
-        <circle cx="22" cy="22" r="21" fill="#f5eddc"/>
-        <circle cx="22" cy="22" r="19.6" fill="none" stroke="#e4573d" stroke-width="3.2"/>
-        <path d="M14 12c2.4 6.2 2.4 13.6 0 20M22 11c1.4 6.8 1.4 15.2 0 22M30 12c-2.4 6.2-2.4 13.6 0 20" fill="none" stroke="#16302f" stroke-width="2.6" stroke-linecap="round"/>
-        <circle cx="22" cy="22" r="2.7" fill="#e9ae45" stroke="#16302f" stroke-width="1"/>
-      </svg>
+      <img class="roundel" src="assets/chuanliu.svg" alt="">
       <div class="brand-text">
         <strong>川流地铁</strong>
         <span>城市轨道规划师</span>
@@ -78,7 +75,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">0.1.9.14</span>
+      <span class="version-dot"></span><span id="version-label">0.1.9.15</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -168,7 +165,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">0.1.9.14 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">0.1.9.15 日志</button>
       </div>
     </aside>
 
@@ -258,22 +255,17 @@
       <button class="modal-x city-close hidden" id="city-close" type="button" aria-label="关闭">×</button>
       <div class="onboard-top">
         <div class="onboard-logo">
-          <svg class="roundel" viewBox="0 0 44 44" aria-hidden="true">
-            <circle cx="22" cy="22" r="21" fill="#f5eddc"/>
-            <circle cx="22" cy="22" r="19.6" fill="none" stroke="#c9472f" stroke-width="3.2"/>
-            <path d="M14 12c2.4 6.2 2.4 13.6 0 20M22 11c1.4 6.8 1.4 15.2 0 22M30 12c-2.4 6.2-2.4 13.6 0 20" fill="none" stroke="#16302f" stroke-width="2.6" stroke-linecap="round"/>
-            <circle cx="22" cy="22" r="2.7" fill="#c7912f" stroke="#16302f" stroke-width="1"/>
-          </svg>
+          <img class="roundel" src="assets/chuanliu.svg" alt="">
           <div><strong>川流地铁</strong><span>CITY RAIL ATLAS · 城市轨道图集</span></div>
         </div>
-        <div class="onboard-meta"><span>PC 03</span><i></i><span>通勤之城</span><i></i><span>离线可玩</span></div>
+        <div class="onboard-meta"><span>0.1.9.15</span><i></i><span>通勤之城</span><i></i><span>离线可玩</span></div>
       </div>
       <div class="onboard-head">
         <span class="eyebrow">CHUANLIU METRO　/　通勤之城</span>
-        <h1>川流地铁</h1>
+        <h1><img src="assets/chuanliu.svg" alt="">川流地铁</h1>
         <p>通勤之城　·　城市轨道规划师</p>
       </div>
-      <div class="pick-title"><strong>选择城市</strong><span>参考线网仅作规划示意</span></div>
+      <div class="pick-title"><strong>选择城市</strong><span>参考线网仅作规划示意　·　锦江局部 © OpenStreetMap contributors</span></div>
       <div class="city-grid" id="city-grid"></div>
       <div class="how-strip">
         <div class="how-step"><b>01</b><div><strong>选站连线</strong><span>点击两座以上车站，修一条属于你的线路</span></div></div>
@@ -282,7 +274,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">0.1.9.14</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">0.1.9.15</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -360,7 +352,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">0.1.9.14</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">0.1.9.15</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -412,6 +404,8 @@
 <script src="js/texture.js"></script>
 <script src="js/qingyang.js"></script>
 <script src="js/frontage.js"></script>
+<script src="js/jinjiang-data.js"></script>
+<script src="js/jinjiang.js"></script>
 <script src="js/map-chengdu.js"></script>
 <script src="js/map-yunqi.js"></script>
 <script src="js/planner.js"></script>

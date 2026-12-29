@@ -96,13 +96,12 @@ function drawEastBlock(c,radials,ring,river){
  for(const {x,y,t,h,w,d,kind} of buildings.sort((a,b)=>a.y-b.y)){
    const H=h*.66;
    c.save();c.translate(x,y);c.rotate(t);
-   blockHouse(c,H*.19,H/2,w,d,h,kind,lotSeed(x,y));
+   blockHouse(c,H*.19,H/2,w,d,h,kind,lotSeed(x,y),0,0,new DOMMatrix().translate(x,y).rotate(t*180/Math.PI));
    if(kind==='shop'){
     c.fillStyle='#b25231';c.fillRect(-w*.4,d/2+H*.5-1,w*.8,1);
    }
-   const lit=new Path2D();
-   for(let j=1;j<H;j+=2.4)for(let i=1;i<w;i+=2)if(rand()>.34)lit.rect(-w/2+i+.19*H-.38*j,H/2+d/2-j-.6,1,.65);
-   cdLights[kind==='glass'?1:0].addPath(lit,new DOMMatrix().translate(x,y).rotate(t*180/Math.PI));
+   // Keep the tree palette seed stable.
+   for(let j=1;j<H;j+=2.4)for(let i=1;i<w;i+=2)rand();
    c.restore();
  }
  for(const [x,y,r] of trees)drawTree(c,x,y,r,TREE_PALETTES.jade,rand);

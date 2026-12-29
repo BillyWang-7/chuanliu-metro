@@ -11,7 +11,7 @@ const homesPaint=[
  ['#e6c5a8','#a17661','#904935'],['#f2e1c9','#b7aa90','#768e88'],
  ['#f6d6a0','#a27c67','#c46b3c']
 ];
-function blockHouse(c,x,y,w,d,h,kind,seed,light=0,snow=0){
+function blockHouse(c,x,y,w,d,h,kind,seed,light=0,snow=0,lamps=null){
   const r=mulberry32(seed),a=-w/2,b=w/2,f=d/2,t=-d/2;
   const old=kind==='lane'||kind==='canal',glass=kind==='glass',shed=kind==='shed';
   const [wall,side,tile]=homesPaint[kind==='canal'?1:old?(r()<.76?1:2):Math.floor(r()*5)];
@@ -31,14 +31,26 @@ function blockHouse(c,x,y,w,d,h,kind,seed,light=0,snow=0){
     rect(reflection,0,-H,w,H);
     for(let i=0;i<cols;i++)rect('#edf7f573',i*dx,-H,.48,H);
   }
+  const panes=lamps?new Path2D():null;
   const balcony=!glass&&!old&&r()<.55;
   for(let j=0;j<rows;j++){
     const y=-dy*(j+1);
     if(!shed)for(let i=0;i<cols;i++){
       const lit=r()<.32;
+      if(lit&&panes&&!(old&&j===0&&Math.abs((i+.5)*dx-w/2)<w*.25))
+        panes.rect(i*dx+.6,y+.55,dx*.58,dy*.56);
       if(!glass||lit&&light>.15)rect(lit&&light>.15?'#ffe09c':old?'#5c463a':'#455c69',i*dx+.6,y+.55,dx*.58,dy*.56);
     }
     if(glass||balcony)rect(glass?'#c6e6eb91':'#fffaeb',0,y,w,.64);
+  }
+  if(panes){
+    if(lamps instanceof DOMMatrix){
+      const m=lamps.translate(x+a,y+f).multiply(new DOMMatrix([1,0,.38,1,0,0]));
+      cdLights[glass?1:0].addPath(panes,m);
+    }else{
+      lamps.save();lamps.translate(x+a,y+f);lamps.transform(1,0,.38,1,0,0);
+      lamps.fillStyle=glass?'#9ee8ff':'#ffda78';lamps.fill(panes);lamps.restore();
+    }
   }
   if(old||shed)rect('#67473b',w*.36,-Math.min(H,3),w*.27,Math.min(H,3));
   c.restore();
@@ -122,16 +134,14 @@ function chengduBlocks(c,blocked){
 
   for(let [x,y,w,d,h,k,a] of lots.sort((a,b)=>a[1]-b[1])){
     const windows=mulberry32(lotSeed(x,y));
-    if(eastBlock(x,y)||blocked(x-h*.25,y-h*.66,-3)||Math.hypot(x-656,y-401)<45)continue;
+    if((x>777&&x<879&&y>570&&y<640)||eastBlock(x,y)||blocked(x-h*.25,y-h*.66,-3)||Math.hypot(x-656,y-401)<45)continue;
     const west=x<764&&Math.hypot(x-760,y-435)<185;
     if(west){
       if(windows()<.25){parks.push([x,y,4]);continue}
       k=windows()<.72?'lane':'villa';h=4+windows()*4;
     }else if(k==='glass'&&y<590)h*=.72;
-    for(let row=1;row<h*.66;row+=3.4)for(let u=-w/2+1;u<w/2-1;u+=3.4){
-      if(windows()<.55)cdLights[k==='glass'?1:0].rect(x+u-row*.38,y+d/2-row-1,1.65,1.25);
-    }
-    c.save();c.translate(x,y);c.rotate(a);blockHouse(c,0,0,w,d,h,k,lotSeed(x,y));c.restore();
+    const matrix=new DOMMatrix().translate(x,y).rotate(a*180/Math.PI);
+    c.save();c.translate(x,y);c.rotate(a);blockHouse(c,0,0,w,d,h,k,lotSeed(x,y),0,0,matrix);c.restore();
   }
   for(const [x,y,r] of parks)drawTree(c,x,y,r,TREE_PALETTES.jade,rand);
 }
@@ -258,7 +268,7 @@ function neighborhoodPlan(){
     const roofY=y-(b.n?b.h*.7:19),roofX=x-b.h*.25;
     // 以旋转后的最远角作保守包围，避免工地和屋檐压住保护街坊。
     const reach=b.n?Math.hypot(b.w+b.h*.3,b.d+b.h*.74):24;
-    if(!yun&&[[787,407,866,464],[752,317,838,409],[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
+    if(!yun&&[[779,571,878,639],[787,407,866,464],[752,317,838,409],[614,374,697,425],[660,438,715,472],[734,408,786,462],[695,316,753,365]].some(
       ([a,b,u,v])=>Math.hypot(x-clamp(x,a,u),y-clamp(y,b,v))<reach))continue;
     if(!dryLand(G.cityId,roofX,roofY)||!dryLand(G.cityId,x,y+5))continue;
     if(tracks.some(p=>distToPolyline(x,y,p)<16||distToPolyline(roofX,roofY,p)<16||distToPolyline((x+roofX)/2,(y+roofY)/2,p)<16))continue;
@@ -329,10 +339,8 @@ function lightChengdu(c,nf){
   c.save();c.translate(o.x,o.y);c.scale(cam.zoom,cam.zoom);
   c.globalCompositeOperation='screen';c.globalAlpha=nf*.92;
   c.fillStyle='#ffcb64';c.fill(cdLights[0]);c.fillStyle='#a0f1ff';c.fill(cdLights[1]);
-  if(cam.zoom>.85&&Math.abs(cam.x-656)<view.w/cam.zoom+60&&Math.abs(cam.y-400)<view.h/cam.zoom+45){
-    c.globalAlpha=nf*.85;
-    c.drawImage(courtLighting(),615,375,82,50);
-  }
+  const lit=document.getElementById('windows');
+  if(lit?.naturalWidth)districtOrigins.forEach(([x,y],i)=>c.drawImage(lit,0,i*768,1152,768,x,y,96,64));
   const glow=document.getElementById('tianfu-lights');
   if(glow?.naturalWidth){
     c.translate(850,751);c.rotate(-.065);
@@ -340,28 +348,4 @@ function lightChengdu(c,nf){
     c.drawImage(glow,-26,-46.8,52,52);
   }
   c.restore();
-}
-
-// 灯笼、檐下暖光共用一块小缓存，不为全城分配第二张夜景底图。
-let courtLightTile;
-function courtLighting(){
-  if(courtLightTile)return courtLightTile;
-  const tile=courtLightTile=document.createElement('canvas');
-  tile.width=656;tile.height=400;
-  const c=tile.getContext('2d');
-  c.scale(8,8);c.translate(-615,-375);
-  for(const [zone,,a,b,w,d,h] of districtPlots){
-    if(zone!==0)continue;
-    const x=a-.24*h,y=b-.6*h;
-    if(w<=d)continue;
-    const rng=mulberry32(lotSeed(x,y)),ty=y+d/2+.35;
-    for(let u=x-w*.39;u<x+w*.4;u+=1.6){
-      if(rng()<.32)continue;
-      const g=c.createRadialGradient(u,ty,0,u,ty,2.1);
-      g.addColorStop(0,'#ffb450bd');g.addColorStop(1,'#e2651800');
-      c.fillStyle=g;c.fillRect(u-2.1,ty-2.1,4.2,4.2);
-      c.fillStyle='#ffcb72';c.fillRect(u-.31,ty-.3,.62,.52);
-    }
-  }
-  return tile;
 }

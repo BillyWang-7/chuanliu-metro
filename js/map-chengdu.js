@@ -236,9 +236,7 @@ function paintChengdu(ctx) {
 
   ridgeLand(ctx,1510,520,740,240,-1.12,false);
   /* ------------------------- 府河 · 南河 · 锦江 ------------------------- */
-  const fuHe = [[752, 64], [776, 165], [810, 265], [852, 350], [880, 425], [872, 495], [842, 552], [808, 598]];
-  const nanHe = [[350, 505], [430, 478], [510, 512], [585, 560], [660, 590], [735, 604], [808, 598]];
-  const jinJiang = [[808, 598], [776, 650], [762, 720], [756, 790], [738, 860], [716, 935], [694, 1015]];
+  const [fuHe,nanHe,jinJiang]=terrainFor('chengdu').rivers;
   function drawRiver(pts, w) {
     strokeSmooth(ctx, pts, 'rgba(196,214,183,0.86)', w * 2.5);
     strokeSmooth(ctx, pts, '#d3cab8', w * 1.48);
@@ -248,7 +246,20 @@ function paintChengdu(ctx) {
   }
   const tuoJiang = [[2078, -20], [2060, 84], [2042, 164], [2066, 238], [2090, 312], [2124, 388], [2160, 472], [2196, 550], [2214, 642], [2200, 730], [2204, 820], [2228, 922], [2266, 1022], [2288, 1110], [2312, 1210], [2342, 1322], [2364, 1424], [2392, 1520]];
   const minJiang = [[-20, 1118], [84, 1140], [170, 1178], [248, 1240], [292, 1320], [286, 1405], [318, 1520]];
-  drawRiver(fuHe, 18); drawRiver(nanHe, 16); drawRiver(jinJiang, 19);
+  drawRiver(fuHe.slice(0,7),18);drawRiver(nanHe.slice(0,6),16);
+  drawRiver(jinJiang.slice(riverSurvey.water.锦江.length),19);
+  // 从原图的宽河道渐收至街区比例，三处接点保留相同中心线。
+  for(const [a,b,w] of [[fuHe[6],fuHe[7],18],[nanHe[5],nanHe[6],16],[jinJiang[riverSurvey.water.锦江.length],jinJiang[riverSurvey.water.锦江.length-1],19]]){
+    for(const [factor,col] of [[1.68,'#bfd1ab'],[1.26,'#f0e8d6'],[1,'#57a5ac'],[.43,'#79bdbf']]){
+      for(let i=0;i<=48;i++){
+        const t=i/48;ctx.fillStyle=col;ctx.beginPath();ctx.arc(lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(w,8.4,t)*factor/2,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }
+  for(const [a,b,w] of [[fuHe[6],fuHe[5],18],[nanHe[5],nanHe[4],16],[jinJiang[riverSurvey.water.锦江.length],jinJiang[riverSurvey.water.锦江.length+1],19]]){
+    const pts=[a,[lerp(a[0],b[0],.24),lerp(a[1],b[1],.24)]];
+    strokeSmooth(ctx,pts,'#57a5ac',w*.8);strokeSmooth(ctx,pts,'#79bdbf',w*.4);
+  }
   drawRiver(tuoJiang, 15); drawRiver(minJiang, 14);
   // 合江亭小洲
   ctx.save();
@@ -880,10 +891,11 @@ function paintChengdu(ctx) {
   ctx.restore();
 
   // 14. 川大望江校区
+  ctx.save();ctx.translate(-32,-9);
   drawRoofBuilding(ctx, 808, 558, 23, 12, 0.04, ['#c9896e'], rng, { side: '#a26b55' });
   drawRoofBuilding(ctx, 814, 570, 17, 9, 0.04, ['#d6b493'], rng, { side: '#ae9075' });
   drawRoofBuilding(ctx, 785, 562, 14, 10, -0.05, ['#c9896e'], rng, { side: '#a26b55' });
-  ctx.save(); ctx.fillStyle = 'rgba(247,242,228,0.8)'; ctx.fillRect(795, 564, 4, 12); ctx.fillStyle = '#7fa57d'; ctx.beginPath(); ctx.ellipse(800, 575, 9, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.fillStyle = 'rgba(247,242,228,0.8)'; ctx.fillRect(795, 564, 4, 12); ctx.fillStyle = '#7fa57d'; ctx.beginPath(); ctx.ellipse(800, 575, 9, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();ctx.restore();
 
   // 15. 三圣乡 · 花田与温室
   [[1100, 531, 16, 7, 0.08, 'rgba(255,255,255,0.55)'], [1118, 538, 18, 8, 0.12, 'rgba(255,255,255,0.5)'], [1133, 528, 14, 7, -0.1, 'rgba(255,255,255,0.55)']].forEach(g => {
@@ -1033,20 +1045,12 @@ function paintChengdu(ctx) {
 
   // 河面小船
   drawBoat(868, 428, 0.8, '#fbf5e6');
-  drawBoat(856, 552, 0.75, '#e9ab5e');
+  drawBoat(802, 552, 0.75, '#e9ab5e');
   drawBoat(756, 800, 0.85, '#fbf5e6');
   drawBoat(520, 516, 0.72, '#f0c76d');
 
   /* ------------------------- 新片区地标（52 站扩展） ------------------------- */
-  // 合江亭与九眼桥廊桥
-  drawTempleHall(ctx, 780, 597, 11, 8, -0.18, { roof: '#b5523f', roofDark: '#944334', wall: '#f6ecda', trim: '#e2b95f' }, rng);
-  ctx.save();
-  strokeSmooth(ctx, [[778, 616], [800, 611], [823, 617], [842, 611]], '#d2c5b0', 8.5);
-  strokeSmooth(ctx, [[778, 616], [800, 611], [823, 617], [842, 611]], '#f7efe0', 5.2);
-  strokeSmooth(ctx, [[778, 616], [800, 611], [823, 617], [842, 611]], 'rgba(150,105,90,0.55)', 1.2, { dash: [4, 4] });
-  ctx.restore();
-  [[846, 626], [836, 632], [862, 632]].forEach(t => drawTree(ctx, t[0], t[1], 4, TREE_PALETTES.spring, rng));
-
+  drawJinjiang(ctx);
   // 杜甫草堂：茅屋、竹林、小池
   drawTempleHall(ctx, 557, 553, 20, 10, -0.05, { roof: '#c7b08a', roofDark: '#a78f6c', wall: '#f4ecdc', trim: '#9d8a68' }, rng);
   drawRoofBuilding(ctx, 548, 566, 12, 8, 0.05, ['#b9a582'], rng, { side: '#9b8968' });
@@ -1445,10 +1449,10 @@ function southDistrict(c){
   ];
   for(const [x,y,w,d,h] of blocks.sort((a,b)=>a[1]-b[1])){
     c.save();c.translate(x,y);c.rotate(y>805?-.09:-.035);
-    blockHouse(c,0,0,w,d,h,h>=12?'glass':h===7?'villa':'flat',lotSeed(x,y));
+    blockHouse(c,0,0,w,d,h,h>=12?'glass':h===7?'villa':'flat',lotSeed(x,y),0,0,new DOMMatrix().translate(x,y).rotate((y>805?-.09:-.035)*180/Math.PI));
     c.restore();
     for(let j=1;j<h*.62;j+=2.9)for(let i=1;i<w;i+=2.8)
-      if(rand()<.52)cdLights[h>=12?1:0].rect(x-w/2+i-.38*j,y+d/2-j-1,1.2,.9);
+      rand();
   }
   c.restore();
 }

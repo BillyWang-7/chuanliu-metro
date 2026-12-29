@@ -24,7 +24,7 @@ function urbanFabric(ctx, opts) {
       const wy = cy + lu * Math.sin(angle) + lv * Math.cos(angle);
       const pad = 10;
       if (blocked(wx, wy, pad)) continue;
-      const target=ctx.eastSkip&&eastBlock(wx,wy)?ctx.eastSkip:ctx;
+      const target=ctx.eastSkip&&(eastBlock(wx,wy)||(wx>777&&wx<879&&wy>570&&wy<640))?ctx.eastSkip:ctx;
       if (towerPals && towerChance > 0 && rng() < towerChance) {
         const w = lerp(towerW[0], towerW[1], rng());
         const d = lerp(towerD[0], towerD[1], rng());

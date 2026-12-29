@@ -1541,12 +1541,12 @@ function init() {
 }
 
 window.addEventListener('DOMContentLoaded', ()=>{
-  Promise.all(['texture','kuanzhai','tianfu','tianfu-lights'].map(id=>document.getElementById(id).decode().catch(()=>{}))).then(init);
+  Promise.all(['windows','texture','kuanzhai','tianfu','tianfu-lights'].map(id=>document.getElementById(id).decode().catch(()=>{}))).then(init);
 });
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={queues:'天府广场 · 换乘调度',ledger:'首日结算 · 全网账单',westend:'宽窄巷子 · 院落',eastend:'春熙路 · 商街',southend:'金融城 · 交子大道',frontage:'文殊院东侧 · 街坊',litstreet:'文殊院东侧 · 夜间',parks:'人民公园 · 近景',central:'中心城区 · 楼宇与街道',evening:'城南 · 夜间',courts:'青羊 · 街巷与公园',atlas:'成都 · 线网读图',platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={banks:'合江亭至九眼桥',windows:'金融城 · 窗灯',identity:'选城 · 新图标',queues:'天府广场 · 换乘调度',ledger:'首日结算 · 全网账单',westend:'宽窄巷子 · 院落',eastend:'春熙路 · 商街',southend:'金融城 · 交子大道',frontage:'文殊院东侧 · 街坊',litstreet:'文殊院东侧 · 夜间',parks:'人民公园 · 近景',central:'中心城区 · 楼宇与街道',evening:'城南 · 夜间',courts:'青羊 · 街巷与公园',atlas:'成都 · 线网读图',platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;
@@ -1564,7 +1564,7 @@ function mountComparison(v){
 function resetAtlasBar(){
   const destinations=G.cityId==='yunqi'?sights:[
     ['宽窄巷子',656,400],['人民公园',685,452],['天府广场',760,435],
-    ['文殊院',724,340],['金融城双塔',850,746],['兴隆湖',1020,910]
+    ['文殊院',724,340],['金融城双塔',850,746],['兴隆湖',1020,910],['合江亭与九眼桥',827,605]
   ];
   const place=$('#map-place'),back=$('#map-return');
   const stack=[];

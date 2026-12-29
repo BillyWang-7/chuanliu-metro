@@ -136,16 +136,16 @@ function paintBoroughs(c){
               const seed=lotSeed(x+a,y+b),design=mulberry32(seed);
               if(old){
                 const style=cy>3000?'canal':'lane';
-                blockHouse(c,a,b,bw,d,4+design()*4,style,seed);
-                if(design()<.38)blockHouse(c,a-bw*.37,b+d*.49,bw*.36,d*.66,4,style,seed+43);
+                blockHouse(c,a,b,bw,d,4+design()*4,style,seed,0,0,l);
+                if(design()<.38)blockHouse(c,a-bw*.37,b+d*.49,bw*.36,d*.66,4,style,seed+43,0,0,l);
               }else{
                 const villa=!office&&design()<(cy>3000 ? .54 : .24);
                 rise=villa?7:height*(office?1.16:1.08);
                 const kind=office?'glass':villa?'villa':'flat';
                 if(office&&design()<.35){
-                  blockHouse(c,a,b,bw,d,rise*.32,'flat',seed-3);
-                  blockHouse(c,a-rise*.08,b-rise*.2,bw*.78,d*.75,rise*.68,kind,seed);
-                }else blockHouse(c,a,b,bw,d,rise,kind,seed);
+                  blockHouse(c,a,b,bw,d,rise*.32,'flat',seed-3,0,0,l);
+                  blockHouse(c,a-rise*.08,b-rise*.2,bw*.78,d*.75,rise*.68,kind,seed,0,0,l);
+                }else blockHouse(c,a,b,bw,d,rise,kind,seed,0,0,l);
                 if(office&&design()<.25){
                   const roofX=a-rise*.25,roofY=b-rise*.66;
                   c.fillStyle='#516f7a';c.fillRect(roofX,roofY-8,1,8);
@@ -155,11 +155,9 @@ function paintBoroughs(c){
               const light=l.createRadialGradient(a,b,0,a,b,16);
               light.addColorStop(0,office?'#4bcaff6e':'#ffad474f');light.addColorStop(1,'#ffbf4200');
               l.fillStyle=light;l.fillRect(a-16,b-16,32,32);
-              l.fillStyle=office?'#9ee8ff':'#ffda78';
+              // Preserve the seeded neighbourhood layout without generating a second grid of windows.
               for(let floor=0;floor<=(old?3:rise*.62);floor+=3.5)
-                for(let win=1;win<bw-1;win+=4)if(rng()<.58)
-                  l.fillRect(a-bw/2+win-floor*.38,b+d/2-floor,2.1,1.65);
-              if(office){l.fillStyle='#77deff';l.fillRect(a-rise*.25-bw/2,b-rise*.66+d/2,bw,1.3)}
+                for(let win=1;win<bw-1;win+=4)rng();
               tree(a+pitch*.41,b+4);
             }
           }

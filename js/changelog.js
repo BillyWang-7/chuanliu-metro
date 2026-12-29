@@ -1,10 +1,16 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.14';
-const APP_VERSION_NAME = '换乘与账本';
+const APP_VERSION = '0.1.9.15';
+const APP_VERSION_NAME = '街道尺度';
 const CHANGELOG = [
   {
-    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-29',
+    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-30',
+    compare:['0.1.9.14','banks','windows','identity'],tags:['锦江','夜灯','新图标'],
+    summary:'沿合江亭走到九眼桥，看看河岸的街巷和夜里的窗灯。',
+    groups:[{title:'成都与云栖',items:['锦江试验段采用 OpenStreetMap 道路、河流和建筑轮廓，按游戏坐标缩绘。外围仍为示意图。','窗灯改用楼体绘制坐标。成都三处街区加入同机位渲染的灯光层。','启用新图标，选城页改用线路色索引。']}]
+  },
+  {
+    version:'0.1.9.14',name:'换乘与账本',date:'2026-12-29',
     compare:['0.1.9.13','queues','ledger'],tags:['分线候车','查站','经营账单'],
     summary:'换乘站看清乘客在等哪条线，建线时按地名选站，日结后翻看全网收支。',
     groups:[{title:'经营与建设',items:['调度按本线候车人数占站台容量的比例高亮。点击换乘提示可切换线路并锁定车站，购车仍由你决定。','建设和延伸时使用查站 / 站序，预览区间和换乘，同名站需选定。','点击昨日净额查看账单。新日结保存站费和未运营线路费用，旧记录依照历史费率还原。']}]

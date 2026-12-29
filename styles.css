@@ -2556,3 +2556,19 @@ body.panel-open #stage:has(.line-vitals){--map-edge:calc(clamp(340px,28 * var(--
 #accounts article div+div{padding-left:12px;font-size:13px;color:#48615d}
 #accounts p{margin:10px 0;line-height:1.6;font-weight:600}
 #accounts nav{margin-top:14px}
+
+/* 站牌式选城索引 */
+#city-modal .onboard-head{border-radius:3px;box-shadow:none}
+#city-modal .onboard-head h1{display:flex;align-items:center;gap:.24em}
+#city-modal .onboard-head h1 img{width:1.06em;height:1.06em;outline:2px solid #fff0ca;border-radius:23%}
+#city-modal .city-grid{gap:clamp(10px,1.4vw,24px);counter-reset:route}
+#city-modal .city-card{border:0;border-top:4px solid var(--accent);border-radius:2px;box-shadow:none;counter-increment:route;transform:none}
+#city-modal .city-preview{border-radius:0}
+#city-modal .city-card .city-seal{border:0;border-radius:0;font:700 0 monospace;transform:none;background:none;color:var(--accent)}
+#city-modal .city-card .city-seal:after{content:counter(route,decimal-leading-zero);font:700 23px/1 monospace}
+#city-modal .city-actions button,#city-modal .preview-tag,#city-modal .diff-tag{border-radius:2px;box-shadow:none}
+#city-modal .city-card:is(:focus-within,:hover){outline:2px solid var(--accent);outline-offset:2px}
+#city-modal .city-card .city-preview:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--accent);transform-origin:left;transform:scaleX(0);pointer-events:none}
+#city-modal .city-card:is(:hover,:focus-within) .city-preview:after{transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference){#city-modal .city-preview:after{transition:transform .19s ease-out}}
+@media(prefers-reduced-motion:reduce){#city-modal *{transition:none!important;animation:none!important}}

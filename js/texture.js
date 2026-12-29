@@ -74,9 +74,6 @@ function paintDistrict(c,i){
   if(zone!==i)continue;
   rect('#323a4433',x-w/2+h*.26,y-d/2+h*.22,w,d);
   registerRoof(c,x-h*.24,y-h*.6,w,d);
-  for(let j=.52;j<h*.59;j+=1.15)for(let a=.55;a<w-.35;a+=1.38){
-   if(r()<.56)cdLights[kind==='office'?1:0].rect(x-w/2+a-.4*j,y+d/2-j,.62,.38);
-  }
  }
  if(!districtImage(c,i)){
   if(!i)drawQingyang(c);

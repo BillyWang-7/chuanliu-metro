@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   const p=await b.newPage();
   await p.route('**/*',route=>{
    const u=new URL(route.request().url()),f=u.pathname.slice(1);
-   if(u.origin!=='http://localhost'||!/^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(html|png|js|webp|css)$/.test(f)||!fs.existsSync(f))return route.abort();
+   if(u.origin!=='http://localhost'||!/^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(html|png|js|webp|css|svg)$/.test(f)||!fs.existsSync(f))return route.abort();
    return route.fulfill({path:f});
   });
   await p.goto('http://localhost/index.html');
