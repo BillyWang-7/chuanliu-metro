@@ -376,7 +376,7 @@ function serializeGame() {
     totalDelivered: G.totalDelivered,
     avgRiders: G.avgRiders,
     bestDayRiders: G.bestDayRiders,
-    history: G.history.slice(-12),
+    history: G.history.slice(-40),
     claimed: [...G.claimed],
     completed: G.completed,
     tutorialDone: G.tutorialDone,
@@ -874,13 +874,14 @@ function finishDay() {
   const revenue = fares + commercial;
 
   const pausedCount = G.lines.filter(l => !l.active).length;
-  const expense = served.length * 0.9 + G.today.trainCost + pausedCount * 0.2;
+  const stationRate=0.9, stationCost=served.length*stationRate, idleCost=pausedCount*0.2;
+  const expense = stationCost + G.today.trainCost + idleCost;
   const net = revenue - expense;
   G.cash = Math.max(0, G.cash + commercial - expense);
   const riders = G.today.delivered * RIDERS_PER_TRIP;
   const sat = Math.round(G.satisfaction);
   const rep = {
-    day: G.day, riders, revenue, commercial, landRevenue, trainCost:G.today.trainCost, hourly:G.today.hourly, fares, expense, net, satisfaction: sat, cash: G.cash,
+    day: G.day, riders, revenue, commercial, landRevenue, stationRate, stationCost, idleCost, trainCost:G.today.trainCost, hourly:G.today.hourly, fares, expense, net, satisfaction: sat, cash: G.cash,
     boarded: G.today.boarded, lines: G.lines.length, served: served.length, lineCount: G.lines.length
   };
   const commissioning = G.lines.filter(l => l.active && l.openCount && l.openCount < l.stationIds.length);

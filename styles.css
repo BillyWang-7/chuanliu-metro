@@ -2499,3 +2499,60 @@ body.panel-open #stage:has(.line-vitals){--map-edge:calc(clamp(340px,28 * var(--
 #app #sidebar .btn-new-line{background:#aa432a;box-shadow:none;letter-spacing:1px}
 #app #sidebar .btn-new-line:hover{background:#90371f}
 @media(max-width:1000px){.atlas-bar button,.atlas-bar select{padding:5px 7px;font-size:12px}}
+
+#detail-panel [data-interchange]{
+ display:block;width:calc(100% - 24px);margin:5px 12px;padding:6px 10px;
+ border:none;border-left:4px solid #be621f;border-radius:6px;
+ white-space:pre-line;text-align:left;line-height:1.55;font-family:inherit;
+ font-size:12px;font-weight:650;background:#fff0d6;color:#803d14;cursor:pointer
+}
+#detail-panel [data-interchange][hidden]{display:none}
+#detail-panel [data-interchange]:hover{background:#ffe1af}
+/* 规划查站 */
+#pick-open,#pick-panel button{cursor:pointer;border:0;font:inherit}
+#pick-open{margin-left:auto;background:#146357;color:white;font-weight:650;border-radius:6px;padding:5px 11px;white-space:nowrap}
+#pick-panel:not([hidden]){position:fixed;display:flex;flex-direction:column;background:#fffdf6;z-index:41;padding:13px;gap:10px;box-shadow:4px 0 18px #133e3825;color:#153c38;font-size:13px}
+#pick-panel header{display:flex;align-items:center;justify-content:space-between;font-size:17px}
+#pick-panel header button{background:#e7eee6;color:inherit;border-radius:6px;padding:3px 9px}
+#pick-path{background:#184843;color:#fff4d2;padding:10px;line-height:1.7;border-radius:8px;max-height:22%;overflow:auto;flex:none}
+#pick-query{border:1px solid #548679;border-radius:7px;padding:9px;color:inherit;font-size:14px;outline-color:#186754}
+#pick-info,#pick-panel footer{font-size:12px;line-height:1.55;color:#4f6761}
+#pick-results{overflow:auto;flex:1}
+#pick-results button{display:grid;grid-template-columns:1fr auto;gap:4px;padding:10px 8px;width:100%;text-align:left;color:inherit;background:transparent;border-bottom:1px solid #e1e8dd}
+#pick-results small{grid-row:2;grid-column:1/-1;color:#516d68}
+#pick-results span{color:#964328;font-size:12px}
+#pick-results .chosen{background:#deefe6;border-left:3px solid #1c7960}
+#pick-results button:hover{background:#f9edcf}
+#pick-preview:not([hidden]){display:flex;align-items:center;gap:8px;padding:6px;background:#edf1e7;border-radius:8px}
+#pick-preview canvas{width:47%;height:auto;border-radius:5px}
+#pick-preview strong,#pick-preview small{display:block;line-height:1.45;overflow-wrap:anywhere}
+#pick-preview small{white-space:pre-line;color:#48635c;font-size:11px}
+#pick-preview button{background:none;color:#0f685e;padding:3px 0;font-weight:700;font-size:12px}
+#pick-results em{grid-column:1/-1;grid-row:2;font-style:normal;font-size:11px;color:#3d645e}
+#pick-results small{grid-row:3}
+#pick-results{min-height:0}
+#pick-results strong{overflow-wrap:anywhere}
+@media(max-height:760px){
+ #pick-panel:not([hidden]){gap:6px;padding:10px}
+ #pick-panel footer{font-size:11px}
+ #pick-path{max-height:15%;padding:6px}
+ #pick-results button{padding:7px}
+}
+
+#stat-profit{background:none;color:#516663;border:none;border-bottom:1px dotted currentColor;padding:3px 0;cursor:pointer;white-space:nowrap;font-size:11px}
+#accounts{margin:auto;width:min(392px,94vw);max-height:92vh;overflow:auto;border:none;border-radius:16px;background:#fffcf3;color:#183d39;padding:22px;font-size:14px;box-shadow:0 12px 48px #09262244}
+#accounts::backdrop{background:#102d2e77}
+#accounts button{border:0;background:#e2ede6;color:#164a42;cursor:pointer;padding:6px 11px;border-radius:7px}
+#accounts button:disabled{opacity:.4;cursor:default}
+#accounts form{float:right}
+#accounts h2{font-size:20px;margin:0 0 8px}
+#accounts small{display:block;line-height:1.6;color:#526761}
+#accounts div,#accounts nav{display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}
+#accounts .balance{background:#155951;color:white;border-radius:9px;padding:10px 14px;margin-top:12px}
+#accounts .loss{background:#9c3c27}
+#accounts .balance b{font-size:24px}
+#accounts article{padding:8px 0;border-bottom:1px solid #d9ded1;line-height:1.75}
+#accounts article div:first-child{font-weight:700}
+#accounts article div+div{padding-left:12px;font-size:13px;color:#48615d}
+#accounts p{margin:10px 0;line-height:1.6;font-weight:600}
+#accounts nav{margin-top:14px}

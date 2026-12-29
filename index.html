@@ -38,7 +38,7 @@
     <div class="top-stats">
       <div class="stat">
         <span class="stat-label">运营资金</span>
-        <div class="stat-value"><strong id="stat-cash">¥0 万</strong><small id="stat-profit"></small></div>
+        <div class="stat-value"><strong id="stat-cash">¥0 万</strong><button type="button" id="stat-profit" title="查看全网经营账单" aria-haspopup="dialog"></button></div>
       </div>
       <div class="stat">
         <span class="stat-label">今日客流</span>
@@ -78,7 +78,7 @@
     </div>
 
     <button class="version-btn" id="btn-version" type="button" title="查看版本日志" aria-label="版本日志">
-      <span class="version-dot"></span><span id="version-label">0.1.9.13</span>
+      <span class="version-dot"></span><span id="version-label">0.1.9.14</span>
     </button>
     <button class="help-btn" id="btn-help" type="button" title="玩法手册" aria-label="玩法手册">?</button>
   </header>
@@ -168,7 +168,7 @@
 
       <div class="side-foot">
         <button type="button" id="btn-help-side">玩法手册</button>
-        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">0.1.9.13 日志</button>
+        <button type="button" id="btn-version-side" class="side-version" title="进度自动保存在本机 · 点击查看版本日志">0.1.9.14 日志</button>
       </div>
     </aside>
 
@@ -282,7 +282,7 @@
         <div class="how-arrow">→</div>
         <div class="how-step"><b>03</b><div><strong>经营一座城</strong><span>完成考核拿补贴，冲击「金质地铁城市」</span></div></div>
         <button class="how-manual" id="onboard-help" type="button">玩法手册</button>
-        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">0.1.9.13</span> · 更新日志</button>
+        <button class="how-version" id="onboard-version" type="button" title="进度自动保存在本机 · 点击查看版本日志"><span id="onboard-version-label">0.1.9.14</span> · 更新日志</button>
       </div>
     </div>
   </div>
@@ -360,7 +360,7 @@
       <div class="changelog-head">
         <span class="eyebrow">CHANGELOG · 版本日志</span>
         <h2>从一条线，到一座城</h2>
-        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">0.1.9.13</b>，进度自动保存在本机。</p>
+        <p>左侧选择版本，查看每一次迭代的更新与变化。当前版本 <b id="changelog-current-label">0.1.9.14</b>，进度自动保存在本机。</p>
       </div>
       <div class="changelog-body">
         <nav class="version-nav" id="version-nav" aria-label="版本列表"></nav>
@@ -431,5 +431,12 @@
 <script src="js/streets.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/commute.js"></script>
+<script src="js/stop-picker.js"></script>
+<dialog id="accounts" aria-label="全网经营账单">
+ <form method="dialog"><button aria-label="关闭账单">×</button></form>
+ <h2>全网经营账单</h2>
+ <section></section>
+ <nav><button id="acct-prev">‹ 上一天</button><button id="acct-next">下一天 ›</button></nav>
+</dialog>
 </body>
 </html>

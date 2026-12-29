@@ -303,7 +303,7 @@ $('#districts').onclick=e=>{
 // 观察只属于本次游玩。读档、改线后不沿用上一个线网的基线。
 const platformObservations=new WeakMap();
 function watchPanel(){
-  return '<section class="watch"><header><button data-locate title="在地图上定位观察站"></button><button data-direction title="切换下一站方向"></button><button data-follow title="切换自动跟随和锁定车站"></button></header><p data-people></p><p data-result></p></section>';
+  return '<button type="button" data-interchange hidden></button><section class="watch"><header><button data-locate title="在地图上定位观察站"></button><button data-direction title="切换下一站方向"></button><button data-follow title="切换自动跟随和锁定车站"></button></header><p data-people></p><p data-result></p></section>';
 }
 function watchState(l,seq){
   let w=platformObservations.get(l);
@@ -319,23 +319,38 @@ function beginWatch(l,i,n){
 }
 function refreshWatch(l){
   const seq=lineSeq(l),w=watchState(l,seq);
-  let total=0,peak=-1,hot;
+  let total=0,peak=-1,hot,transfer;
   const rows=$$('[data-platform]');
   for(const row of rows){
     const id=row.dataset.platform,ss=G.stationState[id];
     const n=ss.waiting.reduce((sum,r)=>sum+Number(r.route.lines[r.leg]===l.id),0);
     total+=n;
-    const ratio=ss.waiting.length/waitCap(ss.level);
+    const capacity=waitCap(ss.level),ratio=n/capacity;
+    // 同一站可有多条线排队。备用车按本线人数触发，不能用全站人数代替。
+    if(ss.waiting.length>2*n && ss.waiting.length>=capacity*.5){
+      const info=platformPressure(id);
+      if(info.n>n && lineById(info.line)?.active && (!transfer||info.ratio>transfer.ratio))
+        transfer={...info,own:n};
+    }
+    row.title='全站 '+Math.round(100*ss.waiting.length/capacity)+'% · '+ss.waiting.length*RIDERS_PER_TRIP+' 人 / 容量 '+capacity*RIDERS_PER_TRIP+' 人 · 本线自动加班门槛 '+Math.ceil(capacity*.8)*RIDERS_PER_TRIP+' 人';
     if(ratio>peak){peak=ratio;hot=id}
     const pressure=Math.round(100*ratio);
     row.querySelector('meter').value=pressure;
     row.querySelector('b').textContent=n*RIDERS_PER_TRIP+' 人 · '+pressure+'%';
     row.classList.toggle('busy',ratio>=.8);
   }
+  const jump=$('[data-interchange]');
+  jump.hidden=!transfer;
+  if(transfer){
+    const other=lineById(transfer.line);
+    jump.dataset.target=other.id;
+    jump.dataset.stopId=transfer.id;
+    jump.textContent=G.city.stationMap[transfer.id].name+' · 全站 '+Math.round(100*transfer.ratio)+'%　'+l.no+' 号线 '+transfer.own*RIDERS_PER_TRIP+' 人\n查看 '+other.no+' 号线 · 本站候车 '+transfer.n*RIDERS_PER_TRIP+' 人 →';
+  }
   const queue=$('[data-queue]');
   queue.hidden=false;queue.dataset.hot=hot||'';
   queue.textContent=total*RIDERS_PER_TRIP+' 人'+(peak>0?' · '+G.city.stationMap[hot].name+' '+Math.round(100*peak)+'% ↗':'');
-  queue.title='本线候车合计 · 点击跳至全站占用最高的站';
+  queue.title='本线候车合计 · 点击跳至本线候车占站台容量比例最高的站';
   if(!hot)return;
   if(!w.lock)w.from=hot;
   const k=seq.indexOf(w.from),ss=G.stationState[w.from];
@@ -363,6 +378,18 @@ function refreshWatch(l){
   note.title='满载发车后仍等本方向的人数。调车时锁定此前最近一次，与之后最新一次同向发车比较，切换时段结束。— 表示缺少记录。跨时段及客流变化也会影响结果。';
 }
 $('#detail-panel').addEventListener('click',e=>{
+  const jump=e.target.closest('[data-interchange]');
+  if(jump&&!jump.hidden){
+    const target=lineById(jump.dataset.target),id=jump.dataset.stopId;
+    if(!target?.active||!lineSeq(target).includes(id))return;
+    const state=watchState(target,lineSeq(target));
+    Object.assign(state,{lock:true,from:id,to:null,change:null});
+    G.watch=null;G.tab='dispatch';selectLine(target.id);
+    $('#detail-panel').scrollTop=0;
+    const list=$('.platforms'),row=$$('[data-platform]').find(r=>r.dataset.platform===id);
+    if(row)list.scrollTop=row.offsetTop-list.firstElementChild.offsetTop;
+    return;
+  }
   const b=e.target.closest('[data-watch-stop],[data-direction],[data-locate],[data-follow],[data-queue]');
   if(!b)return;
   const l=lineById(G.selectedLine);

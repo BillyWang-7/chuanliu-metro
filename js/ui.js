@@ -47,7 +47,7 @@ function toast(title, msg, type, dur) {
 }
 
 function overlayOpen() {
-  if(geoDialog.open)return true;
+  if(geoDialog.open||document.getElementById("accounts").open)return true;
   const ids = ['city-modal', 'help-modal', 'victory-modal', 'changelog-modal'];
   return ids.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
 }
@@ -59,10 +59,10 @@ function updateTopbar() {
   const prof = $('#stat-profit');
   if (G.lastReport) {
     const net = G.lastReport.net;
-    prof.textContent = '昨日 ' + fmtSignedWan(net);
+    prof.textContent = '昨日 ' + fmtSignedWan(net)+' ›';
     prof.className = net >= 0 ? 'pos' : 'neg';
   } else {
-    prof.textContent = '首日运营中';
+    prof.textContent = '首日待结算 ›';
     prof.className = '';
   }
   $('#stat-riders').textContent = fmtWan(G.today.delivered * RIDERS_PER_TRIP);
@@ -374,7 +374,7 @@ function linePanelHTML(line) {
       <div><span>建议运力</span><strong>${rec} 列</strong></div>
     </div>
     <div class="ink-row">${quickInks(line.color)}<details class="line-tools"><summary>全部颜色 · 编号</summary><div class="panel-ident">${identHTML(line.no,line.color)}</div></details></div>
-    <div class="panel-subhead"><span>${line.active?"本线人数 / 全站占用":"停靠站序"}${line.loop?" ↺":""}</span><button type="button" data-queue hidden></button></div>
+    <div class="panel-subhead"><span>${line.active?"本线候车 / 占站容":"停靠站序"}${line.loop?" ↺":""}</span><button type="button" data-queue hidden></button></div>
     <div class="platforms">${seq.map(id=>`<div data-platform="${id}"><button type="button" data-watch-stop="${id}" ${line.active?"":"disabled"}>${G.city.stationMap[id].name}</button><meter ${line.active?"":"hidden"} min="0" max="100" high="80" optimum="0"></meter><b></b></div>`).join('')}</div>
     ${line.active?watchPanel():""}
     ${scheduleHTML(line)}
@@ -496,6 +496,7 @@ function identHTML(no, color) {
 
 /* ============================ 修建工具条 ============================ */
 function updateDock() {
+  syncStopPicker();
   if (!G) return;
   const dock = $('#build-dock'), hint = $('#map-hint'), cancelBtn = $('#dock-cancel');
   const mode = G.ext ? 'ext' : (G.draft ? 'draft' : ((G.planSite || G.site) ? 'site' : null));
@@ -1447,7 +1448,7 @@ function bindEvents() {
 
   // 键盘
   window.addEventListener('keydown', e => {
-    if(geoDialog.open)return;
+    if(geoDialog.open||document.getElementById("accounts").open)return;
     const tag = (e.target && e.target.tagName) || '';
     if ((tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') && e.key!=='Escape') return;
     if (e.key === 'Escape') {
@@ -1545,7 +1546,7 @@ window.addEventListener('DOMContentLoaded', ()=>{
 
 function mountComparison(v){
   const [prev,...scenes]=v.compare, box=$('#comparison');
-  const titles={westend:'宽窄巷子 · 院落',eastend:'春熙路 · 商街',southend:'金融城 · 交子大道',frontage:'文殊院东侧 · 街坊',litstreet:'文殊院东侧 · 夜间',parks:'人民公园 · 近景',central:'中心城区 · 楼宇与街道',evening:'城南 · 夜间',courts:'青羊 · 街巷与公园',atlas:'成都 · 线网读图',platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
+  const titles={queues:'天府广场 · 换乘调度',ledger:'首日结算 · 全网账单',westend:'宽窄巷子 · 院落',eastend:'春熙路 · 商街',southend:'金融城 · 交子大道',frontage:'文殊院东侧 · 街坊',litstreet:'文殊院东侧 · 夜间',parks:'人民公园 · 近景',central:'中心城区 · 楼宇与街道',evening:'城南 · 夜间',courts:'青羊 · 街巷与公园',atlas:'成都 · 线网读图',platform:'成都 · 换乘站调度',frequency:'班距与运力',afterdark:'成都 · 双塔夜景',tianfu:"成都 · 金融城",directory:"十二条线 · 线网运营",junction:"成都 · 天府广场换乘",panorama:"成都 · 主城线网",density:'成都 · 密集线网',desktop:'桌面调度',showers:'成都 · 局地雨带',dust:'戈壁 · 沙尘暴',jinjiang:'经典成都 · 锦江',avenue:'自由成都 · 金融城',skyline:'云栖 · 老城与金融街',alpine:'西部雪岭',grown:'沿线发展',board:'客流与改色',plan:'首线预算',go:'列车与班距',chengdu:'经典成都',blank:'成都自由大城',service:'云栖调度',oldtown:'钟楼老街',campus:'大学城',canal:'水乡古镇',lights:'金融街夜景',dispatch:'运营调度',core:'云栖主城',night:'夜景',start:'选城首页'};
   box.innerHTML=`<header><select aria-label="对比场景">${scenes.map(s=>`<option value="${s}">${titles[s]}</option>`).join('')}</select>
     <span>${prev}　↔　${v.version}</span><button type="button">放大查看</button></header>
     <figure><img alt="更新后"><img alt="更新前"><i></i><input type="range" aria-label="拖动比较更新前后" value="42"></figure>`;
@@ -1593,3 +1594,36 @@ function resetAtlasBar(){
   };
   $('#zoom-read').onclick=()=>focusWorld(cam.x,cam.y,1);
 }
+
+// 只读取历史结算，不把全程票款重复分给换乘线路。
+window.addEventListener('DOMContentLoaded',()=>{
+  const box=$('#accounts'),body=box.querySelector('section');
+  const prev=$('#acct-prev'),next=$('#acct-next');
+  let index;
+  function show(i){
+    index=i;
+    const r=G.history[i];
+    prev.disabled=i<=0;next.disabled=i>=G.history.length-1;
+    if(!r){body.textContent='每天零点结算。票款送达时到账，站费与车辆费用在结算时扣除。';return}
+    const money=x=>Number.isFinite(x)?x.toFixed(2):'—';
+    const row=(label,v)=>`<div>${label}<b>${money(v)}</b></div>`;
+    const rate=r.stationRate??.9; // 旧存档每站 0.90 万
+    const stations=r.stationCost??r.served*rate;
+    const idle=r.idleCost??Math.max(0,r.expense-stations-r.trainCost);
+    const gap=r.expense-r.commercial;
+    const costs=[['车站费用',stations],['车辆费用',r.trainCost],['未运营线路费用',idle]];
+    const top=costs.sort((a,b)=>b[1]-a[1])[0];
+    const reason=r.net<0?
+      '扣除商业收入后，票款需要达到 '+money(gap)+' 万才能保本。实际还差 '+money(-r.net)+' 万。':
+      '收入已覆盖运营成本。';
+    body.innerHTML=`
+      <small>第 ${Number(r.day)} 天　·　全网合计　·　单位 万元</small>
+      <div class="balance ${r.net<0?'loss':''}">${r.net<0?'运营亏损':r.net>0?'运营盈利':'收支平衡'}<b>${money(Math.abs(r.net))}</b></div>
+      <article>${row('收入合计',r.revenue)}${row('票款',r.fares)}${row('沿线商业',r.commercial)}</article>
+      <article>${row('支出合计',r.expense)}${row('车站 · '+Number(r.served)+' 站 × '+money(rate),stations)}${row('车辆 · 按实际时长',r.trainCost)}${row('未运营线路 · 含在建',idle)}</article>
+      <p>${reason}${r.expense>0&&Number.isFinite(idle)?'最大支出为'+top[0]+'，占 '+Math.round(top[1]/r.expense*100)+'%。':''}</p>
+      <small>车站按结算时的通车站数收费。票款送达时已到账，午夜只补入商业收入并扣费。净额不含建设、购车与补贴。换乘票款未分摊到单线。各项独立四舍五入。</small>`;
+  }
+  $('#stat-profit').onclick=()=>{show(G.history.length-1);box.showModal()};
+  prev.onclick=()=>show(index-1);next.onclick=()=>show(index+1);
+});

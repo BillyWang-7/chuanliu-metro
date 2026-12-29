@@ -1,10 +1,16 @@
 'use strict';
 // 版本规则见 docs/versioning.md
-const APP_VERSION = '0.1.9.13';
-const APP_VERSION_NAME = '城市肌理';
+const APP_VERSION = '0.1.9.14';
+const APP_VERSION_NAME = '换乘与账本';
 const CHANGELOG = [
   {
-    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-27',
+    version:APP_VERSION,name:APP_VERSION_NAME,date:'2026-12-29',
+    compare:['0.1.9.13','queues','ledger'],tags:['分线候车','查站','经营账单'],
+    summary:'换乘站看清乘客在等哪条线，建线时按地名选站，日结后翻看全网收支。',
+    groups:[{title:'经营与建设',items:['调度按本线候车人数占站台容量的比例高亮。点击换乘提示可切换线路并锁定车站，购车仍由你决定。','建设和延伸时使用查站 / 站序，预览区间和换乘，同名站需选定。','点击昨日净额查看账单。新日结保存站费和未运营线路费用，旧记录依照历史费率还原。']}]
+  },
+  {
+    version:'0.1.9.13',name:'城市肌理',date:'2026-12-27',
     compare:['0.1.9.12','westend','eastend','southend'],tags:['成都','三处街区'],
     summary:'宽窄巷子的深院、春熙路的低层商街和金融城的环形天桥。参考卫星影像重绘，地块与建筑为游戏示意。',
     groups:[{title:'街区近景',items:['为三处街区制作独立模型，加入瓦脊、橱窗、天窗与屋顶绿化。保留原来的车站坐标和运营规则。']}]
